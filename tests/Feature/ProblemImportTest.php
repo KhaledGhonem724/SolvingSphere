@@ -14,7 +14,7 @@ beforeEach(fn () => $this->actingAs(User::factory()->create()));
 function problemPage(array $extra = []): string
 {
     $data = json_encode(['x' => 1, 'problem_data' => array_replace([
-        'title' => 'Add "two" {numbers}', 'description' => 'SECRET STATEMENT', 'tags' => 'Easy,,Math,Easy',
+        'title' => 'Add "two" {numbers}', 'description' => 'SECRET STATEMENT', 'tags' => 'Easy,,Math,Easy,easy,Approved,Open',
         'time_limit' => 1, 'memory_limit' => 256, 'extra' => ['sample_input' => "1 2\r\n", 'sample_output' => "3\r\n", 'event' => ['a' => '}']],
     ], $extra), 'after' => ['problem_data' => null]]);
 

@@ -54,14 +54,22 @@ class HackerEarthImporter
                 'problem_handle' => $handle,
                 'link' => $url,
                 'website' => 'HackerEarth',
-                'title' => $data['title'],
+                'title' => trim($data['title']),
                 'timelimit' => ($data['time_limit'] ?? '?').' Sec',
                 'memorylimit' => ($data['memory_limit'] ?? '?').' MB',
                 'statement' => '',
                 'testcases' => json_encode($samples, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE),
             ],
-            'tags' => array_values(array_unique(array_filter(array_map('trim', explode(',', $data['tags'] ?? ''))))),
+            'tags' => self::tags($data['tags'] ?? ''),
         ];
+    }
+
+    /** @return list<string> without repeats such as "Easy, easy" and their editors' own labels */
+    public static function tags(string $tags): array
+    {
+        return collect(explode(',', $tags))->map(fn ($tag) => trim($tag))->filter()
+            ->reject(fn ($tag) => in_array(strtolower($tag), ['approved', 'open'], true))
+            ->unique(fn ($tag) => strtolower($tag))->values()->all();
     }
 
     /** The page is built by Next.js, which ships its data as JSON strings inside script tags. */
