@@ -156,3 +156,16 @@ test('the command makes the first super admin', function () {
 
     expect($this->user->fresh()->hasAuthority('manage_roles'))->toBeTrue()->and(Badge::count())->toBe(6);
 });
+
+test('the command sets a new password only when both entries match', function () {
+    $ask = fn (string $first, string $second) => $this->artisan('app:set-password', ['user_handle' => $this->user->user_handle])
+        ->expectsQuestion('New password (at least 8 characters, it stays hidden)', $first)
+        ->expectsQuestion('Type it again', $second);
+
+    $ask('new-secret-1', 'other-secret')->assertFailed();
+    $ask('short', 'short')->assertFailed();
+    $ask('new-secret-1', 'new-secret-1')->assertSuccessful();
+
+    $this->post('/login', ['email' => $this->user->email, 'password' => 'new-secret-1'])->assertRedirect('/dashboard');
+    $this->assertAuthenticatedAs($this->user->fresh());
+});
