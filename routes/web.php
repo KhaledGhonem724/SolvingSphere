@@ -100,24 +100,26 @@ Route::middleware(['auth', 'verified'])->group(function () {
 require __DIR__.'/settings.php';
 require __DIR__.'/auth.php';
 
-function formatLastActive($dateTime)
-{
-    $now = now();
-    $date = $dateTime->copy();
+if (!function_exists('formatLastActive')) {
+    function formatLastActive($dateTime)
+    {
+        $now = now();
+        $date = $dateTime->copy();
 
-    if ($date->isToday()) {
-        return 'Today at ' . $date->format('g:i A');
+        if ($date->isToday()) {
+            return 'Today at ' . $date->format('g:i A');
+        }
+
+        if ($date->isYesterday()) {
+            return 'Yesterday at ' . $date->format('g:i A');
+        }
+
+        if ($date->isSameWeek($now)) {
+            return $date->format('l') . ' at ' . $date->format('g:i A');
+        }
+
+        return $date->format('M j, Y') . ' at ' . $date->format('g:i A');
     }
-
-    if ($date->isYesterday()) {
-        return 'Yesterday at ' . $date->format('g:i A');
-    }
-
-    if ($date->isSameWeek($now)) {
-        return $date->format('l') . ' at ' . $date->format('g:i A');
-    }
-
-    return $date->format('M j, Y') . ' at ' . $date->format('g:i A');
 }
 
 
