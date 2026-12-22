@@ -151,7 +151,7 @@ class BlogController extends Controller
                 // Load only root comments. The 'replies' relationship in the Comment
                 // model is recursive and will handle loading all nested replies.
                 $query->whereNull('parent_id')
-                    ->with('user', 'replies')
+                    ->with(['user:user_handle,name', 'replies'])
                     ->orderBy('created_at', 'asc');
             }
         ]);

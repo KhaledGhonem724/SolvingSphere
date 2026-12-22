@@ -255,13 +255,14 @@ export default function BlogDetail({ blog }: BlogDetailProps) {
 
     const totalCommentsCount = countTotalComments(blog.comments);
 
-    // Simplified and improved Comment Component
-    const CommentComponent = ({ comment, depth = 0 }: { comment: Comment; depth?: number }) => {
+    // A plain function, not a component: React would rebuild a component defined here on
+    // every key press, and the text box would lose focus
+    const renderComment = (comment: Comment, depth = 0) => {
         const isCommentOwner = user?.user_handle === comment.commenter_id;
         const hasReplies = comment.replies && comment.replies.length > 0;
 
         return (
-            <div className={`relative py-4 ${depth > 0 ? 'border-l border-gray-200 pl-8 dark:border-gray-800' : ''}`}>
+            <div key={comment.id} className={`relative py-4 ${depth > 0 ? 'border-l border-gray-200 pl-8 dark:border-gray-800' : ''}`}>
                 <div className="flex items-start space-x-3">
                     {/* User Avatar */}
                     <div className="flex-shrink-0">
@@ -407,7 +408,7 @@ export default function BlogDetail({ blog }: BlogDetailProps) {
                         {/* Nested Replies */}
                         {hasReplies && (
                             <div className="mt-4">
-                                {comment.replies?.map((reply) => <CommentComponent key={reply.id} comment={reply} depth={depth + 1} />)}
+                                {comment.replies?.map((reply) => renderComment(reply, depth + 1))}
                             </div>
                         )}
                     </div>
@@ -429,9 +430,7 @@ export default function BlogDetail({ blog }: BlogDetailProps) {
 
         return (
             <div className="divide-y divide-gray-200 dark:divide-gray-800">
-                {comments.map((comment) => (
-                    <CommentComponent key={comment.id} comment={comment} depth={0} />
-                ))}
+                {comments.map((comment) => renderComment(comment))}
             </div>
         );
     };
