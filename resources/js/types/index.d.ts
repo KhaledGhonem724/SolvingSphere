@@ -3,6 +3,22 @@ import type { Config } from 'ziggy-js';
 
 export interface Auth {
     user: User;
+    authorities: string[];
+}
+
+export interface Flash {
+    success: string | null;
+    warning: string | null;
+    error: string | null;
+}
+
+export interface Paginated<T> {
+    data: T[];
+    current_page: number;
+    last_page: number;
+    prev_page_url: string | null;
+    next_page_url: string | null;
+    total: number;
 }
 
 export interface BreadcrumbItem {
@@ -26,6 +42,7 @@ export interface SharedData {
     name: string;
     quote: { message: string; author: string };
     auth: Auth;
+    flash: Flash;
     ziggy: Config & { location: string };
     sidebarOpen: boolean;
     [key: string]: unknown;
@@ -53,6 +70,7 @@ export interface User {
 declare module '@inertiajs/core' {
     interface PageProps {
         auth: Auth;
+        flash: Flash;
     }
 }
 

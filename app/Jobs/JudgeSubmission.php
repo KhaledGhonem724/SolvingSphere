@@ -5,6 +5,7 @@ namespace App\Jobs;
 use App\Models\Submission;
 use App\Services\Arena\PythonSandbox;
 use App\Services\Arena\Scorer;
+use App\Services\UserStats;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\Log;
@@ -50,6 +51,9 @@ class JudgeSubmission implements ShouldQueue
             },
             'judge_results' => $results,
         ]);
+
+        // A problem with the badges must not fail the judging
+        rescue(fn () => app(UserStats::class)->award($this->submission->owner));
     }
 
     public function failed(?Throwable $e): void

@@ -26,6 +26,8 @@ class User extends Authenticatable
     ];
     protected $hidden = [
         'password', 'remember_token',
+        // Loaded by hasAuthority(): the page props carry the user, and have no use for it
+        'role',
     ];
     protected function casts(): array
     {
@@ -57,6 +59,12 @@ class User extends Authenticatable
     }
     
 
+
+    /** @return list<string> what the staff pages may show this user */
+    public function authorityNames(): array
+    {
+        return $this->role_id ? $this->loadMissing('role.authorities')->role->authorities->pluck('name')->all() : [];
+    }
 
     public function profile()
     {

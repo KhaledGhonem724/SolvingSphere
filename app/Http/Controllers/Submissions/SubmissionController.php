@@ -73,26 +73,12 @@ class SubmissionController extends Controller
         ]);
     }
 
+    /** The user's own submissions on one problem: the list page with its filters set. */
     public function index_by_problem($problem_handle)
     {
+        $problem = Problem::where('problem_handle', $problem_handle)->firstOrFail(['title']);
 
-        $submissions = Submission::query();
-        if (isset($problem_handle)) {
-            $submissions->whereHas('problem', function ($query) use ($problem_handle) {
-                $query->where('problem_handle',  $problem_handle);
-            });
-        }
-
-        $user = Auth::user();
-        if (isset($user)) {
-            $user_handle = $user->user_handle;
-            $submissions->whereHas('owner', function ($query) use ($user_handle) {
-                $query->where('user_handle',  $user_handle);
-            });
-        }
-
-        $submissions = $submissions->with('problem')->get();
-        return view('submissions.index_by_problem', compact('submissions'));
+        return to_route('submissions.index', ['problem_title' => $problem->title, 'my_submissions_only' => 1]);
     }
 
     public function general_create()
@@ -102,7 +88,12 @@ class SubmissionController extends Controller
 
     public function create($problem_handle)
     {
-        return Inertia::render('submissions/Create', ['problemHandle' => $problem_handle]);
+        $problem = Problem::where('problem_handle', $problem_handle)->firstOrFail();
+
+        return Inertia::render('submissions/Create', [
+            'problemHandle' => $problem->problem_handle,
+            'problem' => $problem->only(['title']) + ['samples' => $problem->sampleTests()],
+        ]);
     }
 
     public function general_store(Request $request)

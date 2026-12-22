@@ -37,12 +37,12 @@ class TrackUserActivity
                 $lastUpdateTime = \Carbon\Carbon::parse($lastUpdate);
 
                 // Update if it's been more than 30 minutes
-                if ($now->diffInMinutes($lastUpdateTime) > 30) {
+                if ($lastUpdateTime->diffInMinutes($now) > 30) {
                     $shouldUpdate = true;
                 }
 
                 // Update if it's a new day
-                if ($now->startOfDay()->gt($lastUpdateTime->startOfDay())) {
+                if (! $now->isSameDay($lastUpdateTime)) {
                     $shouldUpdate = true;
                 }
             }

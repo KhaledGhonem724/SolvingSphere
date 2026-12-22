@@ -1,128 +1,104 @@
 <?php
 
 namespace App\Http\Controllers\Admins;
-use App\Http\Controllers\Controller;
-use App\Http\Middleware\CheckAuthority;
 
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Str;
-use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
-use Illuminate\Validation\Rule;
-
-use App\Models\Report;
-use App\Models\Task;
-use App\Models\Authority;
 use App\Enums\ReportStatus;
 use App\Enums\ReportType;
-
 use App\Helpers\ReportHelper;
+use App\Http\Controllers\Controller;
+use App\Models\Report;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+use Inertia\Inertia;
+use Inertia\Response;
 
 class ReportController extends Controller
 {
-    // Public method // DONE
-    public function create(Request $request)
+    /** For any user. The query names the reported item, e.g. ?type=blog&id=3 */
+    public function create(Request $request): Response
     {
-        // Optional pre-fill if coming from a reportable entity like a blog
-        $reportableType = $request->query('type'); // e.g., 'blog'
-        $reportableId = $request->query('id');
-    
-        return view('admins.public.reports.create', compact('reportableType', 'reportableId'));
+        return Inertia::render('reports/Create', [
+            'reportableType' => $request->query('type'),
+            'reportableId' => $request->query('id'),
+            'types' => ReportType::casesEnumValues(),
+        ]);
     }
-    
-    // Public method // DONE
-    public function store(Request $request)
+
+    public function store(Request $request): RedirectResponse
     {
         $validated = $request->validate([
-            'type' => ['required', Rule::in(Report::REPORT_TYPES)],
+            'type' => ['required', Rule::enum(ReportType::class)],
             'message' => 'nullable|string|max:2000',
-            'reportable_type' => ['nullable','string', Rule::in(Report::REPORTABLE_TYPES)],
-            'reportable_id' => 'nullable|integer',
+            'reportable_type' => ['nullable', 'string', Rule::in(array_keys(ReportHelper::TYPES))],
+            'reportable_id' => 'nullable|required_with:reportable_type|integer',
         ]);
 
-        $reportableClass = ReportHelper::resolveReportableClass($validated['reportable_type'] ?? '');
-        // if the helper returned NULL for any reason
-        if (($validated['reportable_type'] ?? null)  && !$reportableClass) {
-            return redirect()->back()->withErrors(['reportable_type' => 'Invalid reportable type specified.']);
+        $class = ReportHelper::TYPES[$validated['reportable_type'] ?? ''] ?? null;
+        if ($class && ! $class::whereKey($validated['reportable_id'])->exists()) {
+            return back()->withErrors(['reportable_id' => 'The reported item does not exist any more.']);
         }
 
         Report::create([
             'user_id' => $request->user()->user_handle,
             'type' => $validated['type'],
-            'message' => $validated['message'],
-            'status' => 'new',
-            'reportable_type' => $reportableClass,
-            'reportable_id' => $validated['reportable_id'] ?? null,
+            'message' => $validated['message'] ?? null,
+            'status' => ReportStatus::NEW,
+            'reportable_type' => $class,
+            'reportable_id' => $class ? $validated['reportable_id'] : null,
         ]);
-        /*
-        return {
-            'user_id' : $request->user()->user_handle,
-            'type' : $validated['type'],
-            'message' : $validated['message'],
-            'status' : 'new',
-            'reportable_type' : $reportableClass,
-            'reportable_id' : $validated['reportable_id'] ?? null,
-        };
-        */
-        // return response()->json($request->all());
-        return redirect()->route('dashboard')->with('success', 'Your report has been submitted.');
+
+        return to_route('dashboard')->with('success', 'Your report has been submitted.');
     }
 
-    // Staff-only
-    public function index(Request $request)
+    public function index(Request $request): Response
     {
-        $query = Report::with(['reporter', 'reportable']);
-        $statuses = ReportStatus::cases();
-        $types = ReportType::cases();
+        $filters = [
+            'status' => (string) $request->query('status'),
+            'type' => (string) $request->query('type'),
+            'user' => trim((string) $request->query('user')),
+        ];
 
-        // Optional filtering
-        if ($request->filled('status') && ReportStatus::tryFrom($request->status)) {
-            $query->ofStatus(ReportStatus::from($request->status));
-        }
+        $reports = Report::query()
+            ->when(ReportStatus::tryFrom($filters['status']), fn ($query, $status) => $query->ofStatus($status))
+            ->when(ReportType::tryFrom($filters['type']), fn ($query, $type) => $query->ofType($type))
+            ->when($filters['user'] !== '', fn ($query) => $query->byUser($filters['user']))
+            ->latest('id')->paginate(15)->withQueryString()
+            ->through(fn (Report $report) => $this->row($report));
 
-        if ($request->filled('type') && ReportType::tryFrom($request->type)) {
-            $query->ofType(ReportType::from($request->type));
-        }
-
-        if ($request->filled('user')) {
-            $query->byUser($request->user);
-        }
-
-        $reports = $query->latest()->paginate(15)->withQueryString();
-
-        return view('admins.staff.reports.index', compact(['reports','statuses','types']));
+        return Inertia::render('staff/reports/Index', [
+            'reports' => $reports,
+            'filters' => $filters,
+            'statuses' => array_column(ReportStatus::cases(), 'value'),
+            'types' => ReportType::casesEnumValues(),
+        ]);
     }
 
-    // Staff-only
-    public function show(string $id)
+    public function show(int $report_id): Response
     {
-        $report = Report::with(['reporter', 'reportable'])->findOrFail($id);
-    
-        return view('admins.staff.reports.show', compact('report'));
-    }
-    public function markReviewed($report_id)
-    {
-        $report = Report::findOrFail($report_id);
-        $report->status = ReportStatus::REVIEWED;
-        $report->save();
-    
-        return back()->with('success', 'Report marked as reviewed.');
-    }
-    
-    public function markIgnored($report_id)
-    {
-        $report = Report::findOrFail($report_id);
-        $report->status = ReportStatus::IGNORED;
-        $report->save();
-    
-        return back()->with('success', 'Report marked as ignored.');
-    }
-    // Staff-only
-    public function createTask($report_id)
-    {
-        $report = Report::findOrFail($report_id);
-        $authorities = Authority::all(); // or filtered based on user role
-        return view('admins.staff.reports.create_task', compact('report', 'authorities'));
+        return Inertia::render('staff/reports/Show', ['report' => $this->row(Report::findOrFail($report_id))]);
     }
 
+    public function markReviewed(int $report_id): RedirectResponse
+    {
+        return $this->mark($report_id, ReportStatus::REVIEWED);
+    }
+
+    public function markIgnored(int $report_id): RedirectResponse
+    {
+        return $this->mark($report_id, ReportStatus::IGNORED);
+    }
+
+    private function mark(int $id, ReportStatus $status): RedirectResponse
+    {
+        Report::findOrFail($id)->update(['status' => $status]);
+
+        return back()->with('success', "Report marked as {$status->value}.");
+    }
+
+    private function row(Report $report): array
+    {
+        return $report->only(['id', 'user_id', 'type', 'status', 'message', 'created_at'])
+            + ['about' => ReportHelper::describe($report)];
+    }
 }

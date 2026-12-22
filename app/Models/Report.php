@@ -14,8 +14,6 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 class Report extends Model
 {
     use HasFactory;
-    public const REPORT_TYPES = ['scientific', 'ethical', 'technical', 'other'];
-    public const REPORTABLE_TYPES = ['blog','comment','problem','user','group','sheet','topic','roadmap'];
 
     protected $fillable = [
         'user_id',

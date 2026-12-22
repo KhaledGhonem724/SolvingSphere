@@ -21,7 +21,7 @@ Route::put('blogs/{blog}', [BlogController::class, 'update']);
 Route::delete('blogs/{blog}', [BlogController::class, 'destroy']);
 
 */
-Route::resource('comments', CommentController::class)->only(['edit', 'update', 'destroy'])->middleware('auth');
+Route::resource('comments', CommentController::class)->only(['update', 'destroy'])->middleware('auth');
 
 Route::post('blogs/{blog}/comments', [CommentController::class, 'store'])->middleware('auth')->name('comments.store');
 Route::post('/blogs/{blog}/react', [BlogReactionController::class, 'store'])->middleware('auth')->name('blogs.react');

@@ -12,10 +12,7 @@ use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use App\Models\Blog;
 use App\Models\Tag;
 
-use League\CommonMark\CommonMarkConverter;
 use Inertia\Inertia;
-
-use function Termwind\render;
 
 use App\Enums\VisibilityStatus;
 
@@ -26,9 +23,13 @@ class BlogController extends Controller
 
     public function index(Request $request)
     {
-        $blogs = Blog::with(['owner', 'tags']);
-
         $user = Auth::user();
+
+        // Hidden blogs stay visible to their owner only
+        $blogs = Blog::with(['owner', 'tags'])->where(fn ($query) => $query
+            ->where('status', VisibilityStatus::Visible)
+            ->when($user, fn ($q) => $q->orWhere('owner_id', $user->user_handle)));
+
         $filters = [
             'title' => $request->input('title', ''),
             'blog_type' => $request->input('blog_type', ''),
@@ -143,6 +144,11 @@ class BlogController extends Controller
 
     public function show(Blog $blog)
     {
+        $user = Auth::user();
+        abort_unless($blog->status === VisibilityStatus::Visible
+            || $blog->owner_id === $user?->user_handle
+            || $user?->hasAuthority('manage_blogs'), 404);
+
         $blog->load([
             'owner',
             'tags',
@@ -245,8 +251,9 @@ class BlogController extends Controller
 
     public function manage()
     {
-        $blogs = Blog::with('owner')->latest()->get();
-        return view('admins.staff.blogs.manage', compact('blogs'));
+        return Inertia::render('staff/Blogs', [
+            'blogs' => Blog::latest('id')->paginate(20, ['id', 'title', 'owner_id', 'status', 'created_at']),
+        ]);
     }
 
     public function toggleStatus(Blog $blog)

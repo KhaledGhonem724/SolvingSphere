@@ -2,10 +2,12 @@
 
 use App\Jobs\JudgeSubmission;
 use App\Jobs\WriteSubmissionHint;
+use App\Models\Badge;
 use App\Models\Problem;
 use App\Models\Submission;
 use App\Models\User;
 use App\Services\Arena\PythonSandbox;
+use Database\Seeders\BadgeSeeder;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 
@@ -39,6 +41,17 @@ test('a submission is judged on the sample tests', function (string $code, strin
     'wrong on one' => ['print(3)', 'failed', 'Wrong answer', [true, false]],
     'crash' => ['print(1/0)', 'failed', 'ZeroDivisionError: division by zero', [false, false]],
 ]);
+
+test('a solved problem gives its badge right after judging', function () {
+    $this->seed(BadgeSeeder::class);
+    $this->user->update(['max_streak' => 0]);
+
+    ($this->submit)('print(3)');
+    expect(Badge::whereHas('users')->count())->toBe(0);
+
+    ($this->submit)('print(sum(map(int, input().split())))');
+    expect(Badge::whereHas('users')->pluck('title')->all())->toBe(['First Solve']);
+});
 
 test('submissions that cannot be judged are refused', function () {
     Queue::fake();

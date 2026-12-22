@@ -31,12 +31,6 @@ class CommentController extends Controller
         return back()->with('success', 'Comment added successfully');
     }
 
-    public function edit(Comment $comment)
-    {
-        $this->authorize('update', $comment);
-        return view('comments.edit', compact('comment'));
-    }
-
     public function update(Request $request, Comment $comment)
     {
         $this->authorize('update', $comment);

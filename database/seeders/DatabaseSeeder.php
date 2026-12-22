@@ -25,6 +25,7 @@ class DatabaseSeeder extends Seeder
             ReportSeeder::class,
             TaskSeeder::class,
             PromptProblemSeeder::class,
+            BadgeSeeder::class,
         ]);
     }
 }

@@ -20,6 +20,7 @@ import {
 const outcome = (submission: { status: string; result: string }) => (submission.status === 'done' ? submission.result : submission.status);
 
 interface Problem {
+    id: number;
     problem_handle: string;
     title: string;
     website: string;
@@ -179,6 +180,9 @@ export default function ShowProblem({ problem, userSubmission }: ShowProblemProp
                         >
                             <Eye className="mr-2 h-4 w-4" />
                             View Submissions
+                        </Button>
+                        <Button variant="ghost" onClick={() => router.get('/reports/create', { type: 'problem', id: problem.id })}>
+                            Report
                         </Button>
                     </div>
                 </div>

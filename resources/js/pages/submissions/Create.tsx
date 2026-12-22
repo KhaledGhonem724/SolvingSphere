@@ -1,185 +1,80 @@
+import { Block } from '@/components/arena/attempt-card';
+import CodeEditor from '@/components/code-editor';
+import InputError from '@/components/input-error';
+import ProblemHandleInput from '@/components/problem-handle-input';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
-import { Textarea } from '@/components/ui/textarea';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Alert, AlertDescription } from '@/components/ui/alert';
 import AppLayout from '@/layouts/app-layout';
-import { Head, useForm } from '@inertiajs/react';
-import { AlertCircle, Code, Send } from 'lucide-react';
+import { Head, Link, useForm } from '@inertiajs/react';
+import { Send } from 'lucide-react';
+import { type FormEvent } from 'react';
 
 interface CreateSubmissionProps {
     problemHandle?: string;
-    errors?: {
-        problem_handle?: string;
-        code?: string;
-        language?: string;
-        error?: string;
-    };
+    problem?: { title: string; samples: Array<{ input: string; output: string }> };
 }
 
-export default function CreateSubmission({ problemHandle = '', errors = {} }: CreateSubmissionProps) {
-    const { data, setData, post, processing } = useForm({
+export default function CreateSubmission({ problemHandle = '', problem }: CreateSubmissionProps) {
+    const { data, setData, post, processing, errors } = useForm({
         problem_handle: problemHandle,
         code: '',
         language: 'python',
     });
 
-    const handleSubmit = (e: React.FormEvent) => {
+    const submit = (e: FormEvent) => {
         e.preventDefault();
         post('/submissions/create');
     };
 
-    const breadcrumbs = [
-        {
-            title: 'Submissions',
-            href: '/submissions',
-        },
-        {
-            title: 'Submit Solution',
-            href: '/submissions/create',
-        },
-    ];
-
     return (
-        <AppLayout breadcrumbs={breadcrumbs}>
+        <AppLayout
+            breadcrumbs={[
+                { title: 'Submissions', href: '/submissions' },
+                { title: 'Submit Solution', href: '/submissions/create' },
+            ]}
+        >
             <Head title="Submit Solution" />
-            <div className="flex h-full flex-1 flex-col gap-6 rounded-xl p-4">
+            <div className="flex flex-col gap-6 p-4">
                 <div>
-                    <h1 className="text-2xl font-bold">Submit Solution</h1>
-                    <p className="text-muted-foreground mt-2">
-                        Your code runs here on the problem's sample tests. This is not HackerEarth's official verdict.
+                    <h1 className="text-2xl font-bold">{problem ? problem.title : 'Submit Solution'}</h1>
+                    <p className="text-muted-foreground mt-2 text-sm">
+                        Python only, with the standard library. Your code runs here on the problem's sample tests. This is not HackerEarth's official
+                        verdict.
                     </p>
+                    {problem && (
+                        <Link href={`/problems/${problemHandle}`} className="text-sm underline">
+                            Read the problem
+                        </Link>
+                    )}
                 </div>
 
-                {/* Error Alert */}
-                {(errors.problem_handle || errors.code || errors.language || errors.error) && (
-                    <Alert variant="destructive">
-                        <AlertCircle className="h-4 w-4" />
-                        <AlertDescription>
-                            {errors.problem_handle || errors.code || errors.language || errors.error}
-                        </AlertDescription>
-                    </Alert>
-                )}
+                <div className="grid items-start gap-6 lg:grid-cols-3">
+                    <form onSubmit={submit} className={`grid min-w-0 gap-4 ${problem ? 'lg:col-span-2' : 'lg:col-span-3'}`}>
+                        {!problem && <ProblemHandleInput value={data.problem_handle} onChange={(value) => setData('problem_handle', value)} />}
+                        <InputError message={errors.problem_handle} />
+                        <CodeEditor label="Your Python solution" value={data.code} onChange={(code) => setData('code', code)} />
+                        <InputError message={errors.code ?? errors.language} />
+                        <Button type="submit" disabled={processing || !data.problem_handle || !data.code.trim()} className="justify-self-start">
+                            <Send className="h-4 w-4" />
+                            {processing ? 'Submitting' : 'Submit solution'}
+                        </Button>
+                    </form>
 
-                {/* Instructions */}
-                <Card>
-                    <CardHeader>
-                        <CardTitle className="flex items-center gap-2">
-                            <Code className="h-5 w-5" />
-                            Instructions
-                        </CardTitle>
-                    </CardHeader>
-                    <CardContent className="space-y-4">
-                        <div>
-                            <h3 className="font-semibold mb-2">How to submit a solution:</h3>
-                            <ol className="list-decimal list-inside space-y-2 text-sm text-muted-foreground">
-                                <li>Enter the problem handle (e.g., count-mex-8dd2c00c)</li>
-                                <li>Paste your code solution</li>
-                                <li>Click "Submit Solution" to test your code</li>
-                            </ol>
-                        </div>
-                        
-                        <div className="bg-blue-50 p-4 rounded-lg">
-                            <h4 className="font-semibold text-blue-900 mb-2">Supported Languages:</h4>
-                            <ul className="text-sm text-blue-800 space-y-1">
-                                <li>• Python (standard library only)</li>
-                            </ul>
-                        </div>
-                    </CardContent>
-                </Card>
-
-                {/* Submission Form */}
-                <Card>
-                    <CardHeader>
-                        <CardTitle>Submit Your Solution</CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                        <form onSubmit={handleSubmit} className="space-y-4">
-                            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                                <div>
-                                    <label htmlFor="problem_handle" className="block text-sm font-medium mb-2">
-                                        Problem Handle
-                                    </label>
-                                    <Input
-                                        id="problem_handle"
-                                        type="text"
-                                        placeholder="e.g., count-mex-8dd2c00c"
-                                        value={data.problem_handle}
-                                        onChange={(e) => setData('problem_handle', e.target.value)}
-                                        required
-                                    />
+                    {problem && (
+                        <aside className="grid min-w-0 gap-4">
+                            <h2 className="font-semibold">Sample tests</h2>
+                            {problem.samples.length === 0 && (
+                                <p className="text-muted-foreground text-sm">This problem has no sample tests, so it cannot be judged here.</p>
+                            )}
+                            {problem.samples.map((sample, index) => (
+                                <div key={index} className="grid gap-2 rounded-lg border p-3">
+                                    <Block label={`Input ${index + 1}`}>{sample.input}</Block>
+                                    <Block label="Output">{sample.output}</Block>
                                 </div>
-                                <div>
-                                    <label htmlFor="language" className="block text-sm font-medium mb-2">
-                                        Programming Language
-                                    </label>
-                                    <Select value={data.language} onValueChange={(value) => setData('language', value)}>
-                                        <SelectTrigger>
-                                            <SelectValue placeholder="Select language" />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            <SelectItem value="python">Python</SelectItem>
-                                        </SelectContent>
-                                    </Select>
-                                </div>
-                            </div>
-
-                            <div>
-                                <label htmlFor="code" className="block text-sm font-medium mb-2">
-                                    Solution Code
-                                </label>
-                                <Textarea
-                                    id="code"
-                                    placeholder="Paste your solution code here..."
-                                    value={data.code}
-                                    onChange={(e) => setData('code', e.target.value)}
-                                    className="min-h-[300px] font-mono text-sm"
-                                    required
-                                />
-                            </div>
-
-                            <div className="flex gap-3">
-                                <Button 
-                                    type="submit" 
-                                    disabled={processing || !data.problem_handle || !data.code}
-                                    className="flex-1"
-                                >
-                                    <Send className="mr-2 h-4 w-4" />
-                                    {processing ? 'Submitting Solution...' : 'Submit Solution'}
-                                </Button>
-                                <Button 
-                                    type="button" 
-                                    variant="outline" 
-                                    onClick={() => window.history.back()}
-                                >
-                                    Cancel
-                                </Button>
-                            </div>
-                        </form>
-                    </CardContent>
-                </Card>
-
-                {/* Preview Section */}
-                {data.problem_handle && data.code && (
-                    <Card>
-                        <CardHeader>
-                            <CardTitle>Submission Preview</CardTitle>
-                        </CardHeader>
-                        <CardContent>
-                            <div className="space-y-3">
-                                <div className="flex items-center gap-3 p-3 bg-gray-50 rounded-lg">
-                                    <div>
-                                        <p className="font-medium">Problem: {data.problem_handle}</p>
-                                        <p className="text-sm text-muted-foreground">Language: {data.language}</p>
-                                        <p className="text-sm text-muted-foreground">Code length: {data.code.length} characters</p>
-                                    </div>
-                                </div>
-                            </div>
-                        </CardContent>
-                    </Card>
-                )}
+                            ))}
+                        </aside>
+                    )}
+                </div>
             </div>
         </AppLayout>
     );
-} 
+}

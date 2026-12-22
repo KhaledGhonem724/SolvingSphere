@@ -596,6 +596,11 @@ export default function BlogDetail({ blog }: BlogDetailProps) {
                                         </>
                                     )}
                                 </Button>
+                                {user && !isOwner && (
+                                    <Button variant="ghost" size="lg" onClick={() => router.get('/reports/create', { type: 'blog', id: blog.id })}>
+                                        Report
+                                    </Button>
+                                )}
                             </div>
                         </div>
 

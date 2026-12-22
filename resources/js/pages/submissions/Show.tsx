@@ -1,4 +1,5 @@
 import { Block } from '@/components/arena/attempt-card';
+import CodeEditor from '@/components/code-editor';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import AppLayout from '@/layouts/app-layout';
@@ -145,8 +146,15 @@ export default function ShowSubmission({ submission, problem, isOwner }: ShowPro
                 )}
 
                 <Card>
+                    <CardHeader>
+                        <CardTitle className="text-lg">Code</CardTitle>
+                    </CardHeader>
                     <CardContent>
-                        <Block label="Code">{submission.code}</Block>
+                        {submission.language === 'python' ? (
+                            <CodeEditor label="Submitted code" value={submission.code} readOnly />
+                        ) : (
+                            <Block label={submission.language}>{submission.code}</Block>
+                        )}
                     </CardContent>
                 </Card>
             </div>

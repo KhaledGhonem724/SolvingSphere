@@ -11,7 +11,7 @@ import {
     useSidebar,
 } from '@/components/ui/sidebar';
 import { type NavItem } from '@/types';
-import { Link } from '@inertiajs/react';
+import { Link, usePage } from '@inertiajs/react';
 
 import { BookOpen, Code, Swords, FileText, Home, ShieldCheck, User, Users ,Route,ListChecks,ListTree,} from 'lucide-react';
 import AppLogoIcon from './app-logo-icon';
@@ -68,17 +68,14 @@ const mainNavItems: NavItem[] = [
         href: '/profile',
         icon: User,
     },
-    {
-
-        title: 'Admin',
-        href: '/admin',
-        icon: ShieldCheck,
-    },
 ];
+
+const adminNavItem: NavItem = { title: 'Admin', href: '/staff', icon: ShieldCheck };
 
 export function AppSidebar() {
     const { state } = useSidebar();
     const isExpanded = state === 'expanded';
+    const isAdmin = usePage().props.auth.authorities.includes('basic_admin');
 
     return (
         <Sidebar collapsible="icon" variant="inset">
@@ -106,7 +103,7 @@ export function AppSidebar() {
             </SidebarHeader>
 
             <SidebarContent className="flex flex-col justify-start py-8 space-y-6 h-full">
-                <NavMain items={mainNavItems} />
+                <NavMain items={isAdmin ? [...mainNavItems, adminNavItem] : mainNavItems} />
             </SidebarContent>
 
             <SidebarFooter className="border-t border-border/40">

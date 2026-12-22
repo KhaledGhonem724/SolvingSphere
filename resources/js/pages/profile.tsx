@@ -1,6 +1,6 @@
-import { type BreadcrumbItem, type SharedData } from '@/types';
+import { type BreadcrumbItem } from '@/types';
 import { Head, usePage } from '@inertiajs/react';
-import { CalendarDays, Check, Flame, Github, Linkedin, Trophy, User as UserIcon } from 'lucide-react';
+import { Check, Flame, Github, Layers, Linkedin, Lock, Swords, Trophy, User as UserIcon, Users } from 'lucide-react';
 
 import HackerEarthConnection from '@/components/HackerEarthConnection';
 import { Badge } from '@/components/ui/badge';
@@ -18,19 +18,22 @@ const breadcrumbs: BreadcrumbItem[] = [
 ];
 
 interface ProfileProps {
-    // In a real application, these would come from the backend
     statistics: {
-        solvedProblems: number;
-        lastActiveDay: string;
-        streakDays: number;
-        maxStreakDays: number;
-        technicalScore: number;
-        totalBlogScore: number;
+        solved_problems: number;
+        arena_solved: number;
+        technical_score: number;
+        social_score: number;
+        current_streak: number;
+        max_streak: number;
+        last_active: string;
     };
     badges: Array<{
         id: number;
-        name: string;
-        description: string;
+        title: string;
+        goal: string | null;
+        threshold: number | null;
+        earned: boolean;
+        progress: number;
     }>;
     socialLinks: {
         linkedin?: string;
@@ -49,9 +52,22 @@ interface ProfileProps {
 }
 
 export default function Profile({ statistics, badges, socialLinks, hackerEarthData }: ProfileProps) {
-    /* eslint-disable */
-    const { auth } = usePage().props as any as SharedData;
-    const user = auth.user;
+    const user = usePage().props.auth.user;
+    const days = (count: number) => `${count} ${count === 1 ? 'day' : 'days'}`;
+    const tiles = [
+        { label: 'Solved Problems', value: statistics.solved_problems, note: 'Passed the sample tests', icon: Check, color: 'text-green-500' },
+        { label: 'Prompt Arena', value: statistics.arena_solved, note: 'Problems passed with all tests', icon: Swords, color: 'text-blue-500' },
+        {
+            label: 'Technical Score',
+            value: statistics.technical_score,
+            note: '10 for each solved problem, up to 10 for each Arena problem',
+            icon: Layers,
+            color: 'text-purple-500',
+        },
+        { label: 'Social Score', value: statistics.social_score, note: 'Likes minus dislikes on your blogs', icon: Users, color: 'text-pink-500' },
+        { label: 'Current Streak', value: days(statistics.current_streak), icon: Flame, color: 'text-orange-500' },
+        { label: 'Max Streak', value: days(statistics.max_streak), icon: Trophy, color: 'text-yellow-500' },
+    ];
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
@@ -141,76 +157,19 @@ export default function Profile({ statistics, badges, socialLinks, hackerEarthDa
                             <CardDescription>Your coding journey in numbers</CardDescription>
                         </CardHeader>
                         <CardContent>
-                            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                                {/* Solved Problems */}
-                                <div className="flex flex-col space-y-2 rounded-lg border p-4">
-                                    <div className="flex items-center space-x-2">
-                                        <Check className="h-5 w-5 text-green-500" />
-                                        <span className="text-sm font-medium">Solved Problems</span>
+                            <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                                {tiles.map(({ label, value, note, icon: Icon, color }) => (
+                                    <div key={label} className="flex flex-col gap-2 rounded-lg border p-4">
+                                        <dt className="flex items-center gap-2 text-sm font-medium">
+                                            <Icon className={`h-5 w-5 ${color}`} />
+                                            {label}
+                                        </dt>
+                                        <dd className="text-2xl font-bold">{value}</dd>
+                                        {note && <dd className="text-muted-foreground text-xs">{note}</dd>}
                                     </div>
-                                    <span className="text-2xl font-bold">{statistics.solvedProblems}</span>
-                                </div>
-
-                                {/* Active Days */}
-                                <div className="flex flex-col space-y-2 rounded-lg border p-4">
-                                    <div className="flex items-center space-x-2">
-                                        <CalendarDays className="h-5 w-5 text-blue-500" />
-                                        <span className="text-sm font-medium">Last Active</span>
-                                    </div>
-                                    <span className="text-lg font-medium">{statistics.lastActiveDay}</span>
-                                </div>
-
-                                {/* Current Streak */}
-                                <div className="flex flex-col space-y-2 rounded-lg border p-4">
-                                    <div className="flex items-center space-x-2">
-                                        <Flame className="h-5 w-5 text-orange-500" />
-                                        <span className="text-sm font-medium">Current Streak</span>
-                                    </div>
-                                    <span className="text-2xl font-bold">{statistics.streakDays} days</span>
-                                </div>
-
-                                {/* Max Streak */}
-                                <div className="flex flex-col space-y-2 rounded-lg border p-4">
-                                    <div className="flex items-center space-x-2">
-                                        <Trophy className="h-5 w-5 text-yellow-500" />
-                                        <span className="text-sm font-medium">Max Streak</span>
-                                    </div>
-                                    <span className="text-2xl font-bold">{statistics.maxStreakDays} days</span>
-                                </div>
-
-                                {/* Technical Score */}
-                                <div className="flex flex-col space-y-2 rounded-lg border p-4">
-                                    <div className="flex items-center space-x-2">
-                                        <svg
-                                            className="h-5 w-5 text-purple-500"
-                                            viewBox="0 0 24 24"
-                                            fill="none"
-                                            stroke="currentColor"
-                                            strokeWidth="2"
-                                        >
-                                            <path d="M12 4L4 8l8 4 8-4-8-4z" />
-                                            <path d="M4 12l8 4 8-4" />
-                                            <path d="M4 16l8 4 8-4" />
-                                        </svg>
-                                        <span className="text-sm font-medium">Technical Score</span>
-                                    </div>
-                                    <span className="text-2xl font-bold">{statistics.technicalScore}</span>
-                                </div>
-
-                                {/* Total Blog Score */}
-                                <div className="flex flex-col space-y-2 rounded-lg border p-4">
-                                    <div className="flex items-center space-x-2">
-                                        <svg className="h-5 w-5 text-pink-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                                            <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
-                                            <circle cx="9" cy="7" r="4" />
-                                            <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
-                                            <path d="M16 3.13a4 4 0 0 1 0 7.75" />
-                                        </svg>
-                                        <span className="text-sm font-medium">Social Score</span>
-                                    </div>
-                                    <span className="text-2xl font-bold">{statistics.totalBlogScore}</span>
-                                </div>
-                            </div>
+                                ))}
+                            </dl>
+                            <p className="text-muted-foreground mt-4 text-xs">Last active: {statistics.last_active}</p>
                         </CardContent>
                     </Card>
 
@@ -222,21 +181,27 @@ export default function Profile({ statistics, badges, socialLinks, hackerEarthDa
                         </CardHeader>
                         <CardContent>
                             {badges.length === 0 ? (
-                                <p className="text-muted-foreground py-6 text-center">
-                                    You haven't earned any badges yet. Keep solving problems to earn badges!
-                                </p>
+                                <p className="text-muted-foreground py-6 text-center">There are no badges yet.</p>
                             ) : (
-                                <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+                                <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3">
                                     {badges.map((badge) => (
-                                        <div key={badge.id} className="flex flex-col items-center space-y-2 rounded-lg border p-4 text-center">
-                                            <Badge className="flex h-12 w-12 items-center justify-center rounded-full text-lg">
-                                                {badge.name.charAt(0)}
+                                        <li
+                                            key={badge.id}
+                                            className={`flex flex-col items-center gap-2 rounded-lg border p-4 text-center ${badge.earned ? '' : 'border-dashed'}`}
+                                        >
+                                            <Badge
+                                                variant={badge.earned ? 'default' : 'outline'}
+                                                aria-hidden
+                                                className="flex h-12 w-12 items-center justify-center rounded-full text-lg"
+                                            >
+                                                {badge.earned ? badge.title.charAt(0) : <Lock className="!size-5" />}
                                             </Badge>
-                                            <span className="font-medium">{badge.name}</span>
-                                            <p className="text-muted-foreground text-xs">{badge.description}</p>
-                                        </div>
+                                            <span className="font-medium">{badge.title}</span>
+                                            <p className="text-muted-foreground text-xs">{badge.goal}</p>
+                                            <p className="text-xs">{badge.earned ? 'Earned' : `${badge.progress} of ${badge.threshold}`}</p>
+                                        </li>
                                     ))}
-                                </div>
+                                </ul>
                             )}
                         </CardContent>
                     </Card>

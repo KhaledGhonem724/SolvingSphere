@@ -3,9 +3,11 @@
 namespace App\Jobs;
 
 use App\Models\PromptAttempt;
+use App\Models\User;
 use App\Services\Arena\CodeWriter;
 use App\Services\Arena\PythonSandbox;
 use App\Services\Arena\Scorer;
+use App\Services\UserStats;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Http\Client\ConnectionException;
@@ -67,6 +69,9 @@ class RunPromptAttempt implements ShouldQueue
             'score_parts' => $parts,
             'score' => array_sum($parts),
         ]);
+
+        // A problem with the badges must not fail the attempt
+        rescue(fn () => app(UserStats::class)->award(User::findOrFail($attempt->owner_id)));
     }
 
     public function failed(?Throwable $e): void

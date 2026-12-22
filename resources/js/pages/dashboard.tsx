@@ -1,4 +1,5 @@
 import { Head, usePage } from '@inertiajs/react';
+import { AnnouncementList, type Announcement } from '@/components/announcement-list';
 import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem, type User } from '@/types';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
@@ -73,7 +74,7 @@ const animationStyles = `
 }
 `;
 
-export default function Dashboard() {
+export default function Dashboard({ announcements }: { announcements: Announcement[] }) {
   const { props } = usePage();
   const user = (props.auth?.user || {}) as Partial<User>;
 
@@ -104,6 +105,13 @@ export default function Dashboard() {
             Use the sidebar to explore problems, organize your learning, and connect with the SolvingSphere community.
           </p>
         </div>
+
+        {announcements.length > 0 && (
+          <section className="w-full max-w-6xl">
+            <h2 className="mb-3 text-xl font-semibold">Announcements</h2>
+            <AnnouncementList announcements={announcements} />
+          </section>
+        )}
 
         {/* Info Sections */}
         <div className="w-full max-w-6xl grid grid-cols-1 md:grid-cols-3 gap-6">

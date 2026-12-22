@@ -95,7 +95,7 @@ test('profile queries do not grow with the number of blogs', function () {
         DB::enableQueryLog();
         $stats = pageProps($this->get('/profile'))['statistics'];
 
-        return [count(DB::getQueryLog()), $stats['totalBlogScore']];
+        return [count(DB::getQueryLog()), $stats['social_score']];
     };
 
     Blog::factory()->create(['owner_id' => $this->user->user_handle, 'score' => 3]);
