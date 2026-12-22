@@ -1,9 +1,10 @@
 import { Head, useForm, usePage } from '@inertiajs/react';
 import AppLayout from '@/layouts/app-layout';
+import { type SharedData } from '@/types';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 
-interface PageProps {
+interface PageProps extends SharedData {
   roadmap: {
     id: number;
     title: string;
@@ -17,7 +18,7 @@ interface PageProps {
 export default function AddRoadmapTopics() {
   const { roadmap, topics } = usePage<PageProps>().props;
 
-  const { data, setData, post, processing, errors } = useForm<{
+  const { data, setData, post, processing, errors, transform } = useForm<{
     roadmap_id: number;
     topics: { id: number | '' }[];
   }>({
@@ -44,17 +45,16 @@ export default function AddRoadmapTopics() {
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
 
-    const cleanedTopics = data.topics
-      .filter((t) => t.id !== '' && !isNaN(Number(t.id)))
-      .map((t) => ({ id: Number(t.id) }));
-
-    setData('topics', cleanedTopics);
+    // Rows left empty are not sent
+    transform((form) => ({ ...form, topics: form.topics.filter((topic) => topic.id !== '') }));
 
     post(route('roadmaps.add_topic'), {
       preserveScroll: true,
     });
   };
 
+  // The server names nested errors like "topics.0.id"
+  const rowErrors = errors as Record<string, string | undefined>;
   const selectedIds = data.topics.map((t) => t.id);
 
   return (
@@ -88,9 +88,9 @@ export default function AddRoadmapTopics() {
                     ))}
                   </select>
 
-                  {errors[`topics.${index}.id`] && (
+                  {rowErrors[`topics.${index}.id`] && (
                     <p className="text-sm text-red-500 mt-1">
-                      {errors[`topics.${index}.id`]}
+                      {rowErrors[`topics.${index}.id`]}
                     </p>
                   )}
                 </div>

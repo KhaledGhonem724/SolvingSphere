@@ -1,11 +1,12 @@
 import { Head, useForm, usePage } from '@inertiajs/react';
 import AppLayout from '@/layouts/app-layout';
+import { type SharedData } from '@/types';
 import ProblemHandleInput from '@/components/problem-handle-input';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 
-interface PageProps {
+interface PageProps extends SharedData {
   topic: {
     id: number;
     title: string;
@@ -20,9 +21,9 @@ export default function AddTopicProblem() {
     problems: [{ handle: '', external_link: '' }],
   });
 
-  const handleChange = (index: number, field: string, value: string) => {
+  const handleChange = (index: number, field: 'handle' | 'external_link', value: string) => {
     const updated = [...data.problems];
-    updated[index][field] = value;
+    updated[index] = { ...updated[index], [field]: value };
     setData('problems', updated);
   };
 

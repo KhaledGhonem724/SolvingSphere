@@ -1,11 +1,11 @@
 import { Head, useForm, usePage } from '@inertiajs/react';
-import { useState } from 'react';
 import AppLayout from '@/layouts/app-layout';
+import { type SharedData } from '@/types';
 import ProblemHandleInput from '@/components/problem-handle-input';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 
-interface PageProps {
+interface PageProps extends SharedData {
   sheet: {
     id: number;
     title: string;

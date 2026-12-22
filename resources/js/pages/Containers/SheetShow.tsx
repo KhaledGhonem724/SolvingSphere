@@ -1,9 +1,10 @@
 import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import AppLayout from '@/layouts/app-layout';
+import { type Sheet } from '@/types';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 
-export default function SheetShow({ sheet }: { sheet: any }) {
+export default function SheetShow({ sheet }: { sheet: Sheet }) {
   const { delete: destroy } = useForm();
   const user = usePage().props.auth?.user;
 
@@ -27,7 +28,7 @@ export default function SheetShow({ sheet }: { sheet: any }) {
     <AppLayout
       breadcrumbs={[
         { title: 'Sheets', href: '/sheet' },
-        { title: sheet.title },
+        { title: sheet.title, href: `/sheet/${sheet.id}` },
       ]}
     >
       <Head title={sheet.title} />
@@ -56,7 +57,7 @@ export default function SheetShow({ sheet }: { sheet: any }) {
           <CardContent>
             {sheet.problems.length > 0 ? (
               <ul className="space-y-2">
-                {sheet.problems.map((problem: any, index: number) => (
+                {sheet.problems.map((problem, index) => (
                   <li
                     key={index}
                     className="border p-2 rounded flex justify-between items-center transition"

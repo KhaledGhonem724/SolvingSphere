@@ -91,12 +91,7 @@ export default function EditBlog({ blog, tags }: EditBlogProps) {
     const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
         e.preventDefault();
 
-        // Convert tags to a JSON string
-        const tagsToSubmit = JSON.stringify(data.tags);
-
         put(`/blogs/${blog.id}`, {
-            ...data,
-            tags: tagsToSubmit,
             onSuccess: () => {
                 console.log('Blog updated successfully');
             },

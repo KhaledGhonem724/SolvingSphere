@@ -1,9 +1,10 @@
 import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import AppLayout from '@/layouts/app-layout';
+import { type Roadmap } from '@/types';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 
-export default function RoadmapShow({ roadmap }: { roadmap: any }) {
+export default function RoadmapShow({ roadmap }: { roadmap: Roadmap }) {
   const { delete: destroy } = useForm();
   const user = usePage().props.auth?.user;
 
@@ -30,7 +31,7 @@ export default function RoadmapShow({ roadmap }: { roadmap: any }) {
     <AppLayout
       breadcrumbs={[
         { title: 'Roadmaps', href: '/roadmaps' },
-        { title: roadmap.title },
+        { title: roadmap.title, href: `/roadmaps/${roadmap.id}` },
       ]}
     >
       <Head title={roadmap.title} />
@@ -68,7 +69,7 @@ export default function RoadmapShow({ roadmap }: { roadmap: any }) {
           <CardContent>
             {roadmap.topics.length > 0 ? (
               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
-                {roadmap.topics.map((topic: any) => (
+                {roadmap.topics.map((topic) => (
                   <Card key={topic.id}>
                     <CardHeader>
                       <CardTitle>{topic.title}</CardTitle>

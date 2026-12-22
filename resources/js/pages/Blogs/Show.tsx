@@ -47,15 +47,11 @@ interface BlogDetailProps {
     };
 }
 
-interface User {
-    user_handle: string;
-}
-
 export default function BlogDetail({ blog }: BlogDetailProps) {
-    const { auth } = usePage().props as { auth: { user: User } };
+    const { auth } = usePage().props;
     const user = auth?.user;
 
-    const { data, setData, post, processing, errors, reset } = useForm({
+    const { data, setData, post, processing, errors, reset, transform } = useForm({
         content: '',
         parent_id: null as number | null,
     });
@@ -168,11 +164,8 @@ export default function BlogDetail({ blog }: BlogDetailProps) {
     const handleCommentSubmit = (e: FormEvent<HTMLFormElement>, parentId?: number) => {
         e.preventDefault();
 
+        transform((form) => ({ ...form, parent_id: parentId ?? null }));
         post(`/blogs/${blog.id}/comments`, {
-            data: {
-                content: data.content,
-                parent_id: parentId || null,
-            },
             preserveScroll: true,
             onSuccess: () => {
                 reset();

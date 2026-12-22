@@ -48,3 +48,37 @@ export interface User {
     updated_at: string;
     [key: string]: unknown; // This allows for additional properties...
 }
+
+// Every page receives the logged-in user
+declare module '@inertiajs/core' {
+    interface PageProps {
+        auth: Auth;
+    }
+}
+
+interface Container {
+    id: number;
+    title: string;
+    description: string | null;
+    visibility: 'public' | 'private';
+    owner_id: string;
+    share_token: string | null;
+}
+
+interface ProblemLink {
+    id: number;
+    problem_handle: string;
+    title: string;
+}
+
+export interface Sheet extends Container {
+    problems: ProblemLink[];
+}
+
+export interface Topic extends Container {
+    problems: Array<ProblemLink & { pivot?: { external_link: string | null } }>;
+}
+
+export interface Roadmap extends Container {
+    topics: Array<Container & { problems_count: number }>;
+}

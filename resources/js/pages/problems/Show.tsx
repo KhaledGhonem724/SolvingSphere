@@ -1,7 +1,6 @@
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Separator } from '@/components/ui/separator';
 import AppLayout from '@/layouts/app-layout';
 import { Head } from '@inertiajs/react';
 import { router } from '@inertiajs/core';
@@ -225,7 +224,7 @@ export default function ShowProblem({ problem, userSubmission }: ShowProblemProp
                                         ) : (
                                             <div className="grid gap-4">
                                                 {Array.isArray(parseTestCases(problem.testcases)) ? 
-                                                    parseTestCases(problem.testcases).map((testcase: any, index: number) => (
+                                                    parseTestCases(problem.testcases).map((testcase: { input?: string; output?: string }, index: number) => (
                                                         <div key={index} className="border border-gray-200 rounded-lg p-4 bg-gray-50">
                                                             <h4 className="font-semibold mb-3 text-gray-900">Test Case {index + 1}</h4>
                                                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

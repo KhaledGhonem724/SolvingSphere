@@ -235,7 +235,7 @@ export default function BlogIndex({ blogs, allTags, filters: initialFilters }: B
                 <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
                     {blogs.data.map((blog) => {
                         // Define background colors based on blog type
-                        const blogTypeColors = {
+                        const blogTypeColors: Record<string, string> = {
                             discussion: 'bg-yellow-50 border-yellow-200 dark:bg-yellow-900/30 dark:border-yellow-800',
                             question: 'bg-blue-50 border-blue-200 dark:bg-blue-900/30 dark:border-blue-800',
                             explain: 'bg-green-50 border-green-200 dark:bg-green-900/30 dark:border-green-800',

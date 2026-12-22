@@ -1,6 +1,7 @@
 // File: resources/js/pages/Containers/CreateTopic.tsx
 import { Head, useForm } from '@inertiajs/react';
 import AppLayout from '@/layouts/app-layout';
+import InputError from '@/components/input-error';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -31,11 +32,13 @@ export default function CreateTopic() {
               value={data.title}
               onChange={e => setData('title', e.target.value)}
             />
+            <InputError message={errors.title} />
             <Input
               placeholder="Description"
               value={data.description}
               onChange={e => setData('description', e.target.value)}
             />
+            <InputError message={errors.description} />
             <select
               value={data.visibility}
               onChange={e => setData('visibility', e.target.value)}

@@ -3,6 +3,7 @@
 namespace App\Services\Arena;
 
 use Symfony\Component\Process\Exception\ProcessTimedOutException;
+use Symfony\Component\Process\ExecutableFinder;
 use Symfony\Component\Process\Process;
 
 /**
@@ -18,7 +19,8 @@ class PythonSandbox
     public function run(string $code, array $inputs): array
     {
         $process = new Process([
-            config('services.arena_sandbox.node'),
+            // Found here because the process itself gets no PATH
+            (new ExecutableFinder)->find($node = config('services.arena_sandbox.node'), $node),
             '--permission',
             '--disallow-code-generation-from-strings',
             '--allow-fs-read='.base_path('node_modules').DIRECTORY_SEPARATOR,

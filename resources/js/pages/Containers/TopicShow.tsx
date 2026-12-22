@@ -1,9 +1,10 @@
 import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import AppLayout from '@/layouts/app-layout';
+import { type Topic } from '@/types';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 
-export default function TopicShow({ topic }: { topic: any }) {
+export default function TopicShow({ topic }: { topic: Topic }) {
   const { delete: destroy } = useForm();
   const user = usePage().props.auth?.user;
 
@@ -31,7 +32,7 @@ export default function TopicShow({ topic }: { topic: any }) {
     <AppLayout
       breadcrumbs={[
         { title: 'Topics', href: '/topics' },
-        { title: topic.title },
+        { title: topic.title, href: `/topics/${topic.id}` },
       ]}
     >
       <Head title={topic.title} />
@@ -69,7 +70,7 @@ export default function TopicShow({ topic }: { topic: any }) {
           <CardContent>
             {topic.problems.length > 0 ? (
               <ul className="space-y-2">
-                {topic.problems.map((problem: any, index: number) => (
+                {topic.problems.map((problem, index) => (
                   <li
                     key={index}
                     className="border p-3 rounded : transition space-y-1"
