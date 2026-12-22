@@ -1,5 +1,6 @@
 import { Head, useForm, usePage } from '@inertiajs/react';
 import AppLayout from '@/layouts/app-layout';
+import ProblemHandleInput from '@/components/problem-handle-input';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -9,9 +10,6 @@ interface PageProps {
     id: number;
     title: string;
   };
-  problems: {
-    problem_handle: string;
-  }[];
 }
 
 export default function AddTopicProblem() {
@@ -56,12 +54,7 @@ export default function AddTopicProblem() {
           <CardContent className="space-y-4">
             {data.problems.map((item, index) => (
               <div key={index} className="grid md:grid-cols-2 gap-2 items-center">
-                <Input
-                  value={item.handle}
-                  onChange={(e) => handleChange(index, 'handle', e.target.value)}
-                  placeholder="Enter problem_handle"
-                  className="w-full"
-                />
+                <ProblemHandleInput value={item.handle} onChange={(value) => handleChange(index, 'handle', value)} />
                 <Input
                   value={item.external_link}
                   onChange={(e) => handleChange(index, 'external_link', e.target.value)}

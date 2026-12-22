@@ -29,6 +29,7 @@ interface Problem {
     notes?: string;
     created_at: string;
     tags: Array<{ id: number; name: string }>;
+    submissions_count: number;
     submissions: Array<{
         id: number;
         result: string;
@@ -318,7 +319,7 @@ export default function ShowProblem({ problem, userSubmission }: ShowProblemProp
                                 </CardHeader>
                                 <CardContent>
                                     <div className="space-y-3">
-                                        {problem.submissions.slice(0, 5).map((submission) => (
+                                        {problem.submissions.map((submission) => (
                                             <div key={submission.id} className="flex items-center justify-between p-2 rounded-lg bg-gray-50">
                                                 <div>
                                                     <p className="text-sm font-medium">{submission.owner.user_handle}</p>
@@ -334,14 +335,14 @@ export default function ShowProblem({ problem, userSubmission }: ShowProblemProp
                                                 </div>
                                             </div>
                                         ))}
-                                        {problem.submissions.length > 5 && (
+                                        {problem.submissions_count > problem.submissions.length && (
                                             <Button 
                                                 size="sm" 
                                                 variant="outline" 
                                                 className="w-full"
                                                 onClick={() => router.get('/submissions')}
                                             >
-                                                View All Submissions ({problem.submissions.length})
+                                                View All Submissions ({problem.submissions_count})
                                             </Button>
                                         )}
                                     </div>

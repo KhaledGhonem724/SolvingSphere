@@ -60,7 +60,10 @@ class ProblemController extends Controller
             };
         }
 
-        $problems = $problems->with('tags')->latest()->paginate(10)->withQueryString();
+        // The list does not show statements or test cases, so they are not loaded
+        $problems = $problems
+            ->select(['id', 'problem_handle', 'title', 'website', 'link', 'timelimit', 'memorylimit', 'created_at'])
+            ->with('tags')->latest()->paginate(10)->withQueryString();
 
         return Inertia::render('problems/Index', [
             'title' => 'Problems',
@@ -89,6 +92,28 @@ class ProblemController extends Controller
             ->all();
     }
 
+
+    /**
+     * Suggestions for the "add problem" forms.
+     */
+    public function search(Request $request)
+    {
+        $term = trim($request->string('q'));
+
+        if ($term === '') {
+            return response()->json([]);
+        }
+
+        // "!" escapes LIKE wildcards typed by the user
+        $like = '%'.str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $term).'%';
+
+        return response()->json(
+            Problem::whereRaw("(problem_handle LIKE ? ESCAPE '!' OR title LIKE ? ESCAPE '!')", [$like, $like])
+                ->orderBy('title')
+                ->limit(10)
+                ->get(['problem_handle', 'title'])
+        );
+    }
 
     public function create()
     {
@@ -185,7 +210,14 @@ class ProblemController extends Controller
 
         // Explicitly find the problem by problem_handle
         $problem = Problem::where('problem_handle', $problem->problem_handle)
-            ->with(['tags', 'submissions.owner'])
+            ->with([
+                'tags',
+                'submissions' => fn ($query) => $query
+                    ->select(['id', 'problem_id', 'owner_id', 'result', 'language', 'created_at'])
+                    ->latest('id')->limit(5),
+                'submissions.owner:user_handle,name',
+            ])
+            ->withCount('submissions')
             ->firstOrFail();
 
         // Scraped HTML is rendered as-is by the page, so it must be made safe here

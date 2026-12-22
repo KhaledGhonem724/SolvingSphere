@@ -13,10 +13,8 @@ import { useState } from 'react';
 
 interface Submission {
     id: number;
-    code: string;
     language: string;
     result: string;
-    oj_response: string;
     original_link: string | null;
     created_at: string;
     owner_id: string;
@@ -25,17 +23,19 @@ interface Submission {
         problem_handle: string;
         title: string;
         website: string;
-        link: string;
     } | null;
     owner?: {
         user_handle: string;
         name: string;
-        email: string;
     } | null;
 }
 
 interface SubmissionsIndexProps {
-    submissions: Submission[];
+    submissions: {
+        data: Submission[];
+        last_page: number;
+        links: Array<{ url: string | null; label: string; active: boolean }>;
+    };
     filters?: {
         problem_title?: string;
         user_handle?: string;
@@ -52,7 +52,7 @@ const breadcrumbs: BreadcrumbItem[] = [
     },
 ];
 
-export default function SubmissionsIndex({ submissions = [], filters = {} }: SubmissionsIndexProps) {
+export default function SubmissionsIndex({ submissions, filters = {} }: SubmissionsIndexProps) {
     const [currentFilters, setCurrentFilters] = useState({
         problem_title: filters.problem_title || '',
         user_handle: filters.user_handle || '',
@@ -219,8 +219,9 @@ export default function SubmissionsIndex({ submissions = [], filters = {} }: Sub
 
                 {/* Submissions List */}
                 <div className="space-y-4">
-                    {submissions.map((submission) => (
-                        <Card key={submission.problem?.problem_handle} className="transition-shadow hover:shadow-md">
+                    {submissions.data.length === 0 && <p className="text-muted-foreground py-8 text-center">No submissions found.</p>}
+                    {submissions.data.map((submission) => (
+                        <Card key={submission.id} className="transition-shadow hover:shadow-md">
                             <CardContent className="p-4">
                                 <div className="flex items-center justify-between">
                                     <div className="flex-1">
@@ -267,6 +268,22 @@ export default function SubmissionsIndex({ submissions = [], filters = {} }: Sub
                         </Card>
                     ))}
                 </div>
+
+                {/* Pagination */}
+                {submissions.last_page > 1 && (
+                    <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
+                        {submissions.links.map((link, index) => (
+                            <Button
+                                key={index}
+                                variant={link.active ? 'default' : 'outline'}
+                                disabled={!link.url}
+                                onClick={() => link.url && router.get(link.url)}
+                                className="px-3 py-2"
+                                dangerouslySetInnerHTML={{ __html: link.label }}
+                            />
+                        ))}
+                    </div>
+                )}
             </div>
         </AppLayout>
     );

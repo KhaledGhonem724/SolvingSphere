@@ -54,13 +54,13 @@ class SubmissionController extends Controller
             $submissions->where('language', $request->language);
         }
 
-        // Eager load problem and owner, but allow null values
-        $submissions = $submissions->with(['problem', 'owner'])->get()->map(function ($submission) {
-            // Ensure problem and owner are always present, even if null
-            $submission->problem = $submission->problem ?? null;
-            $submission->owner = $submission->owner ?? null;
-            return $submission;
-        });
+        // Only the columns the list shows: code and emails stay out of the page
+        $submissions = $submissions
+            ->select(['id', 'language', 'result', 'original_link', 'owner_id', 'problem_id', 'created_at'])
+            ->with(['problem:id,problem_handle,title,website', 'owner:user_handle,name'])
+            ->latest('id')
+            ->paginate(20)
+            ->withQueryString();
 
         return Inertia::render('submissions/Index', [
             'submissions' => $submissions,

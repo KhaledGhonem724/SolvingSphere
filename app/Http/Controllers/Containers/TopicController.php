@@ -13,6 +13,9 @@ use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 
 class TopicController extends Controller
 {
+    /** The page lists titles only, so statements are not loaded. */
+    private const PROBLEM_COLUMNS = 'problems:id,problem_handle,title';
+
     public function index()
     {
         $authHandle = auth()->user()->user_handle;
@@ -56,7 +59,7 @@ class TopicController extends Controller
 
     public function show($id)
     {
-        $topic = Topic::with(['problems'])->findOrFail($id);
+        $topic = Topic::with(self::PROBLEM_COLUMNS)->findOrFail($id);
 
         if ($topic->visibility === 'public' || $topic->owner_id === auth()->user()->user_handle) {
             return Inertia::render('Containers/TopicShow', ['topic' => $topic]);
@@ -119,24 +122,6 @@ class TopicController extends Controller
 
 
 
-    public function addProblemView(Topic $topic)
-    {
-        // Only the topic owner can view the add problem form
-        if ($topic->owner_id !== auth()->user()->user_handle) {
-            abort(403);
-        }
-
-        // You can filter or paginate this list if the problem count gets large
-        $problems = Problem::all();
-
-        return Inertia::render('Containers/AddTopicProblem', [
-            'topic' => $topic,
-            'problems' => $problems,
-        ]);
-    }
-
-
-
     public function post(Request $request, Topic $topic)
     {
         abort_unless($topic->visibility === 'public' || $topic->owner_id === auth()->user()->user_handle, 403);
@@ -161,7 +146,7 @@ class TopicController extends Controller
 
     public function shared($token)
     {
-        $topic = Topic::where('share_token', $token)->with('problems')->firstOrFail();
+        $topic = Topic::where('share_token', $token)->with(self::PROBLEM_COLUMNS)->firstOrFail();
 
         return Inertia::render('Containers/TopicShow', ['topic' => $topic]);
     }

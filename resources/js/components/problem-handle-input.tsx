@@ -1,0 +1,64 @@
+import { Input } from '@/components/ui/input';
+import { useEffect, useId, useState } from 'react';
+
+interface Suggestion {
+    problem_handle: string;
+    title: string;
+}
+
+interface ProblemHandleInputProps {
+    value: string;
+    onChange: (value: string) => void;
+}
+
+/** Text input for a problem handle that suggests matches from the server while typing. */
+export default function ProblemHandleInput({ value, onChange }: ProblemHandleInputProps) {
+    const listId = useId();
+    const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
+    const query = value.trim();
+
+    useEffect(() => {
+        if (query.length < 2) {
+            setSuggestions([]);
+            return;
+        }
+
+        const controller = new AbortController();
+        const timer = setTimeout(() => {
+            fetch(`/problem-search?q=${encodeURIComponent(query)}`, {
+                headers: { Accept: 'application/json' },
+                signal: controller.signal,
+            })
+                .then((response) => (response.ok ? response.json() : []))
+                .then(setSuggestions)
+                // Suggestions are optional: typing a full handle still works without them.
+                .catch(() => {});
+        }, 250);
+
+        return () => {
+            clearTimeout(timer);
+            controller.abort();
+        };
+    }, [query]);
+
+    return (
+        <>
+            <Input
+                value={value}
+                onChange={(e) => onChange(e.target.value)}
+                list={listId}
+                autoComplete="off"
+                aria-label="Problem handle"
+                placeholder="Search by title or handle"
+                className="w-full"
+            />
+            <datalist id={listId}>
+                {suggestions.map((problem) => (
+                    <option key={problem.problem_handle} value={problem.problem_handle}>
+                        {problem.title}
+                    </option>
+                ))}
+            </datalist>
+        </>
+    );
+}

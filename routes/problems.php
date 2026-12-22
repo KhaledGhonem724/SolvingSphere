@@ -5,6 +5,9 @@ use Inertia\Inertia;
 use App\Http\Controllers\Problems\ProblemController;
 use App\Http\Controllers\Submissions\SubmissionController;
 
+// Outside the problems/ prefix so it cannot clash with a problem handle
+Route::get('problem-search', [ProblemController::class, 'search'])->middleware('auth')->name('problems.search');
+
 Route::prefix('problems')->group(function () {
     Route::get('/', [ProblemController::class, 'index'])->name('problems.index');               // list all problems
     Route::post('/create', [ProblemController::class, 'store'])->middleware('auth')->name('problems.store');              // handle form submission

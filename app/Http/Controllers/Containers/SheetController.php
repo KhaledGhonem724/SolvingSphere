@@ -14,6 +14,10 @@ use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 class SheetController extends Controller
 {
     use AuthorizesRequests;
+
+    /** The page lists titles only, so statements are not loaded. */
+    private const PROBLEM_COLUMNS = 'problems:id,problem_handle,title';
+
     public function index()
     {
         
@@ -116,7 +120,7 @@ class SheetController extends Controller
 
     public function show($id)
     {
-        $sheet = Sheet::with('problems')->findOrFail($id);
+        $sheet = Sheet::with(self::PROBLEM_COLUMNS)->findOrFail($id);
 
         if ($sheet->visibility === 'public' || $sheet->owner_id === auth()->user()->user_handle) {
             return Inertia::render('Containers/SheetShow', ['sheet' => $sheet]);
@@ -142,7 +146,7 @@ class SheetController extends Controller
 
     public function shared($token)
     {
-        $sheet = Sheet::where('share_token', $token)->with('problems')->firstOrFail();
+        $sheet = Sheet::where('share_token', $token)->with(self::PROBLEM_COLUMNS)->firstOrFail();
 
         return Inertia::render('Containers/SheetShow', ['sheet' => $sheet]);
     }

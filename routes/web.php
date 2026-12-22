@@ -28,19 +28,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('profile', function () {
         $user = \Illuminate\Support\Facades\Auth::user();
 
-        // Calculate social score based on blog interactions
-        $blogs = Blog::where('owner_id', $user->user_handle)->get();
-
-        // Calculate social score components
-        $totalBlogs = $blogs->count();
-        $totalBlogScore = $blogs->sum('score');
-        $totalLikes = $blogs->sum(function ($blog) {
-            return $blog->reactions()->where('value', 1)->count();
-        });
-        $totalComments = $blogs->sum(function ($blog) {
-            return $blog->comments()->count();
-        });
-
+        $totalBlogScore = Blog::where('owner_id', $user->user_handle)->sum('score');
 
         $statistics = [
             'solvedProblems' => 12, // This would come from your problems table

@@ -1,7 +1,7 @@
 import { Head, useForm, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import AppLayout from '@/layouts/app-layout';
-import { Input } from '@/components/ui/input';
+import ProblemHandleInput from '@/components/problem-handle-input';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 
@@ -54,12 +54,7 @@ export default function AddProblem() {
           <CardContent className="space-y-3">
             {data.problem_handles.map((handle, index) => (
               <div key={index} className="flex gap-2 items-center">
-                <Input
-                  value={handle}
-                  onChange={(e) => handleChange(index, e.target.value)}
-                  placeholder="Enter problem_handle"
-                  className="w-full"
-                />
+                <ProblemHandleInput value={handle} onChange={(value) => handleChange(index, value)} />
                 {data.problem_handles.length > 1 && (
                   <Button
                     type="button"
