@@ -113,6 +113,7 @@ if (!function_exists('formatLastActive')) {
 
 
 require __DIR__.'/admins.php';
+require __DIR__.'/arena.php';
 require __DIR__.'/blogs.php';
 require __DIR__.'/containers.php';
 require __DIR__.'/groups.php';

@@ -13,7 +13,7 @@ import {
 import { type NavItem } from '@/types';
 import { Link } from '@inertiajs/react';
 
-import { BookOpen, Code, FileText, Home, ShieldCheck, User, Users ,Route,ListChecks,ListTree,} from 'lucide-react';
+import { BookOpen, Code, Swords, FileText, Home, ShieldCheck, User, Users ,Route,ListChecks,ListTree,} from 'lucide-react';
 import AppLogoIcon from './app-logo-icon';
 import SLogoIcon from './charS-logo-icon';
 
@@ -27,6 +27,11 @@ const mainNavItems: NavItem[] = [
         title: 'Problems',
         href: '/problems',
         icon: Code,
+    },
+    {
+        title: 'Prompt Arena',
+        href: '/arena',
+        icon: Swords,
     },
     {
         title: 'Submissions',
