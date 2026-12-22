@@ -14,6 +14,7 @@ import { useState } from 'react';
 interface Submission {
     id: number;
     language: string;
+    status: string;
     result: string;
     original_link: string | null;
     created_at: string;
@@ -29,6 +30,9 @@ interface Submission {
         name: string;
     } | null;
 }
+
+// Until the judge is done, the status says more than the result
+const outcome = (submission: Submission) => (submission.status === 'done' ? submission.result : submission.status);
 
 interface SubmissionsIndexProps {
     submissions: {
@@ -232,8 +236,8 @@ export default function SubmissionsIndex({ submissions, filters = {} }: Submissi
                                             >
                                                 {submission.problem?.problem_handle || 'Problem Not Found'}
                                             </a>
-                                            <span className={`rounded-full px-2 py-1 text-xs font-semibold ${getResultColor(submission.result)}`}>
-                                                {submission.result.charAt(0).toUpperCase() + submission.result.slice(1)}
+                                            <span className={`rounded-full px-2 py-1 text-xs font-semibold ${getResultColor(outcome(submission))}`}>
+                                                {outcome(submission).charAt(0).toUpperCase() + outcome(submission).slice(1)}
                                             </span>
                                         </div>
 

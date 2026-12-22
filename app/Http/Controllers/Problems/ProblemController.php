@@ -5,9 +5,10 @@ namespace App\Http\Controllers\Problems;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
 use Inertia\Inertia;
 
-use App\Services\ProblemScraperService;
+use App\Services\HackerEarthImporter;
 use App\Support\HtmlSanitizer;
 
 use App\Models\Problem;
@@ -120,89 +121,31 @@ class ProblemController extends Controller
         return Inertia::render('problems/Create');
     }
 
-    public function store(Request $request, ProblemScraperService $scraper)
+    public function store(Request $request, HackerEarthImporter $importer)
     {
-        // Validate the input
-        $validated = $request->validate([
-            'problem-url' => 'required|url',
-        ]);
+        $url = $request->validate(['problem-url' => 'required|url'])['problem-url'];
+        $handle = HackerEarthImporter::handle($url);
 
-        $url = $validated['problem-url'];
-        if (Problem::where('link', $url)->exists()) {
-            return back()->withErrors(['problem-url' => 'Problem already exists in the database.']);
+        if ($handle === null) {
+            return back()->withErrors(['problem-url' => 'Enter the link of a HackerEarth programming problem.']);
         }
-        // Scrape the problem
-        $scraped = $scraper->fetchProblemData($url);
 
-        // Check structure
-        if (
-            !$scraped ||
-            ($scraped['status'] ?? null) !== 'scraped' ||
-            !isset($scraped['problem']['problem_handle'])
-        ) {
-            return back()->withErrors(['problem-url' => 'Failed to fetch problem data.']);
-        }
-        /*
-        Scrapper response
-        {
-            'status': 'scraped',
-            'problem': 
-                {
-                    'problem_handle': string,
-                    'link': string url ,
-                    'website': 'HackerEarth',
-                    'title': string,
-                    'timelimit': string(number + " Sec"),
-                    'memorylimit':  string(number + " MB"),
-                    'statement': string,
-                    'testcases': string,
-                    'notes': string
-                },
-            'tags': [tag1, tag2, tag3]
-        }
-        */
-
-        // Store scraped data
-        $problemData = $scraped['problem'];
-        $problemHandle = $problemData['problem_handle'];
-        $tagsArray = $scraped['tags'];
-
-        // Check for duplicates
-        if (Problem::where('problem_handle', $problemHandle)->exists()) {
+        if (Problem::where('problem_handle', $handle)->exists()) {
             return back()->withErrors(['problem-url' => 'Problem already exists in the database.']);
         }
 
-        // Save the new problem
-        $problem = Problem::create([
-            'problem_handle' => $problemHandle,
-            'link'           => $problemData['link'],
-            'website'        => $problemData['website'] ?? null,
-            'title'          => $problemData['title'],
-            'timelimit'      => $problemData['timelimit'],
-            'memorylimit'    => $problemData['memorylimit'],
-            'statement'      => $problemData['statement'],
-            'testcases'      => json_encode($problemData['testcases']), // NEEDED // review this 
-            'notes'          => $problemData['notes'] ?? null,
-        ]);
+        try {
+            $imported = $importer->fetch($url);
+        } catch (\Exception $e) {
+            Log::warning('Problem import failed', ['url' => $url, 'error' => $e->getMessage()]);
 
-        // Create or get tags
-        $tags = collect($tagsArray)->map(function ($name) {
-            return Tag::firstOrCreate(['name' => $name])->id;
-        });
+            return back()->withErrors(['problem-url' => 'Could not read this problem from HackerEarth. Check the link and try again.']);
+        }
 
-        // Sync with problem
-        $problem->tags()->sync($tags);
+        $problem = Problem::create($imported['problem']);
+        $problem->tags()->sync(array_map(fn ($name) => Tag::firstOrCreate(['name' => $name])->id, $imported['tags']));
 
-
-
-        // NEEDED // Save tags if your model supports it (e.g., via taggable or pivot table)
-        // Example: $problem->tags()->createMany($scraped['tags']);
-
-        return redirect()->route('problems.show', $problemHandle)
-            ->with('success', 'Problem created successfully.');
-
-        // return redirect()->route('problems.index')->with('success', 'Problem created successfully.');
-
+        return redirect()->route('problems.show', $handle)->with('success', 'Problem created successfully.');
     }
 
     public function show(Problem $problem, HtmlSanitizer $sanitizer)
@@ -213,7 +156,7 @@ class ProblemController extends Controller
             ->with([
                 'tags',
                 'submissions' => fn ($query) => $query
-                    ->select(['id', 'problem_id', 'owner_id', 'result', 'language', 'created_at'])
+                    ->select(['id', 'problem_id', 'owner_id', 'status', 'result', 'language', 'created_at'])
                     ->latest('id')->limit(5),
                 'submissions.owner:user_handle,name',
             ])
@@ -231,9 +174,10 @@ class ProblemController extends Controller
         $userSubmission = null;
         if ($user) {
             $userSubmission = Submission::where('owner_id', $user->user_handle)
-                ->where('problem_id', $problem->problem_handle)
-                ->with('owner')
-                ->latest()
+                ->where('problem_id', $problem->id)
+                ->select(['id', 'owner_id', 'status', 'result', 'language', 'created_at'])
+                ->with('owner:user_handle,name')
+                ->latest('id')
                 ->first();
         }
 

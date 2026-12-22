@@ -35,12 +35,7 @@ return [
         ],
     ],
 
-    // AI Hint Service 
-    'ollama_hint' => [
-        'url' => env('OLLAMA_HINT_API_URL', 'http://localhost:5002'),
-    ],
-
-    // Prompt Arena: any OpenAI-compatible server (LM Studio, Ollama, a paid API)
+    // Prompt Arena and submission hints: any OpenAI-compatible server (LM Studio, Ollama, a paid API)
     'arena_ai' => [
         'url' => env('ARENA_AI_URL', 'http://127.0.0.1:1234/v1'),
         'key' => env('ARENA_AI_KEY'),
@@ -51,6 +46,7 @@ return [
         'max_tokens' => 2000,
         'timeout' => (int) env('ARENA_AI_TIMEOUT', 180),
         'daily_limit' => (int) env('ARENA_DAILY_LIMIT', 30),
+        'hint_daily_limit' => (int) env('AI_HINT_DAILY_LIMIT', 20),
     ],
 
     'arena_sandbox' => [

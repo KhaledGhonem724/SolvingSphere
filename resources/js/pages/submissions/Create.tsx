@@ -9,6 +9,7 @@ import { Head, useForm } from '@inertiajs/react';
 import { AlertCircle, Code, Send } from 'lucide-react';
 
 interface CreateSubmissionProps {
+    problemHandle?: string;
     errors?: {
         problem_handle?: string;
         code?: string;
@@ -17,9 +18,9 @@ interface CreateSubmissionProps {
     };
 }
 
-export default function CreateSubmission({ errors = {} }: CreateSubmissionProps) {
+export default function CreateSubmission({ problemHandle = '', errors = {} }: CreateSubmissionProps) {
     const { data, setData, post, processing } = useForm({
-        problem_handle: '',
+        problem_handle: problemHandle,
         code: '',
         language: 'python',
     });
@@ -47,7 +48,7 @@ export default function CreateSubmission({ errors = {} }: CreateSubmissionProps)
                 <div>
                     <h1 className="text-2xl font-bold">Submit Solution</h1>
                     <p className="text-muted-foreground mt-2">
-                        Submit your solution for a problem in our database.
+                        Your code runs here on the problem's sample tests. This is not HackerEarth's official verdict.
                     </p>
                 </div>
 
@@ -73,8 +74,7 @@ export default function CreateSubmission({ errors = {} }: CreateSubmissionProps)
                         <div>
                             <h3 className="font-semibold mb-2">How to submit a solution:</h3>
                             <ol className="list-decimal list-inside space-y-2 text-sm text-muted-foreground">
-                                <li>Enter the problem handle (e.g., HE-001, LC-001)</li>
-                                <li>Select your programming language</li>
+                                <li>Enter the problem handle (e.g., count-mex-8dd2c00c)</li>
                                 <li>Paste your code solution</li>
                                 <li>Click "Submit Solution" to test your code</li>
                             </ol>
@@ -83,9 +83,7 @@ export default function CreateSubmission({ errors = {} }: CreateSubmissionProps)
                         <div className="bg-blue-50 p-4 rounded-lg">
                             <h4 className="font-semibold text-blue-900 mb-2">Supported Languages:</h4>
                             <ul className="text-sm text-blue-800 space-y-1">
-                                <li>• Python</li>
-                                <li>• C++</li>
-                                <li>• Java</li>
+                                <li>• Python (standard library only)</li>
                             </ul>
                         </div>
                     </CardContent>
@@ -106,7 +104,7 @@ export default function CreateSubmission({ errors = {} }: CreateSubmissionProps)
                                     <Input
                                         id="problem_handle"
                                         type="text"
-                                        placeholder="e.g., HE-001, LC-001"
+                                        placeholder="e.g., count-mex-8dd2c00c"
                                         value={data.problem_handle}
                                         onChange={(e) => setData('problem_handle', e.target.value)}
                                         required
@@ -122,8 +120,6 @@ export default function CreateSubmission({ errors = {} }: CreateSubmissionProps)
                                         </SelectTrigger>
                                         <SelectContent>
                                             <SelectItem value="python">Python</SelectItem>
-                                            <SelectItem value="cpp">C++</SelectItem>
-                                            <SelectItem value="java">Java</SelectItem>
                                         </SelectContent>
                                     </Select>
                                 </div>

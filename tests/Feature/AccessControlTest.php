@@ -60,7 +60,7 @@ test('guests are sent to login for blog writes but can still read', function () 
 });
 
 test('only the submission owner can request an ai hint', function () {
-    Http::fake(['*' => Http::response(['answer' => 'check the loop'])]);
+    Http::fake(['*' => Http::response(['choices' => [['message' => ['content' => 'check the loop']]]])]);
     $submission = Submission::factory()->create([
         'owner_id' => $this->owner->user_handle, 'problem_id' => $this->problem->id, 'ai_response' => null,
     ]);

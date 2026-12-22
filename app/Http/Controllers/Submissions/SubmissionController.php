@@ -7,12 +7,11 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Inertia\Inertia;
 
-use App\Services\ProblemSubmitterService;
+use App\Jobs\JudgeSubmission;
+use App\Jobs\WriteSubmissionHint;
 
 use App\Models\Submission;
 use App\Models\Problem;
-
-use App\Services\OllamaHintService;
 
 //use App\Http\Controllers\Problems\ProblemController;
 
@@ -47,7 +46,7 @@ class SubmissionController extends Controller
         }
 
         if ($request->has('result') && $request->result != '') {
-            $submissions->where('result', $request->result);
+            $submissions->where('result', $request->result)->where('status', 'done');
         }
 
         if ($request->has('language') && $request->language != '') {
@@ -56,7 +55,7 @@ class SubmissionController extends Controller
 
         // Only the columns the list shows: code and emails stay out of the page
         $submissions = $submissions
-            ->select(['id', 'language', 'result', 'original_link', 'owner_id', 'problem_id', 'created_at'])
+            ->select(['id', 'language', 'status', 'result', 'original_link', 'owner_id', 'problem_id', 'created_at'])
             ->with(['problem:id,problem_handle,title,website', 'owner:user_handle,name'])
             ->latest('id')
             ->paginate(20)
@@ -103,82 +102,41 @@ class SubmissionController extends Controller
 
     public function create($problem_handle)
     {
-        return view('submissions.create', compact('problem_handle'));
+        return Inertia::render('submissions/Create', ['problemHandle' => $problem_handle]);
     }
 
     public function general_store(Request $request)
     {
-        $validated = $request->validate([
-            'problem_handle' => 'required|string',
-            'code' => 'required|string',
-            'language' => 'required|in:cpp,java,python',
-        ]);
+        $problem_handle = $request->validate(['problem_handle' => 'required|string'])['problem_handle'];
 
-        $problem_handle = $validated['problem_handle'];
         if (!Problem::where('problem_handle', $problem_handle)->exists()) {
             return back()->withErrors(['problem_handle' => 'Problem does not exist in the database.']);
         }
 
-        return $this->store($request, app(ProblemSubmitterService::class), $problem_handle);
+        return $this->store($request, $problem_handle);
     }
-    // Store a new submission
-    public function store(Request $request, ProblemSubmitterService $submitter, $problem_handle)
+
+    // Store a new submission; the judge runs it in the background
+    public function store(Request $request, $problem_handle)
     {
-
         $validated = $request->validate([
-            'code' => 'required|string',
-            'language' => 'required|in:cpp,java,python',
-        ]);
+            'code' => 'required|string|max:65000',
+            'language' => 'required|in:python',
+        ], ['language.in' => 'Only Python can be judged for now.']);
 
-        // Find problem by handle
         $problem = Problem::where('problem_handle', $problem_handle)->firstOrFail();
 
-        // Authenticated user
-        $user = Auth::user();
-
-        // Get submitting parameter
-        $url = $problem->link;
-        $code = $validated['code'];
-        $language = $validated['language'];
-
-        // Submitting solution (sending request to the service)
-        $response = $submitter->fetchOnlineJudgeResponse($url, $code, $language);
-        // and return the online judge response (scraped data)
-        // in this JSON form 
-        /*
-        {
-        result,
-            online_judge_response = str(oj_response),
-            original_submission_link = submission_link
+        if ($problem->sampleTests() === []) {
+            return back()->withErrors(['problem_handle' => 'This problem has no sample tests, so it cannot be judged here.']);
         }
-        */
 
-
-        // Check structure
-        if (
-            !$response ||
-            !isset($response['online_judge_response']) ||
-            !isset($response['original_submission_link'])
-        ) {
-            return back()->withErrors(['error' => 'Invalid response structure from Online Judge service.']);
-        }
-        // Store response data
-        // Clean up or normalize response
-
-        $online_judge_response = strtolower($response["online_judge_response"]);
-        $original_submission_link = $response["original_submission_link"];
-
-        // Create new row in the Database 
-        $submission = Submission::create([
-            'code' => $validated["code"],
-            'language' => $validated["language"],
-            'result' => $response['result'],
-            'oj_response' => $online_judge_response,
-            'original_link' => $original_submission_link ?? null,
-            'ai_response' => null,
-            'owner_id' => $user->user_handle,
-            'problem_id' => $problem->id,
+        $submission = $problem->submissions()->create($validated + [
+            'owner_id' => Auth::user()->user_handle,
+            'status' => 'queued',
+            'oj_response' => '',
         ]);
+
+        JudgeSubmission::dispatch($submission);
 
         return redirect()->route('submissions.show', $submission->id);
     }
@@ -186,67 +144,50 @@ class SubmissionController extends Controller
     // Show a single submission
     public function show($id)
     {
-        $submission = Submission::with(['owner', 'problem'])->findOrFail($id);
-        return view('submissions.show', compact('submission'));
-    }
+        $submission = Submission::with(['owner:user_handle,name', 'problem'])->findOrFail($id);
+        $isOwner = $submission->owner_id === Auth::user()->user_handle;
 
-    // Update a submission (refresh it / re-scrape it)
-    public function refresh($id, ProblemSubmitterService $submitter)
-    {
-        // Find the submission or fail
-        $submission = Submission::with('problem')->findOrFail($id);
-
-        $problem = $submission->problem;
-
-        // Extract data
-        $url = $problem->link;
-        $code = $submission->code;
-        $language = $submission->language;
-
-        // Re-Scrape (NEEDED : update the python code)
-        // $response = $submitter->fetchOnlineJudgeResponse($url, $code, $language);
-
-        if (
-            !$response ||
-            !isset($response['online_judge_response']) ||
-            !isset($response['original_submission_link'])
-        ) {
-            return back()->withErrors(['error' => 'Failed to refresh. Invalid response from Online Judge.']);
-        }
-
-        // Update the submission
-        $submission->update([
-            'result' => $response['online_judge_response'],
-            'original_link' => $response['original_submission_link'],
+        return Inertia::render('submissions/Show', [
+            'submission' => $submission->only([
+                'id', 'status', 'result', 'oj_response', 'judge_results', 'language', 'code', 'original_link', 'created_at',
+            ]) + [
+                'owner' => $submission->owner->name,
+                'hint_status' => $isOwner ? $submission->hint_status : null,
+                'hint' => $isOwner ? $submission->ai_response : null,
+            ],
+            'problem' => $submission->problem->only(['problem_handle', 'title']) + ['samples' => $submission->problem->sampleTests()],
+            'isOwner' => $isOwner,
         ]);
-
-        return redirect()->route('submissions.show', $submission->id)
-            ->with('success', 'Submission result refreshed successfully.');
     }
 
-    public function generateAiHint($id, OllamaHintService $ollama)
+    public function generateAiHint($id)
     {
         $submission = Submission::findOrFail($id);
         abort_unless($submission->owner_id === Auth::user()->user_handle, 403);
-        $code = $submission->code;
-    
-        try {
-            $hint = $ollama->getDebugHint($code);
-    
-            \Log::info('Hint from Ollama:', ['hint' => $hint]);
-    
-            $submission->ai_response = $hint;
-            $submission->save();
-    
-            \Log::info('Updated Submission:', ['id' => $submission->id, 'ai_response' => $submission->ai_response]);
-    
-            return redirect()->route('submissions.show', $submission->id)
-                ->with('success', 'AI hint generated and saved successfully.');
-        } catch (\Exception $e) {
-            \Log::error('AI hint generation failed', ['error' => $e->getMessage()]);
-            return back()->withErrors(['error' => 'Failed to generate AI hint.']);
+
+        // One hint per submission. A worker that died must not block it forever.
+        $waiting = in_array($submission->hint_status, ['queued', 'running'], true)
+            && $submission->hint_requested_at?->gt(now()->subMinutes(15));
+
+        if ($submission->ai_response || $waiting) {
+            return back();
         }
+
+        if (in_array($submission->status, ['queued', 'running'], true)) {
+            return back()->withErrors(['hint' => 'Wait for the tests to finish first.']);
+        }
+
+        $usedToday = Submission::where('owner_id', $submission->owner_id)
+            ->where('hint_requested_at', '>=', now()->startOfDay())
+            ->count();
+
+        if ($usedToday >= config('services.arena_ai.hint_daily_limit')) {
+            return back()->withErrors(['hint' => 'You have used all your hints for today.']);
+        }
+
+        $submission->update(['hint_status' => 'queued', 'hint_requested_at' => now()]);
+        WriteSubmissionHint::dispatch($submission);
+
+        return back();
     }
-    
-    
 }

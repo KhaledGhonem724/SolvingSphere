@@ -40,6 +40,20 @@ class Problem extends Model
         return $this->hasMany(Solution::class, 'problem_id'); 
     }
 
+    /**
+     * Sample tests the judge can run. Older problems hold free text instead and have none.
+     *
+     * @return list<array{input: string, output: string}>
+     */
+    public function sampleTests(): array
+    {
+        $tests = json_decode($this->testcases, true);
+
+        return is_array($tests) && array_is_list($tests)
+            ? array_values(array_filter($tests, fn ($test) => is_string($test['input'] ?? null) && is_string($test['output'] ?? null)))
+            : [];
+    }
+
     // very inportant to user friendly urls using problems handle 
     public function getRouteKeyName(): string
     {

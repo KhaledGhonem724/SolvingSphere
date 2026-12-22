@@ -17,6 +17,9 @@ import {
     Eye
 } from 'lucide-react';
 
+// Until the judge is done, the status says more than the result
+const outcome = (submission: { status: string; result: string }) => (submission.status === 'done' ? submission.result : submission.status);
+
 interface Problem {
     problem_handle: string;
     title: string;
@@ -32,6 +35,7 @@ interface Problem {
     submissions_count: number;
     submissions: Array<{
         id: number;
+        status: string;
         result: string;
         language: string;
         created_at: string;
@@ -44,6 +48,7 @@ interface Problem {
 
 interface UserSubmission {
     id: number;
+    status: string;
     result: string;
     language: string;
     created_at: string;
@@ -63,6 +68,9 @@ export default function ShowProblem({ problem, userSubmission }: ShowProblemProp
         switch (result.toLowerCase()) {
             case 'succeeded':
                 return <CheckCircle className="h-5 w-5 text-green-600" />;
+            case 'queued':
+            case 'running':
+                return <Clock className="h-5 w-5 text-gray-600" />;
             case 'failed':
                 return <AlertCircle className="h-5 w-5 text-yellow-600" />;
             default:
@@ -74,6 +82,9 @@ export default function ShowProblem({ problem, userSubmission }: ShowProblemProp
         switch (result.toLowerCase()) {
             case 'succeeded':
                 return 'bg-green-100 text-green-800';
+            case 'queued':
+            case 'running':
+                return 'bg-gray-100 text-gray-800';
             case 'failed':
                 return 'bg-yellow-100 text-yellow-800';
             default:
@@ -121,9 +132,9 @@ export default function ShowProblem({ problem, userSubmission }: ShowProblemProp
                             <h1 className="text-3xl font-bold">{problem.title}</h1>
                             {userSubmission && (
                                 <div className="flex items-center gap-2">
-                                    {getStatusIcon(userSubmission.result)}
-                                    <span className={`rounded-full px-3 py-1 text-sm font-semibold ${getStatusColor(userSubmission.result)}`}>
-                                        {userSubmission.result.charAt(0).toUpperCase() + userSubmission.result.slice(1)}
+                                    {getStatusIcon(outcome(userSubmission))}
+                                    <span className={`rounded-full px-3 py-1 text-sm font-semibold ${getStatusColor(outcome(userSubmission))}`}>
+                                        {outcome(userSubmission).charAt(0).toUpperCase() + outcome(userSubmission).slice(1)}
                                     </span>
                                 </div>
                             )}
@@ -157,7 +168,7 @@ export default function ShowProblem({ problem, userSubmission }: ShowProblemProp
                     
                     <div className="flex items-center gap-3">
                         <Button
-                            onClick={() => router.get('/submissions/create')}
+                            onClick={() => router.get(`/problems/${problem.problem_handle}/submissions/create`)}
                             className="bg-green-600 hover:bg-green-700"
                         >
                             <Play className="mr-2 h-4 w-4" />
@@ -182,10 +193,20 @@ export default function ShowProblem({ problem, userSubmission }: ShowProblemProp
                                 <CardTitle>Problem Statement</CardTitle>
                             </CardHeader>
                             <CardContent>
-                                <div 
-                                    className="prose prose-sm max-w-none whitespace-pre-wrap"
-                                    dangerouslySetInnerHTML={{ __html: problem.statement }}
-                                />
+                                {problem.statement ? (
+                                    <div
+                                        className="prose prose-sm max-w-none whitespace-pre-wrap"
+                                        dangerouslySetInnerHTML={{ __html: problem.statement }}
+                                    />
+                                ) : (
+                                    <p className="text-sm">
+                                        Read the statement on{' '}
+                                        <a href={problem.link} target="_blank" rel="noopener noreferrer" className="text-blue-600 underline">
+                                            {problem.website}
+                                        </a>
+                                        , then submit your solution here to run it on the sample tests.
+                                    </p>
+                                )}
                             </CardContent>
                         </Card>
 
@@ -211,7 +232,7 @@ export default function ShowProblem({ problem, userSubmission }: ShowProblemProp
                                                                 <div>
                                                                     <p className="font-medium text-sm mb-2 text-gray-700">Input:</p>
                                                                     <pre className="bg-white border border-gray-200 p-3 rounded text-sm text-gray-800 font-mono overflow-x-auto">
-                                                                        {testcase.input || 'N/A'}
+                                                                        {testcase.input || '(empty)'}
                                                                     </pre>
                                                                 </div>
                                                                 <div>
@@ -290,9 +311,9 @@ export default function ShowProblem({ problem, userSubmission }: ShowProblemProp
                                 </CardHeader>
                                 <CardContent className="space-y-3">
                                     <div className="flex items-center gap-3">
-                                        {getStatusIcon(userSubmission.result)}
+                                        {getStatusIcon(outcome(userSubmission))}
                                         <span className="font-medium">
-                                            {userSubmission.result.charAt(0).toUpperCase() + userSubmission.result.slice(1)}
+                                            {outcome(userSubmission).charAt(0).toUpperCase() + outcome(userSubmission).slice(1)}
                                         </span>
                                     </div>
                                     <div className="text-sm text-muted-foreground">
@@ -326,8 +347,8 @@ export default function ShowProblem({ problem, userSubmission }: ShowProblemProp
                                                     <p className="text-xs text-muted-foreground">{submission.language}</p>
                                                 </div>
                                                 <div className="text-right">
-                                                    <span className={`px-2 py-1 rounded-full text-xs ${getStatusColor(submission.result)}`}>
-                                                        {submission.result}
+                                                    <span className={`px-2 py-1 rounded-full text-xs ${getStatusColor(outcome(submission))}`}>
+                                                        {outcome(submission)}
                                                     </span>
                                                     <p className="text-xs text-muted-foreground mt-1">
                                                         {formatTimeAgo(submission.created_at)}

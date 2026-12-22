@@ -23,6 +23,15 @@ class Submission extends Model
         'ai_response',
         'owner_id',
         'problem_id',
+        'status',
+        'judge_results',
+        'hint_status',
+        'hint_requested_at',
+    ];
+
+    protected $casts = [
+        'judge_results' => 'array',
+        'hint_requested_at' => 'datetime',
     ];
     // $table->enum('language',['cpp', 'java', 'python'])->default('cpp');
     // $table->enum('result',['solved', 'attempted', 'todo'])->default('todo');

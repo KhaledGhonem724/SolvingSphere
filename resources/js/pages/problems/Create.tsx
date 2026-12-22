@@ -25,7 +25,7 @@ export default function CreateProblem({ errors = {} }: CreateProblemProps) {
         setData('problem-url', url);
         
         // Basic URL validation for HackerEarth
-        const isValid = url.includes('hackerearth.com') && url.includes('/problem/');
+        const isValid = /^https:\/\/(www\.)?hackerearth\.com\/(practice\/.+\/practice-problems|problem)\/(algorithm|approximate)\/[\w-]+/.test(url);
         setIsValidUrl(isValid);
     };
 
@@ -52,7 +52,7 @@ export default function CreateProblem({ errors = {} }: CreateProblemProps) {
                 <div>
                     <h1 className="text-2xl font-bold">Scrape New Problem</h1>
                     <p className="text-muted-foreground mt-2">
-                        Add a new problem to our database by providing the problem URL from HackerEarth.
+                        Adds the title, tags, limits and sample tests. The statement stays on HackerEarth, and the problem page links to it.
                     </p>
                 </div>
 
@@ -79,7 +79,7 @@ export default function CreateProblem({ errors = {} }: CreateProblemProps) {
                             <h3 className="font-semibold mb-2">How to scrape a problem:</h3>
                             <ol className="list-decimal list-inside space-y-2 text-sm text-muted-foreground">
                                 <li>Go to HackerEarth and find the problem you want to add</li>
-                                <li>Copy the problem URL (e.g., https://www.hackerearth.com/problem/algorithm/problem-name/)</li>
+                                <li>Copy the problem URL (e.g., https://www.hackerearth.com/practice/.../practice-problems/algorithm/problem-name/)</li>
                                 <li>Paste the URL in the field below</li>
                                 <li>Click "Scrape Problem" to add it to our database</li>
                             </ol>
@@ -109,7 +109,7 @@ export default function CreateProblem({ errors = {} }: CreateProblemProps) {
                                 <Input
                                     id="problem-url"
                                     type="url"
-                                    placeholder="https://www.hackerearth.com/problem/algorithm/..."
+                                    placeholder="https://www.hackerearth.com/practice/..."
                                     value={data['problem-url']}
                                     onChange={(e) => handleUrlChange(e.target.value)}
                                     className={`${
