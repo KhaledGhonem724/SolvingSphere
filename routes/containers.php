@@ -20,6 +20,8 @@ Route::middleware('auth')->group(function () {
 
     // ✅ Add Problems to Sheet View
     Route::get('/sheet/{sheet}/add-problem', function (Sheet $sheet) {
+        abort_unless($sheet->owner_id === auth()->user()->user_handle, 403);
+
         $problems = Problem::all(); // ممكن تضيف فلترة أو paginate حسب الحاجة
 
         return Inertia::render('Containers/AddProblem', [
@@ -57,6 +59,8 @@ Route::middleware('auth')->group(function () {
     // 🔹 Add Problems View
     // Add Problems View
     Route::get('/topics/{topic}/add-problem', function (Topic $topic) {
+        abort_unless($topic->owner_id === auth()->user()->user_handle, 403);
+
         $problems = Problem::all();
 
         return Inertia::render('Containers/AddTopicProblem', [

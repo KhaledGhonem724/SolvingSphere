@@ -193,7 +193,6 @@ class TaskController extends Controller
                 $task->assignee_id = $user->user_handle;
                 $task->status = TaskStatus::Assigned;
             } else {
-                dd([$user->hasAuthority($task->authority_id),$task->authority_id]);
                 abort(403, 'You cannot accept this task.: ');
             }
         } elseif ($statusEnum === TaskStatus::Refused) {

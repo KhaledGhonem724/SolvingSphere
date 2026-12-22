@@ -57,9 +57,7 @@ class ProblemSubmitterService
             Log::error($e->getMessage());
         }
 
-        // return null; // DID NOT GET IT // BUT IT IS BREAKING THE SYSTEM
-        // return ["null"]; // DID NOT GET IT // BUT IT IS WORKING
-        return $response;
+        return null;
     }
 }
 

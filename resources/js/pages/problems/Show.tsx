@@ -60,9 +60,9 @@ interface ShowProblemProps {
 export default function ShowProblem({ problem, userSubmission }: ShowProblemProps) {
     const getStatusIcon = (result: string) => {
         switch (result.toLowerCase()) {
-            case 'solved':
+            case 'succeeded':
                 return <CheckCircle className="h-5 w-5 text-green-600" />;
-            case 'attempted':
+            case 'failed':
                 return <AlertCircle className="h-5 w-5 text-yellow-600" />;
             default:
                 return <XCircle className="h-5 w-5 text-red-600" />;
@@ -71,9 +71,9 @@ export default function ShowProblem({ problem, userSubmission }: ShowProblemProp
 
     const getStatusColor = (result: string) => {
         switch (result.toLowerCase()) {
-            case 'solved':
+            case 'succeeded':
                 return 'bg-green-100 text-green-800';
-            case 'attempted':
+            case 'failed':
                 return 'bg-yellow-100 text-yellow-800';
             default:
                 return 'bg-red-100 text-red-800';

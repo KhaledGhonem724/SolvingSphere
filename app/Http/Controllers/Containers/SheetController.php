@@ -77,6 +77,7 @@ class SheetController extends Controller
         ]);
 
         $sheet = Sheet::findOrFail($validated['sheet_id']);
+        abort_unless($sheet->owner_id === auth()->user()->user_handle, 403);
 
         // جيب المشاكل الموجودة فعليًا
         $existingProblemIds = $sheet->problems()->pluck('problems.id')->toArray();
@@ -108,6 +109,8 @@ class SheetController extends Controller
 
     public function post(Request $request, Sheet $sheet)
     {
+        abort_unless($sheet->visibility === 'public' || $sheet->owner_id === auth()->user()->user_handle, 403);
+
         return $sheet->load('problems');
     }
 

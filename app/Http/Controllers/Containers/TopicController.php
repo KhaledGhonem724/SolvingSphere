@@ -86,6 +86,7 @@ class TopicController extends Controller
         ]);
 
         $topic = Topic::findOrFail($validated['topic_id']);
+        abort_unless($topic->owner_id === auth()->user()->user_handle, 403);
 
         $existingProblemIds = $topic->problems()->pluck('problems.id')->toArray();
 
@@ -138,6 +139,8 @@ class TopicController extends Controller
 
     public function post(Request $request, Topic $topic)
     {
+        abort_unless($topic->visibility === 'public' || $topic->owner_id === auth()->user()->user_handle, 403);
+
         return $topic->load('problems');
     }
 

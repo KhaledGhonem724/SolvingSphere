@@ -116,8 +116,7 @@ class SubmissionController extends Controller
 
         $problem_handle = $validated['problem_handle'];
         if (!Problem::where('problem_handle', $problem_handle)->exists()) {
-            dd("Problem Handle : Problem does NOt exists in the database"); // FOR TESTING
-            return back()->withErrors(['problem-url' => 'Problem does NOt exists in the database.']);
+            return back()->withErrors(['problem_handle' => 'Problem does not exist in the database.']);
         }
 
         return $this->store($request, app(ProblemSubmitterService::class), $problem_handle);
@@ -161,7 +160,6 @@ class SubmissionController extends Controller
             !isset($response['online_judge_response']) ||
             !isset($response['original_submission_link'])
         ) {
-            dd(["failed", $response, $url, $code, $language]); // FOR TESTING // 
             return back()->withErrors(['error' => 'Invalid response structure from Online Judge service.']);
         }
         // Store response data
@@ -229,6 +227,7 @@ class SubmissionController extends Controller
     public function generateAiHint($id, OllamaHintService $ollama)
     {
         $submission = Submission::findOrFail($id);
+        abort_unless($submission->owner_id === Auth::user()->user_handle, 403);
         $code = $submission->code;
     
         try {

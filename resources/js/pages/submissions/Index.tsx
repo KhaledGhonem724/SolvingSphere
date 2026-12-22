@@ -97,9 +97,9 @@ export default function SubmissionsIndex({ submissions = [], filters = {} }: Sub
 
     const getResultColor = (result: string) => {
         switch (result.toLowerCase()) {
-            case 'solved':
+            case 'succeeded':
                 return 'bg-green-100 text-green-700';
-            case 'attempted':
+            case 'failed':
                 return 'bg-blue-100 text-blue-700';
             default:
                 return 'bg-gray-100 text-gray-700';
@@ -169,8 +169,8 @@ export default function SubmissionsIndex({ submissions = [], filters = {} }: Sub
                                     </SelectTrigger>
                                     <SelectContent>
                                         <SelectItem value="all">All</SelectItem>
-                                        <SelectItem value="solved">Solved</SelectItem>
-                                        <SelectItem value="attempted">Attempted</SelectItem>
+                                        <SelectItem value="succeeded">Succeeded</SelectItem>
+                                        <SelectItem value="failed">Failed</SelectItem>
                                     </SelectContent>
                                 </Select>
                             </div>

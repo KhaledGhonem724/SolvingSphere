@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Auth;
 use Inertia\Inertia;
 
 use App\Services\ProblemScraperService;
+use App\Support\HtmlSanitizer;
 
 use App\Models\Problem;
 use App\Models\Tag;
@@ -47,48 +48,45 @@ class ProblemController extends Controller
         $allTags = Tag::orderBy('name')->get();
         $user = Auth::user();
 
-        // Paginate first, with tags relationship loaded
-        $problems = $problems->with('tags')->latest()->paginate(10)->withQueryString();
+        // Filter by the user's status in SQL, so pagination counts stay correct
+        if ($user && in_array($request->state, ['solved', 'attempted', 'todo'], true)) {
+            $mine = fn ($query) => $query->where('owner_id', $user->user_handle);
+            $succeeded = fn ($query) => $mine($query)->where('result', 'succeeded');
 
-        $userStatus = collect();
-
-        if ($user) {
-            // Map the best result per problem for this user
-            $userStatus = Submission::where('owner_id', $user->user_handle)
-                ->select('problem_id', 'result')
-                ->get()
-                ->groupBy('problem_id')
-                ->map(function ($subs) {
-                    $priority = ['solved' => 1, 'attempted' => 2, 'todo' => 3];
-                    return $subs->sortBy(function ($s) use ($priority) {
-                        return $priority[$s->result] ?? 99;
-                    })->first();
-                });
-
-            // If state filter is applied, filter the paginated problems collection
-            if ($request->filled('state') && $request->state !== 'All') {
-                $state = $request->state;
-                $problems->setCollection(
-                    $problems->getCollection()->filter(function ($problem) use ($userStatus, $state) {
-                        $status = $userStatus[$problem->problem_handle]->result ?? 'todo';
-                        return $status === $state;
-                    })->values()
-                );
-            }
-
-            return Inertia::render('problems/Index', [
-                'title' => 'Problems',
-                'problems' => $problems,
-                'allTags' => $allTags,
-                'userSubmissions' => $userStatus,
-            ]);
+            match ($request->state) {
+                'solved' => $problems->whereHas('submissions', $succeeded),
+                'attempted' => $problems->whereHas('submissions', $mine)->whereDoesntHave('submissions', $succeeded),
+                'todo' => $problems->whereDoesntHave('submissions', $mine),
+            };
         }
+
+        $problems = $problems->with('tags')->latest()->paginate(10)->withQueryString();
 
         return Inertia::render('problems/Index', [
             'title' => 'Problems',
             'problems' => $problems,
             'allTags' => $allTags,
+            'userSubmissions' => $user ? $this->statusByHandle($problems->getCollection(), $user->user_handle) : [],
         ]);
+    }
+
+    /**
+     * Best status of each problem for one user, keyed by problem handle.
+     * Problems without submissions are left out (the page shows them as "todo").
+     */
+    private function statusByHandle($problems, string $userHandle): array
+    {
+        $results = Submission::where('owner_id', $userHandle)
+            ->whereIn('problem_id', $problems->pluck('id'))
+            ->get(['problem_id', 'result'])
+            ->groupBy('problem_id');
+
+        return $problems
+            ->filter(fn ($problem) => $results->has($problem->id))
+            ->mapWithKeys(fn ($problem) => [$problem->problem_handle => [
+                'result' => $results[$problem->id]->contains('result', 'succeeded') ? 'solved' : 'attempted',
+            ]])
+            ->all();
     }
 
 
@@ -106,7 +104,6 @@ class ProblemController extends Controller
 
         $url = $validated['problem-url'];
         if (Problem::where('link', $url)->exists()) {
-            dd("URL : Problem already exists in the database"); // FOR TESTING
             return back()->withErrors(['problem-url' => 'Problem already exists in the database.']);
         }
         // Scrape the problem
@@ -115,10 +112,9 @@ class ProblemController extends Controller
         // Check structure
         if (
             !$scraped ||
-            $scraped['status'] !== 'scraped' ||
+            ($scraped['status'] ?? null) !== 'scraped' ||
             !isset($scraped['problem']['problem_handle'])
         ) {
-            dd(["FUCK", $scraped]); // FOR TESTING
             return back()->withErrors(['problem-url' => 'Failed to fetch problem data.']);
         }
         /*
@@ -148,8 +144,6 @@ class ProblemController extends Controller
 
         // Check for duplicates
         if (Problem::where('problem_handle', $problemHandle)->exists()) {
-
-            dd("problem_handle : Problem already exists in the database"); // FOR TESTING
             return back()->withErrors(['problem-url' => 'Problem already exists in the database.']);
         }
 
@@ -186,13 +180,17 @@ class ProblemController extends Controller
 
     }
 
-    public function show(Problem $problem)
+    public function show(Problem $problem, HtmlSanitizer $sanitizer)
     {
 
         // Explicitly find the problem by problem_handle
         $problem = Problem::where('problem_handle', $problem->problem_handle)
             ->with(['tags', 'submissions.owner'])
             ->firstOrFail();
+
+        // Scraped HTML is rendered as-is by the page, so it must be made safe here
+        $problem->statement = $sanitizer->clean($problem->statement);
+        $problem->notes = $sanitizer->clean($problem->notes);
 
 
         $user = Auth::user();
