@@ -78,7 +78,7 @@ export default function ShowSubmission({ submission, problem, isOwner, locked }:
                                     ? t('Solve this problem first to see the answers of others.')
                                     : t('The code is hidden until the contest of your group ends.')}
                             </p>
-                        ) : ['python', 'javascript', 'sql'].includes(submission.language) ? (
+                        ) : submission.language !== 'text' ? (
                             <CodeEditor language={submission.language} label={t('Submitted code')} value={submission.code} readOnly />
                         ) : (
                             <Block label={t(LANGUAGES[submission.language] ?? submission.language)}>{submission.code}</Block>

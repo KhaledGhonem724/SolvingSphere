@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreProblemRequest;
 use App\Models\Problem;
 use App\Models\Tag;
+use App\Services\Arena\Languages;
 use App\Services\ProblemWriter;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -43,7 +44,7 @@ class ProblemEditorController extends Controller
     public function generate(Request $request, ProblemWriter $writer)
     {
         $data = $request->validate([
-            'language' => ['required', Rule::in(StoreProblemRequest::LANGUAGES)],
+            'language' => ['required', Rule::in(Languages::available())],
             'generator' => 'required|string|max:20000',
             'count' => 'required|integer|min:1|max:50',
         ], ['generator.required' => 'Write the code that makes the tests.']);
@@ -97,6 +98,7 @@ class ProblemEditorController extends Controller
                     $details['options'] ?? [],
                 ),
             ] : null,
+            'languages' => Languages::available(),
             'allTags' => Tag::orderBy('name')->pluck('name'),
         ]);
     }

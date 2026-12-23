@@ -31,23 +31,23 @@ class Judge
         print(' | '.join(map(show, row)))
     PY;
 
-    public function __construct(private PythonSandbox $python, private JavaScriptSandbox $javascript, private Scorer $scorer) {}
+    public function __construct(private Scorer $scorer) {}
 
     /**
      * @param  list<string>  $inputs
      * @param  array{seconds: float, mb: int}  $limits  See Problem::limits()
      * @return list<array{output: string, error: ?string, ms: ?int, mb: ?int}>
+     *
+     * @throws CompileError
      */
     public function run(string $language, string $code, array $inputs, string $schema = '', array $limits = ['seconds' => 10, 'mb' => 256]): array
     {
-        $limits = [$limits['seconds'], $limits['mb']];
-
-        return match ($language) {
-            'python' => $this->python->run($code, $inputs, ...$limits),
-            'javascript' => $this->javascript->run($code, $inputs, ...$limits),
+        if ($language === 'sql') {
             // Encoded twice: the outer JSON text is also a valid Python string
-            'sql' => $this->python->run(sprintf(self::SQL_PROGRAM, json_encode(json_encode([$schema, $code], JSON_THROW_ON_ERROR))), $inputs, ...$limits),
-        };
+            [$language, $code] = ['python', sprintf(self::SQL_PROGRAM, json_encode(json_encode([$schema, $code], JSON_THROW_ON_ERROR)))];
+        }
+
+        return Languages::sandbox($language)->run($code, $inputs, $limits['seconds'], $limits['mb']);
     }
 
     public function matches(Problem $problem, string $output, string $expected): bool

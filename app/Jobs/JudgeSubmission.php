@@ -4,6 +4,7 @@ namespace App\Jobs;
 
 use App\Models\ProblemReview;
 use App\Models\Submission;
+use App\Services\Arena\CompileError;
 use App\Services\Arena\Judge;
 use App\Services\Arena\Sandbox;
 use App\Services\UserStats;
@@ -19,7 +20,7 @@ class JudgeSubmission implements ShouldQueue
 
     public int $tries = 2;
 
-    public int $timeout = 90;
+    public int $timeout = 120;
 
     public function __construct(public Submission $submission) {}
 
@@ -65,7 +66,12 @@ class JudgeSubmission implements ShouldQueue
         $problem = $this->submission->problem;
         $samples = count($problem->sampleTests());
         $tests = [...$problem->sampleTests(), ...$problem->hiddenTests()];
-        $runs = $judge->run($this->submission->language, $this->submission->code, array_column($tests, 'input'), $problem->details['schema'] ?? '', $problem->limits());
+        $language = $this->submission->language;
+        try {
+            $runs = $judge->run($language, $this->submission->code, array_column($tests, 'input'), $problem->details['schema'] ?? '', $problem->limits($language));
+        } catch (CompileError $e) {
+            return [false, 'The code does not compile', [['passed' => false, 'compiler' => true, 'output' => '', 'error' => $e->getMessage(), 'ms' => null, 'mb' => null]]];
+        }
 
         $results = [];
         $failure = null;

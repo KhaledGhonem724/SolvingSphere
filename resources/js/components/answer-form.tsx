@@ -13,6 +13,8 @@ interface AnswerFormProps {
     url: string;
     type: string;
     languages: string[];
+    /** What one test may use in each language. Null for a quiz. */
+    limits: Record<string, { seconds: number; mb: number }> | null;
     details: { starter?: string; options?: string[]; several?: boolean } | null;
     /** The last answer, to continue from. Null when there is none, or when it would spoil a review. */
     last: { code: string; language: string } | null;
@@ -34,7 +36,7 @@ function SendButton({ processing, empty, children }: { processing: boolean; empt
     );
 }
 
-function CodeForm({ url, languages, details, last, draftKey }: AnswerFormProps) {
+function CodeForm({ url, languages, limits, details, last, draftKey }: AnswerFormProps) {
     const preferred = localStorage.getItem('code-language') ?? '';
     const [first] = [last?.language, preferred, languages[0]].filter((language) => language && languages.includes(language));
     // Drafts from before there were other languages have no language in their name
@@ -45,6 +47,8 @@ function CodeForm({ url, languages, details, last, draftKey }: AnswerFormProps) 
     const { data, setData, post, processing, errors } = useForm({ code: start(first!), language: first! });
     // Not a form field, but the server can complain about it
     const problemError = (errors as Record<string, string>).problem_handle;
+
+    const limit = limits?.[data.language];
 
     const remember = (key: string, value: string) => {
         try {
@@ -79,7 +83,9 @@ function CodeForm({ url, languages, details, last, draftKey }: AnswerFormProps) 
                 />
             )}
             <CodeEditor key={data.language} language={data.language} label={t('Your solution')} value={data.code} onChange={write} />
-            <p className="text-muted-foreground text-sm">{t(LANGUAGE_HELP[data.language])}</p>
+            <p className="text-muted-foreground text-sm">
+                {t(LANGUAGE_HELP[data.language])} {limit && t('Each test may take {s} seconds and {mb} MB.', { s: limit.seconds, mb: limit.mb })}
+            </p>
             <InputError message={errors.code ?? errors.language ?? problemError} />
             <div className="flex flex-wrap justify-end gap-2">
                 {details?.starter && data.code !== details.starter && (
@@ -99,6 +105,11 @@ function CodeForm({ url, languages, details, last, draftKey }: AnswerFormProps) 
 export const LANGUAGE_HELP: Record<string, string> = {
     python: 'Read with input() and print the answer. Only the standard library is available.',
     javascript: 'Read a line with readline(), or everything with require("fs").readFileSync(0, "utf8"). Print with console.log().',
+    cpp: 'C++20. Read with cin and print with cout. <bits/stdc++.h> works here.',
+    c: 'C17. Read with scanf() and print with printf().',
+    java: 'Java 21. Write public static void main in a class. Read with Scanner or BufferedReader(System.in).',
+    csharp: 'C# 13. Read with Console.ReadLine() and print with Console.WriteLine(). Calls can be about 10,000 deep, and there are no threads.',
+    go: 'Write package main with func main(). Only the standard library is available.',
     sql: 'Write one SELECT query, for SQLite. The names of the columns do not matter.',
 };
 

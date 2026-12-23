@@ -3,14 +3,13 @@
 namespace App\Http\Requests;
 
 use App\Models\Problem;
+use App\Services\Arena\Languages;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
 /** The problem form of the staff. The type is chosen once, and decides which fields count. */
 class StoreProblemRequest extends FormRequest
 {
-    public const LANGUAGES = ['python', 'javascript'];
-
     public function rules(): array
     {
         $problem = $this->route('problem');
@@ -33,7 +32,7 @@ class StoreProblemRequest extends FormRequest
             'memory_limit' => [$limited, 'integer', 'min:64', 'max:512'],
             'compare' => ['nullable', Rule::in(['lines', 'numbers'])],
 
-            'language' => [$only('code', 'fix', 'output'), Rule::in(self::LANGUAGES)],
+            'language' => [$only('code', 'fix', 'output'), Rule::in(Languages::available())],
             'solution' => [$only('code', 'fix', 'sql'), 'string', 'max:20000'],
             'starter' => [$only('fix'), 'string', 'max:20000'],
             'code' => [$only('output'), 'string', 'max:5000'],

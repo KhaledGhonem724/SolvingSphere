@@ -20,8 +20,12 @@ export const PROBLEM_TYPES: Record<string, string> = {
 export const LANGUAGES: Record<string, string> = {
     python: 'Python',
     javascript: 'JavaScript',
-    sql: 'SQL',
-    cpp: 'C++',
+    // The invisible mark keeps the signs after the letter in Arabic
+    cpp: 'C++\u200e',
+    c: 'C',
     java: 'Java',
+    csharp: 'C#\u200e',
+    go: 'Go',
+    sql: 'SQL',
     text: 'Quiz answer',
 };

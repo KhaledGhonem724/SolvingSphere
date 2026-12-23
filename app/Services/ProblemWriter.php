@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Problem;
 use App\Models\Tag;
+use App\Services\Arena\CompileError;
 use App\Services\Arena\Judge;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -27,8 +28,8 @@ class ProblemWriter
      */
     public function generate(string $language, string $code, int $count): array
     {
-        set_time_limit(config('services.arena_sandbox.timeout') + 30);
-        $runs = $this->judge->run($language, $code, array_map(strval(...), range(1, $count)));
+        set_time_limit(config('services.arena_sandbox.timeout') + 60);
+        $runs = $this->run('generator', $language, $code, array_map(strval(...), range(1, $count)));
         foreach ($runs as $i => $run) {
             if ($run['error'] !== null || trim($run['output']) === '') {
                 $this->refuse('generator', $run['error'] === null ? 'This code prints nothing.' : 'This code stopped with an error.', 'Test '.($i + 1).': '.$run['error']);
@@ -42,7 +43,7 @@ class ProblemWriter
     public function save(Problem $problem, array $data): Problem
     {
         // The programs may need two full runs
-        set_time_limit(2 * config('services.arena_sandbox.timeout') + 30);
+        set_time_limit(2 * config('services.arena_sandbox.timeout') + 90);
 
         $problem->fill(['difficulty' => $data['difficulty'] ?? null]);
 
@@ -99,7 +100,7 @@ class ProblemWriter
 
     private function output(array $data): array
     {
-        [$run] = $this->judge->run($data['language'], $data['code'], ['']);
+        [$run] = $this->run('code', $data['language'], $data['code'], ['']);
         if ($run['error'] !== null) {
             $this->refuse('code', 'This code stopped with an error.', $run['error']);
         }
@@ -130,7 +131,7 @@ class ProblemWriter
 
         $tests = [...$data['samples'], ...($data['hidden'] ?? [])];
         $inputs = array_map(fn ($test) => (string) $test['input'], $tests);
-        $runs = $this->judge->run($language, $data['solution'], $inputs, $details['schema'] ?? '', $problem->limits());
+        $runs = $this->run('solution', $language, $data['solution'], $inputs, $details['schema'] ?? '', $problem->limits($language));
 
         foreach ($tests as $i => &$test) {
             $field = $i < count($data['samples']) ? "samples.{$i}" : 'hidden.'.($i - count($data['samples']));
@@ -147,7 +148,12 @@ class ProblemWriter
         unset($test);
 
         if ($problem->type === 'fix') {
-            $broken = $this->judge->run($language, $data['starter'], $inputs, '', $problem->limits());
+            try {
+                $broken = $this->judge->run($language, $data['starter'], $inputs, '', $problem->limits($language));
+            } catch (CompileError) {
+                // That is one more thing to fix
+                $broken = [['output' => '', 'error' => 'Does not compile']];
+            }
             $caught = array_filter($broken, fn ($run, $i) => $run['error'] !== null || ! $this->judge->matches($problem, $run['output'], $tests[$i]['output']), ARRAY_FILTER_USE_BOTH);
             if ($caught === []) {
                 $this->refuse('starter', 'This code passes every test, so there is nothing to fix. Add a test that it fails.');
@@ -166,6 +172,16 @@ class ProblemWriter
                 'language' => $language,
             ],
         ];
+    }
+
+    /** Runs a program of the staff, which is the value of this field. */
+    private function run(string $field, string $language, string $code, array $inputs, string $schema = '', ?array $limits = null): array
+    {
+        try {
+            return $this->judge->run($language, $code, $inputs, $schema, $limits ?? ['seconds' => 10, 'mb' => 256]);
+        } catch (CompileError $e) {
+            $this->refuse($field, 'This code does not compile.', $e->getMessage());
+        }
     }
 
     /** @return never The detail is what the program said, so it is not translated */

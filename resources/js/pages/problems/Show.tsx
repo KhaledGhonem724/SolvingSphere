@@ -60,8 +60,8 @@ interface ShowProblemProps {
         /** The user's own account there, linked on the page of the other sites */
         account: { handle: string; status: string } | null;
     } | null;
-    /** For one test in our languages. Null for a quiz. */
-    limits: { seconds: number; mb: number } | null;
+    /** For one test in each of our languages. Null for a quiz. */
+    limits: Record<string, { seconds: number; mb: number }> | null;
     /** Null until the user has solved the problem */
     explanation: string | null;
     userSubmission: (JudgedSubmission & { code: string; language: string }) | null;
@@ -268,8 +268,7 @@ function Solve({ problem, url, samples, hiddenTests, languages, limits, external
                         <p className="text-muted-foreground text-sm">
                             {hiddenTests > 0
                                 ? t('It runs on the samples and on hidden tests. Hidden tests: {n}.', { n: hiddenTests })
-                                : t('It runs on the samples of this problem.')}{' '}
-                            {limits && t('Each test may take {s} seconds and {mb} MB in our languages.', { s: limits.seconds, mb: limits.mb })}
+                                : t('It runs on the samples of this problem.')}
                         </p>
                     )}
                 </CardHeader>
@@ -279,6 +278,7 @@ function Solve({ problem, url, samples, hiddenTests, languages, limits, external
                         type={problem.type}
                         details={problem.details}
                         languages={languages}
+                        limits={limits}
                         // The old answer would spoil a review
                         last={review?.is_due ? null : userSubmission}
                         draftKey={draftKey}

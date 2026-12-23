@@ -12,7 +12,7 @@ import { Send } from 'lucide-react';
 import { type FormEvent } from 'react';
 
 /** For any problem. The page of a problem has its own editor. */
-export default function CreateSubmission() {
+export default function CreateSubmission({ languages }: { languages: string[] }) {
     const { data, setData, post, processing, errors } = useForm({ problem_handle: '', code: '', language: 'python' });
 
     const submit = (e: FormEvent) => {
@@ -37,7 +37,7 @@ export default function CreateSubmission() {
                 <InputError message={errors.problem_handle} />
                 <SelectField
                     label={t('Language')}
-                    options={['python', 'javascript'].map((language) => ({ value: language, label: LANGUAGES[language] }))}
+                    options={languages.map((language) => ({ value: language, label: LANGUAGES[language] }))}
                     value={data.language}
                     onChange={(language) => setData('language', language)}
                     className="max-w-48"

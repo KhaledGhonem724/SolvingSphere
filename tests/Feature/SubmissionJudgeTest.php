@@ -57,7 +57,7 @@ test('submissions that cannot be judged are refused', function () {
     Queue::fake();
     Problem::factory()->create(['problem_handle' => 'old-text']);
 
-    ($this->submit)('x', ['language' => 'cpp'])->assertSessionHasErrors('language');
+    ($this->submit)('x', ['language' => 'cobol'])->assertSessionHasErrors('language');
     ($this->submit)('x', ['problem_handle' => 'nope'])->assertSessionHasErrors('problem_handle');
     ($this->submit)('x', ['problem_handle' => 'old-text'])->assertSessionHasErrors('problem_handle');
     ($this->submit)(str_repeat('x', 65001))->assertSessionHasErrors('code');

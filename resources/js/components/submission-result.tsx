@@ -19,6 +19,8 @@ export interface JudgedSubmission {
         mb?: number | null;
         hidden?: boolean;
         skipped?: boolean;
+        /** It did not compile, so nothing ran. The error is what the compiler said. */
+        compiler?: boolean;
     }> | null;
     /** Null until it is accepted. The shares need a few other people. */
     standing?: { ms: number; mb: number | null; faster: number | null; lighter: number | null } | null;
@@ -65,6 +67,7 @@ interface SubmissionResultProps {
 export function SubmissionResult({ submission, samples, elsewhere }: SubmissionResultProps) {
     const hidden = submission.judge_results?.filter((result) => result.hidden) ?? [];
     const passed = submission.status === 'done' && submission.result === 'succeeded';
+    const compiler = submission.judge_results?.find((result) => result.compiler)?.error;
 
     return (
         <div className="space-y-4">
@@ -81,7 +84,8 @@ export function SubmissionResult({ submission, samples, elsewhere }: SubmissionR
                 )}
             </p>
             {passed && submission.standing && <Standing {...submission.standing} />}
-            {submission.judge_results && submission.judge_results.length > 0 && !isBusy(submission.status) && (
+            {compiler && <Block label={t('What the compiler said')}>{compiler}</Block>}
+            {submission.judge_results && submission.judge_results.length > 0 && !compiler && !isBusy(submission.status) && (
                 <Tests results={submission.judge_results} />
             )}
             {submission.judge_results?.map(
@@ -89,6 +93,7 @@ export function SubmissionResult({ submission, samples, elsewhere }: SubmissionR
                     !result.passed &&
                     !result.skipped &&
                     !result.hidden &&
+                    !result.compiler &&
                     samples[index] && (
                         <div key={index} className="grid gap-3 md:grid-cols-3">
                             <Block label={t('Sample {n} input', { n: index + 1 })}>{samples[index].input}</Block>

@@ -54,4 +54,10 @@ return [
         'timeout' => (int) env('ARENA_SANDBOX_TIMEOUT', 60),
     ],
 
+    // For C, C++, Java, C# and Go. See docs/languages.md.
+    'languages' => [
+        'tools' => env('LANGUAGE_TOOLS'),
+        'dotnet' => env('DOTNET_FOLDER'),
+    ],
+
 ];

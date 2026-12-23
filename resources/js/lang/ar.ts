@@ -1252,10 +1252,21 @@ const ar = {
     'Memory limit exceeded': 'تجاوز حد الذاكرة',
     'Write your solution here': 'مكان كتابة الحل',
     'I sent it, check my account': 'تم التسليم، تحقق من حسابي',
-    'Each test may take {s} seconds and {mb} MB in our languages.': 'لكل اختبار {s} ثانية و{mb} ميجابايت بلغات الموقع.',
+    'Each test may take {s} seconds and {mb} MB.': 'لكل اختبار {s} ثانية و{mb} ميجابايت.',
+    'The code does not compile': 'لم تنجح ترجمة الكود',
+    'This code does not compile.': 'لم تنجح ترجمة هذا الكود.',
+    'What the compiler said': 'رسالة المترجم',
+    'C++20. Read with cin and print with cout. <bits/stdc++.h> works here.': 'C++20. القراءة بـ cin والطباعة بـ cout. يمكن استخدام <bits/stdc++.h>.',
+    'C17. Read with scanf() and print with printf().': 'C17. القراءة بـ scanf() والطباعة بـ printf().',
+    'Java 21. Write public static void main in a class. Read with Scanner or BufferedReader(System.in).':
+        'Java 21. يُكتب public static void main داخل class. القراءة بـ Scanner أو BufferedReader(System.in).',
+    'C# 13. Read with Console.ReadLine() and print with Console.WriteLine(). Calls can be about 10,000 deep, and there are no threads.':
+        'C# 13. القراءة بـ Console.ReadLine() والطباعة بـ Console.WriteLine(). أقصى عمق للاستدعاء المتداخل نحو 10,000، ولا توجد threads.',
+    'Write package main with func main(). Only the standard library is available.':
+        'يُكتب package main وفيه func main(). المكتبة القياسية فقط هي المتاحة.',
     Limits: 'الحدود',
-    'For each test. Our languages get {n} times this time, because they run inside a sandbox.':
-        'لكل اختبار. تأخذ لغات الموقع {n} أضعاف هذا الوقت لأنها تعمل داخل بيئة معزولة.',
+    'For each test. The code runs inside a sandbox, so C and C++ get twice this time, Java and Go 3 times, and the other languages 5 times.':
+        'لكل اختبار. يعمل الكود داخل بيئة معزولة، لذلك تحصل C و C++\u200e على ضعف هذا الوقت، و Java و Go على 3 أضعافه، وباقي اللغات على 5 أضعافه.',
     'Time (seconds)': 'الوقت (بالثواني)',
     'Memory (MB)': 'الذاكرة (بالميجابايت)',
     'Checking the answer': 'التحقق من الإجابة',

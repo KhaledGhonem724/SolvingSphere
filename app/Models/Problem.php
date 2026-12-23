@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\Arena\Languages;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -90,22 +91,19 @@ class Problem extends Model
         return $this->judge['tests'] ?? [];
     }
 
-    /** Our languages run inside WebAssembly, where the same program needs longer than the limits of the problems expect. */
-    public const LANGUAGE_FACTOR = 5;
-
     /**
-     * What one test may use. Problems keep their limits as text, such as "2 Sec" and "256 MB".
+     * What one test may use in a language. Our languages run inside WebAssembly, where the same program
+     * needs longer than the limits of the problem expect. Problems keep their limits as text, such as "2 Sec" and "256 MB".
      *
      * @return array{seconds: float, mb: int}
      */
-    public function limits(): array
+    public function limits(string $language = 'python'): array
     {
         $number = fn (?string $text, float $default) => preg_match('/\d+(\.\d+)?/', (string) $text, $match) && $match[0] > 0 ? (float) $match[0] : $default;
 
         return [
-            'seconds' => min(20, self::LANGUAGE_FACTOR * $number($this->timelimit, 2)),
-            // Python alone takes 30 MB
-            'mb' => (int) min(512, max(64, $number($this->memorylimit, 256))),
+            'seconds' => min(20, Languages::timeFactor($language) * $number($this->timelimit, 2)),
+            'mb' => (int) min(512, max(Languages::leastMemory($language), $number($this->memorylimit, 256))),
         ];
     }
 
@@ -134,7 +132,7 @@ class Problem extends Model
     public function languages(): array
     {
         return match ($this->type) {
-            'code' => ['python', 'javascript'],
+            'code' => Languages::available(),
             'fix' => [$this->details['language'] ?? 'python'],
             'sql' => ['sql'],
             default => ['text'],

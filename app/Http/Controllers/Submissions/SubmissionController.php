@@ -16,6 +16,7 @@ use App\Jobs\WriteSubmissionHint;
 use App\Models\GroupEvent;
 use App\Models\Submission;
 use App\Models\Problem;
+use App\Services\Arena\Languages;
 
 //use App\Http\Controllers\Problems\ProblemController;
 
@@ -87,7 +88,7 @@ class SubmissionController extends Controller
 
     public function general_create()
     {
-        return Inertia::render('submissions/Create');
+        return Inertia::render('submissions/Create', ['languages' => Languages::available()]);
     }
 
     /** The problem page has the editor. */

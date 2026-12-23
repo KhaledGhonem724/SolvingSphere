@@ -1,4 +1,6 @@
 import { indentWithTab } from '@codemirror/commands';
+import { cpp } from '@codemirror/lang-cpp';
+import { java } from '@codemirror/lang-java';
 import { javascript } from '@codemirror/lang-javascript';
 import { python } from '@codemirror/lang-python';
 import { sql, SQLite } from '@codemirror/lang-sql';
@@ -8,8 +10,19 @@ import { oneDark } from '@codemirror/theme-one-dark';
 import { EditorView, keymap } from '@codemirror/view';
 import { basicSetup } from 'codemirror';
 import { useEffect, useRef } from 'react';
+import { go } from './code-editor-go';
 
-const LANGUAGES: Record<string, () => Extension> = { python, javascript, sql: () => sql({ dialect: SQLite }) };
+const LANGUAGES: Record<string, () => Extension> = {
+    python,
+    javascript,
+    cpp,
+    c: cpp,
+    java,
+    // Close enough for the colors
+    csharp: java,
+    go,
+    sql: () => sql({ dialect: SQLite }),
+};
 
 export interface CodeEditorProps {
     value: string;
@@ -35,7 +48,7 @@ export default function CodeEditorCore({ value, onChange, readOnly = false, labe
                 extensions: [
                     basicSetup,
                     LANGUAGES[language]?.() ?? [],
-                    indentUnit.of(' '.repeat(language === 'python' ? 4 : 2)),
+                    indentUnit.of(language === 'go' ? '\t' : ' '.repeat(language === 'javascript' || language === 'sql' ? 2 : 4)),
                     // Tab indents. Escape then Tab leaves the editor, for keyboard users
                     keymap.of([indentWithTab]),
                     document.documentElement.classList.contains('dark') ? oneDark : [],

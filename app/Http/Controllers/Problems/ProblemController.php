@@ -232,7 +232,7 @@ class ProblemController extends Controller
             'hiddenTests' => count($problem->hiddenTests()),
             'judgeable' => $problem->canBeJudged(),
             'languages' => $problem->languages(),
-            'limits' => $problem->isQuiz() ? null : $problem->limits(),
+            'limits' => $problem->isQuiz() ? null : array_map($problem->limits(...), array_combine($problem->languages(), $problem->languages())),
             'own' => $problem->isOwn(),
             // Read and solved on another site
             'external' => $external ? [

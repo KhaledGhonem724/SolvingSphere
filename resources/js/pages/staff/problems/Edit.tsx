@@ -81,7 +81,7 @@ const ABOUT: Record<string, string> = {
     sql: 'People write a query on your tables. Each test has its own rows.',
 };
 
-export default function EditProblem({ problem, allTags }: { problem: SavedProblem | null; allTags: string[] }) {
+export default function EditProblem({ problem, languages, allTags }: { problem: SavedProblem | null; languages: string[]; allTags: string[] }) {
     const form = useForm<ProblemForm>(problem ? { ...NEW, ...problem, difficulty: problem.difficulty ?? '' } : NEW);
     const { data, setData, processing } = form;
     const errors = form.errors as Record<string, string | undefined>;
@@ -102,7 +102,7 @@ export default function EditProblem({ problem, allTags }: { problem: SavedProble
     const languagePicker = (
         <SelectField
             label={t('Language')}
-            options={['python', 'javascript'].map((value) => ({ value, label: LANGUAGES[value] }))}
+            options={languages.map((value) => ({ value, label: LANGUAGES[value] }))}
             value={data.language}
             onChange={(value) => setData('language', value)}
             error={errors.language}
@@ -243,7 +243,9 @@ export default function EditProblem({ problem, allTags }: { problem: SavedProble
                         {own && (
                             <Section
                                 title={t('Limits')}
-                                about={t('For each test. Our languages get {n} times this time, because they run inside a sandbox.', { n: 5 })}
+                                about={t(
+                                    'For each test. The code runs inside a sandbox, so C and C++ get twice this time, Java and Go 3 times, and the other languages 5 times.',
+                                )}
                             >
                                 <div className="grid gap-4 sm:grid-cols-3">
                                     <InputField
