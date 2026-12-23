@@ -15,7 +15,28 @@ use Illuminate\Validation\ValidationException;
  */
 class ProblemWriter
 {
+    /** All the tests of one problem. They are read again for every answer. */
+    private const MAX_BYTES = 4 * 1024 * 1024;
+
     public function __construct(private Judge $judge) {}
+
+    /**
+     * Runs a program that prints one test for each number from 1 to the count, which it reads as its input.
+     *
+     * @return list<string>
+     */
+    public function generate(string $language, string $code, int $count): array
+    {
+        set_time_limit(config('services.arena_sandbox.timeout') + 30);
+        $runs = $this->judge->run($language, $code, array_map(strval(...), range(1, $count)));
+        foreach ($runs as $i => $run) {
+            if ($run['error'] !== null || trim($run['output']) === '') {
+                $this->refuse('generator', $run['error'] === null ? 'This code prints nothing.' : 'This code stopped with an error.', 'Test '.($i + 1).': '.$run['error']);
+            }
+        }
+
+        return array_column($runs, 'output');
+    }
 
     /** @param array<string, mixed> $data What StoreProblemRequest lets through */
     public function save(Problem $problem, array $data): Problem
@@ -27,13 +48,18 @@ class ProblemWriter
 
         // A problem from another site keeps its own text. Only its tests can change.
         if (! $problem->exists || $problem->isOwn()) {
-            $problem->fill(['title' => trim($data['title']), 'statement' => $data['statement'] ?? '']);
+            $problem->fill([
+                'title' => trim($data['title']),
+                'statement' => $data['statement'] ?? '',
+                'timelimit' => isset($data['time_limit']) ? (float) $data['time_limit'].' Sec' : '',
+                'memorylimit' => isset($data['memory_limit']) ? (int) $data['memory_limit'].' MB' : '',
+            ]);
         }
         if (! $problem->exists) {
             $problem->fill([
                 'problem_handle' => $this->handle(trim($data['title'])),
                 'website' => $problem->website ?? Problem::OWN_SITE,
-                'link' => $problem->link ?? '', 'timelimit' => '', 'memorylimit' => '', 'notes' => '',
+                'link' => $problem->link ?? '', 'notes' => '',
                 'type' => $data['type'],
             ]);
         }
@@ -97,11 +123,14 @@ class ProblemWriter
             'fix' => ['language' => $language, 'starter' => $data['starter']],
             default => [],
         };
+        if ($problem->type !== 'sql' && ($data['compare'] ?? 'lines') === 'numbers') {
+            $details['compare'] = 'numbers';
+        }
         $problem->details = $details;
 
         $tests = [...$data['samples'], ...($data['hidden'] ?? [])];
         $inputs = array_map(fn ($test) => (string) $test['input'], $tests);
-        $runs = $this->judge->run($language, $data['solution'], $inputs, $details['schema'] ?? '');
+        $runs = $this->judge->run($language, $data['solution'], $inputs, $details['schema'] ?? '', $problem->limits());
 
         foreach ($tests as $i => &$test) {
             $field = $i < count($data['samples']) ? "samples.{$i}" : 'hidden.'.($i - count($data['samples']));
@@ -118,11 +147,15 @@ class ProblemWriter
         unset($test);
 
         if ($problem->type === 'fix') {
-            $broken = $this->judge->run($language, $data['starter'], $inputs);
+            $broken = $this->judge->run($language, $data['starter'], $inputs, '', $problem->limits());
             $caught = array_filter($broken, fn ($run, $i) => $run['error'] !== null || ! $this->judge->matches($problem, $run['output'], $tests[$i]['output']), ARRAY_FILTER_USE_BOTH);
             if ($caught === []) {
                 $this->refuse('starter', 'This code passes every test, so there is nothing to fix. Add a test that it fails.');
             }
+        }
+
+        if (array_sum(array_map(fn ($test) => strlen($test['input']) + strlen($test['output']), $tests)) > self::MAX_BYTES) {
+            $this->refuse('hidden', 'All the tests together are too big. Keep them under 4 MB.');
         }
 
         return [

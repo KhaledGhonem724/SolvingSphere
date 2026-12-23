@@ -19,6 +19,16 @@ class ExternalProblem extends Model
         return $this->belongsTo(Problem::class);
     }
 
+    /** Where the site takes a solution, with this problem already chosen when it can be. */
+    public function submitUrl(): string
+    {
+        return match ($this->website) {
+            'Codeforces' => preg_replace('~/problemset/problem/(\d+)/(\w+)$~', '/contest/$1/submit/$2', $this->link),
+            'AtCoder' => preg_replace('~/tasks/(\w+)$~', '/submit?taskScreenName=$1', $this->link),
+            default => $this->link,
+        };
+    }
+
     public function solves(): HasMany
     {
         return $this->hasMany(ExternalSolve::class);

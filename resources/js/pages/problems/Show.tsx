@@ -2,6 +2,7 @@ import AnswerForm from '@/components/answer-form';
 import { Block } from '@/components/arena/attempt-card';
 import DifficultyBadge from '@/components/arena/difficulty-badge';
 import CodeEditor from '@/components/code-editor';
+import HandOver from '@/components/hand-over';
 import { Markdown } from '@/components/markdown';
 import { HintBox, type JudgedSubmission, OutcomeBadge, SubmissionResult, useJudgeUpdates } from '@/components/submission-result';
 import { Badge } from '@/components/ui/badge';
@@ -10,8 +11,10 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import AppLayout from '@/layouts/app-layout';
 import { formatDay, t, timeAgo } from '@/lib/i18n';
 import { isQuiz, PROBLEM_TYPES, topicTags } from '@/lib/problems';
-import { Head, Link, router, usePage } from '@inertiajs/react';
-import { Check, ExternalLink, Pencil } from 'lucide-react';
+import { cn } from '@/lib/utils';
+import { Head, Link, router, usePage, usePoll } from '@inertiajs/react';
+import { Check, ExternalLink, Pencil, RefreshCw } from 'lucide-react';
+import { useEffect, useState } from 'react';
 
 interface ShowProblemProps {
     problem: {
@@ -47,7 +50,18 @@ interface ShowProblemProps {
     /** Written on this site */
     own: boolean;
     /** Set when it is read and solved on another site, whose list we have or whose link was added */
-    external: { id: number; rating: number | null; solved: boolean; verified: boolean; canSync: boolean } | null;
+    external: {
+        id: number;
+        rating: number | null;
+        solved: boolean;
+        verified: boolean;
+        canSync: boolean;
+        submitUrl: string;
+        /** The user's own account there, linked on the page of the other sites */
+        account: { handle: string; status: string } | null;
+    } | null;
+    /** For one test in our languages. Null for a quiz. */
+    limits: { seconds: number; mb: number } | null;
     /** Null until the user has solved the problem */
     explanation: string | null;
     userSubmission: (JudgedSubmission & { code: string; language: string }) | null;
@@ -235,13 +249,13 @@ export default function ShowProblem({ mySubmissions, ...props }: ShowProblemProp
 
 type SolveProps = Pick<
     ShowProblemProps,
-    'problem' | 'samples' | 'hiddenTests' | 'languages' | 'own' | 'userSubmission' | 'review' | 'explanation'
+    'problem' | 'samples' | 'hiddenTests' | 'languages' | 'limits' | 'external' | 'own' | 'userSubmission' | 'review' | 'explanation'
 > & {
     url: string;
     draftKey: string;
 };
 
-function Solve({ problem, url, samples, hiddenTests, languages, own, userSubmission, review, explanation, draftKey }: SolveProps) {
+function Solve({ problem, url, samples, hiddenTests, languages, limits, external, own, userSubmission, review, explanation, draftKey }: SolveProps) {
     const quiz = isQuiz(problem.type);
     useJudgeUpdates(userSubmission, ['userSubmission', 'mySubmissions', 'review', 'explanation']);
 
@@ -254,7 +268,8 @@ function Solve({ problem, url, samples, hiddenTests, languages, own, userSubmiss
                         <p className="text-muted-foreground text-sm">
                             {hiddenTests > 0
                                 ? t('It runs on the samples and on hidden tests. Hidden tests: {n}.', { n: hiddenTests })
-                                : t('It runs on the samples of this problem.')}
+                                : t('It runs on the samples of this problem.')}{' '}
+                            {limits && t('Each test may take {s} seconds and {mb} MB in our languages.', { s: limits.seconds, mb: limits.mb })}
                         </p>
                     )}
                 </CardHeader>
@@ -277,6 +292,9 @@ function Solve({ problem, url, samples, hiddenTests, languages, own, userSubmiss
                     </CardHeader>
                     <CardContent className="space-y-4">
                         <SubmissionResult submission={userSubmission} samples={samples} elsewhere={!own} />
+                        {!own && userSubmission.status === 'done' && userSubmission.result === 'succeeded' && (
+                            <HandOver code={userSubmission.code} website={problem.website} url={external?.submitUrl ?? problem.link} />
+                        )}
                         {/* A right answer needs no hint */}
                         {!quiz && (userSubmission.result !== 'succeeded' || userSubmission.hint) && (
                             <div className="space-y-2 border-t pt-4">
@@ -306,10 +324,23 @@ function SolveElsewhere({
     solved,
     verified,
     canSync,
+    submitUrl,
+    account,
     website,
     link,
 }: NonNullable<ShowProblemProps['external']> & { website: string; link: string }) {
     const mark = () => router.visit(`/sources/${id}/solve`, { method: solved ? 'delete' : 'put', preserveScroll: true });
+    const [code, setCode] = useState('');
+    const checking = account?.status === 'waiting';
+    const check = () => router.post('/sources/accounts', { website, handle: account!.handle }, { preserveScroll: true, preserveState: true });
+    const { start, stop } = usePoll(3000, { only: ['external'] }, { autoStart: false });
+
+    useEffect(() => {
+        if (checking) start();
+        return stop;
+        // The functions are new on every render
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [checking]);
 
     return (
         <Card className="gap-3">
@@ -338,7 +369,19 @@ function SolveElsewhere({
                         </Button>
                     )}
                 </div>
-                {canSync && !verified && (
+                {!verified && (
+                    <div className="grid grid-cols-1 gap-3 border-t pt-3">
+                        <CodeEditor small language="text" label={t('Write your solution here')} value={code} onChange={setCode} />
+                        <HandOver code={code} website={website} url={submitUrl} />
+                    </div>
+                )}
+                {account && !verified && (
+                    <Button variant="secondary" className="justify-self-start" disabled={checking} onClick={check}>
+                        <RefreshCw className={cn(checking && 'animate-spin')} />
+                        {checking ? t('Reading your solved problems…') : t('I sent it, check my account')}
+                    </Button>
+                )}
+                {canSync && !account && !verified && (
                     <Link href={`/sources?website=${website}`} className="text-muted-foreground underline">
                         {t('Link your account and your solved problems are marked for you')}
                     </Link>

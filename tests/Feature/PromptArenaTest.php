@@ -137,5 +137,5 @@ test('an endless program stops at the time limit and keeps earlier results', fun
 
     expect($results[0]['output'])->toBe("1\n")
         ->and($results[1]['error'])->toBe('Time limit exceeded')
-        ->and($results[2]['error'])->toBe('Time limit exceeded');
+        ->and($results[2]['error'])->toBe('Not run');
 });

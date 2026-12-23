@@ -82,9 +82,9 @@ Artisan::command('app:fetch-difficulties', function (HackerEarthImporter $import
     $this->info("{$found} of {$problems->count()} problems now have a difficulty.");
 })->purpose('Ask HackerEarth for the difficulty of the problems that have none');
 
-Artisan::command('app:refresh-sources', function (ProblemCatalog $catalog) {
+Artisan::command('app:refresh-sources {website?}', function (ProblemCatalog $catalog, ?string $website = null) {
     $failed = 0;
-    foreach (ProblemCatalog::SEARCHABLE as $website) {
+    foreach ($website ? array_intersect(ProblemCatalog::SEARCHABLE, [$website]) : ProblemCatalog::SEARCHABLE as $website) {
         try {
             $this->info("{$website}: {$catalog->refresh($website)} problems.");
         } catch (Exception $e) {
@@ -94,6 +94,6 @@ Artisan::command('app:refresh-sources', function (ProblemCatalog $catalog) {
     }
 
     return $failed;
-})->purpose('Read the names and links of the problems on Codeforces and AtCoder');
+})->purpose('Read the names and links of the problems on Codeforces, AtCoder and HackerEarth');
 
 Schedule::command('app:refresh-sources')->weekly();

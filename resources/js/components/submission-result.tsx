@@ -11,7 +11,17 @@ export interface JudgedSubmission {
     status: 'queued' | 'running' | 'done' | 'error';
     result: string;
     oj_response: string | null;
-    judge_results: Array<{ passed: boolean; output: string; error: string | null; ms: number | null; hidden?: boolean }> | null;
+    judge_results: Array<{
+        passed: boolean;
+        output: string;
+        error: string | null;
+        ms: number | null;
+        mb?: number | null;
+        hidden?: boolean;
+        skipped?: boolean;
+    }> | null;
+    /** Null until it is accepted. The shares need a few other people. */
+    standing?: { ms: number; mb: number | null; faster: number | null; lighter: number | null } | null;
     hint_status: 'queued' | 'running' | 'done' | 'error' | 'offline' | null;
     hint: string | null;
 }
@@ -70,9 +80,14 @@ export function SubmissionResult({ submission, samples, elsewhere }: SubmissionR
                     </span>
                 )}
             </p>
+            {passed && submission.standing && <Standing {...submission.standing} />}
+            {submission.judge_results && submission.judge_results.length > 0 && !isBusy(submission.status) && (
+                <Tests results={submission.judge_results} />
+            )}
             {submission.judge_results?.map(
                 (result, index) =>
                     !result.passed &&
+                    !result.skipped &&
                     !result.hidden &&
                     samples[index] && (
                         <div key={index} className="grid gap-3 md:grid-cols-3">
@@ -93,6 +108,56 @@ export function SubmissionResult({ submission, samples, elsewhere }: SubmissionR
                 </p>
             )}
         </div>
+    );
+}
+
+function Standing({ ms, mb, faster, lighter }: NonNullable<JudgedSubmission['standing']>) {
+    const box = (label: string, value: string, note: string | null) => (
+        <div className="rounded-md border p-3">
+            <p className="text-muted-foreground text-xs">{label}</p>
+            <p className="text-lg font-semibold tabular-nums">{value}</p>
+            {note && <p className="text-xs">{note}</p>}
+        </div>
+    );
+
+    return (
+        <div className="grid grid-cols-2 gap-3">
+            {box(
+                t('Time of the slowest test'),
+                t('{n} ms', { n: ms }),
+                faster !== null ? t('Faster than {n}% of the solutions', { n: faster }) : null,
+            )}
+            {mb !== null &&
+                box(t('Memory'), t('{n} MB', { n: mb }), lighter !== null ? t('Uses less than {n}% of the solutions', { n: lighter }) : null)}
+        </div>
+    );
+}
+
+/** One small box for each test, so a slow or a wrong one is easy to find. */
+function Tests({ results }: { results: NonNullable<JudgedSubmission['judge_results']> }) {
+    return (
+        <ol className="flex flex-wrap gap-1.5" aria-label={t('Tests')}>
+            {results.map((result, index) => {
+                const state = result.skipped ? t('Not run') : result.passed ? t('Passed') : t('Failed');
+                const cost = [result.ms != null && t('{n} ms', { n: result.ms }), result.mb != null && t('{n} MB', { n: result.mb })];
+                const about = [t('Test {n}', { n: index + 1 }), state, ...cost].filter(Boolean).join(' · ');
+                return (
+                    <li
+                        key={index}
+                        title={about}
+                        className={cn(
+                            'min-w-8 rounded px-1.5 py-1 text-center text-xs font-medium tabular-nums',
+                            result.skipped ? OUTCOMES.queued[1] : OUTCOMES[result.passed ? 'succeeded' : 'failed'][1],
+                        )}
+                    >
+                        <span aria-hidden>
+                            {result.skipped ? '–' : result.passed ? '✓' : '✗'} {index + 1}
+                        </span>
+                        <span className="sr-only">{about}</span>
+                    </li>
+                );
+            })}
+        </ol>
     );
 }
 

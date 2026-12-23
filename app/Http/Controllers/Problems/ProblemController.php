@@ -178,6 +178,8 @@ class ProblemController extends Controller
         $problem = Problem::create($imported['problem']);
         $problem->tags()->sync(array_unique(array_map(fn ($name) => Tag::named($name)->id, $imported['tags'])));
 
+        ExternalProblem::where(['website' => 'HackerEarth', 'code' => $handle])->update(['problem_id' => $problem->id]);
+
         return redirect()->route('problems.show', $handle)->with('success', 'Problem created successfully.');
     }
 
@@ -222,12 +224,15 @@ class ProblemController extends Controller
         $external = $problem->external;
         $elsewhere = $external && $user ? $external->solves()->where('user_id', $user->user_handle)->first() : null;
 
+        $account = $external && $user ? LinkedAccount::firstWhere(['user_id' => $user->user_handle, 'website' => $external->website]) : null;
+
         return Inertia::render('problems/Show', [
             'problem' => $problem,
             'samples' => $problem->sampleTests(),
             'hiddenTests' => count($problem->hiddenTests()),
             'judgeable' => $problem->canBeJudged(),
             'languages' => $problem->languages(),
+            'limits' => $problem->isQuiz() ? null : $problem->limits(),
             'own' => $problem->isOwn(),
             // Read and solved on another site
             'external' => $external ? [
@@ -236,12 +241,14 @@ class ProblemController extends Controller
                 'solved' => (bool) $elsewhere,
                 'verified' => (bool) $elsewhere?->verified,
                 'canSync' => isset(LinkedAccount::HANDLES[$external->website]),
+                'submitUrl' => $external->submitUrl(),
+                'account' => $account?->only(['handle', 'status']),
             ] : null,
             // It would give the answer away
             'explanation' => $solved && ($problem->judge['explanation'] ?? '') !== '' ? Markdown::html($problem->judge['explanation']) : null,
             'userSubmission' => $last ? $last->only([
                 'id', 'status', 'result', 'oj_response', 'judge_results', 'language', 'code', 'hint_status',
-            ]) + ['hint' => $last->ai_response] : null,
+            ]) + ['hint' => $last->ai_response, 'standing' => $last->standing()] : null,
             // Null until the user has solved the problem
             'review' => $solved ? ['due_on' => $review?->due_on?->toDateString(), 'is_due' => (bool) $review?->isDue()] : null,
             'mySubmissions' => $mine->map->only(['id', 'status', 'result', 'created_at']),

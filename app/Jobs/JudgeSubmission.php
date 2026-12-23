@@ -5,6 +5,7 @@ namespace App\Jobs;
 use App\Models\ProblemReview;
 use App\Models\Submission;
 use App\Services\Arena\Judge;
+use App\Services\Arena\Sandbox;
 use App\Services\UserStats;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
@@ -18,7 +19,7 @@ class JudgeSubmission implements ShouldQueue
 
     public int $tries = 2;
 
-    public int $timeout = 60;
+    public int $timeout = 90;
 
     public function __construct(public Submission $submission) {}
 
@@ -64,24 +65,25 @@ class JudgeSubmission implements ShouldQueue
         $problem = $this->submission->problem;
         $samples = count($problem->sampleTests());
         $tests = [...$problem->sampleTests(), ...$problem->hiddenTests()];
-        $runs = $judge->run($this->submission->language, $this->submission->code, array_column($tests, 'input'), $problem->details['schema'] ?? '');
+        $runs = $judge->run($this->submission->language, $this->submission->code, array_column($tests, 'input'), $problem->details['schema'] ?? '', $problem->limits());
 
         $results = [];
         $failure = null;
         foreach ($tests as $i => $test) {
-            ['output' => $output, 'error' => $error, 'ms' => $ms] = $runs[$i];
+            ['output' => $output, 'error' => $error, 'ms' => $ms, 'mb' => $mb] = $runs[$i];
+            $cost = ['ms' => $ms, 'mb' => $mb] + ($error === Sandbox::NOT_RUN ? ['skipped' => true] : []);
             $passed = $error === null && $judge->matches($problem, $output, $test['output']);
 
             if ($i < $samples) {
-                $results[] = ['passed' => $passed, 'output' => mb_substr($output, 0, 2000), 'error' => $error, 'ms' => $ms];
+                $results[] = ['passed' => $passed, 'output' => mb_substr($output, 0, 2000), 'error' => $error] + $cost;
                 $failure ??= $passed ? null : mb_substr($error ?? 'Wrong answer', 0, 250);
             } else {
                 // A program can print its input or put it in an error, so none of that is kept
-                $results[] = ['passed' => $passed, 'hidden' => true, 'output' => '', 'error' => null, 'ms' => $ms];
+                $results[] = ['passed' => $passed, 'hidden' => true, 'output' => '', 'error' => null] + $cost;
                 $failure ??= match (true) {
                     $passed => null,
                     $error === null => 'Wrong answer on a hidden test',
-                    $error === 'Time limit exceeded' => $error,
+                    in_array($error, [Sandbox::OUT_OF_TIME, Sandbox::OUT_OF_MEMORY], true) => $error,
                     default => 'The program stops with an error on a hidden test',
                 };
             }

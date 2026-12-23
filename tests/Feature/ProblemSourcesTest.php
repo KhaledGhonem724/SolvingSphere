@@ -42,7 +42,7 @@ test('guests are sent to log in', function () {
     $this->post('/sources/accounts')->assertRedirect('/login');
 });
 
-test('the lists of both sites are read, and reading them again changes no ids', function () {
+test('the lists of the sites are read, and reading them again changes no ids', function () {
     Http::fake([
         'codeforces.com/*' => Http::response(['status' => 'OK', 'result' => ['problems' => [
             ['contestId' => 2000, 'index' => 'B1', 'name' => 'Newer', 'tags' => ['*special', 'dp']],
@@ -52,7 +52,15 @@ test('the lists of both sites are read, and reading them again changes no ids', 
             ['id' => 'abc138_a', 'contest_id' => 'abc138', 'name' => 'Red or Not'], ['id' => 'old_1', 'contest_id' => 'old', 'name' => 'No model'],
         ]),
         'kenkoooo.com/*/problem-models.json' => Http::response(['abc138_a' => ['difficulty' => -848]]),
+        'www.hackerearth.com/*/tracks/algorithms/' => Http::response(['topics' => [['slug' => 'searching', 'title' => 'Searching', 'sub_topics' => [
+            ['slug' => 'linear', 'title' => 'Linear Search', 'has_problems' => true], ['slug' => 'binary', 'title' => 'Binary Search', 'has_problems' => true], ['slug' => 'none', 'title' => 'None', 'has_problems' => false],
+        ]]]]),
+        'www.hackerearth.com/*/problems/*' => Http::response(['num_pages' => 1, 'data' => [
+            ['title' => 'Mex', 'slug' => 'mex-1', 'p_type_v' => 'algorithm', 'difficulty' => 'easy'], ['title' => 'A game', 'slug' => 'game', 'p_type_v' => 'multiplayer', 'difficulty' => 'easy'],
+        ]]),
+        'www.hackerearth.com/*' => Http::response(['topics' => []]),
     ]);
+    $here = Problem::factory()->create(['problem_handle' => 'mex-1', 'website' => 'HackerEarth']);
 
     $this->artisan('app:refresh-sources')->assertSuccessful();
     $ids = ExternalProblem::pluck('id', 'code');
@@ -62,12 +70,15 @@ test('the lists of both sites are read, and reading them again changes no ids', 
         ->and(ExternalProblem::firstWhere('code', '4A'))->difficulty->toBe('easy')->link->toBe('https://codeforces.com/problemset/problem/4/A')
         ->and(ExternalProblem::firstWhere('code', '2000B1'))->difficulty->toBeNull()->tags->toBe(['dp'])
         ->and(ExternalProblem::firstWhere('code', 'abc138_a'))->rating->toBe(18)->difficulty->toBe('easy')
-        ->and(ExternalProblem::firstWhere('code', 'old_1')->rating)->toBeNull();
+        ->and(ExternalProblem::firstWhere('code', 'old_1')->rating)->toBeNull()
+        ->and(ExternalProblem::where('website', 'HackerEarth')->sole())->difficulty->toBe('easy')->problem_id->toBe($here->id)
+        ->tags->toBe(['Searching', 'Linear Search', 'Binary Search'])
+        ->link->toBe('https://www.hackerearth.com/practice/algorithms/searching/linear/practice-problems/algorithm/mex-1/');
 });
 
 test('a site that does not answer keeps its old list', function () {
     external();
-    Http::fake(['codeforces.com/*' => Http::response('busy', 503), 'kenkoooo.com/*' => Http::response([])]);
+    Http::fake(['codeforces.com/*' => Http::response('busy', 503), 'kenkoooo.com/*' => Http::response([]), 'www.hackerearth.com/*' => Http::response('busy', 503)]);
 
     $this->artisan('app:refresh-sources')->assertFailed();
     expect(ExternalProblem::count())->toBe(1);
@@ -250,4 +261,21 @@ test('Exercism problems are complete, and are judged and edited here', function 
     expect($problem)->website->toBe('Exercism')->isOwn()->toBeTrue()->canBeJudged()->toBeTrue()
         ->and($problem->hiddenTests())->toHaveCount(count($problems[0]['hidden']));
     $this->get("/problems/{$problem->problem_handle}")->assertOk()->assertSee('exercises\/leap', false);
+});
+
+test('a solution can be taken to the page where its site accepts it', function (string $website, string $link, string $submit) {
+    $external = external('x', ['website' => $website, 'link' => $link]);
+    expect($external->submitUrl())->toBe($submit);
+})->with([
+    ['Codeforces', 'https://codeforces.com/problemset/problem/1872/B2', 'https://codeforces.com/contest/1872/submit/B2'],
+    ['AtCoder', 'https://atcoder.jp/contests/abc138/tasks/abc138_a', 'https://atcoder.jp/contests/abc138/submit?taskScreenName=abc138_a'],
+    ['LeetCode', 'https://leetcode.com/problems/two-sum/', 'https://leetcode.com/problems/two-sum/'],
+]);
+
+test('a HackerEarth problem that cannot be read is not added', function () {
+    Http::fake(['*' => Http::response('gone', 500)]);
+    $external = external('mex-1', ['website' => 'HackerEarth', 'link' => 'https://www.hackerearth.com/practice/algorithms/searching/linear/practice-problems/algorithm/mex-1/']);
+
+    $this->from('/sources')->post("/sources/{$external->id}/add")->assertRedirect('/sources')->assertSessionHas('error');
+    expect(Problem::count())->toBe(0);
 });

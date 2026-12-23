@@ -177,6 +177,7 @@ class SubmissionController extends Controller
                 'id', 'status', 'result', 'oj_response', 'judge_results', 'language', 'code', 'original_link', 'created_at',
             ]) + [
                 'owner' => $submission->owner->name,
+                'standing' => $locked ? null : $submission->standing(),
                 'hint_status' => $isOwner ? $submission->hint_status : null,
                 'hint' => $isOwner ? $submission->ai_response : null,
             ],

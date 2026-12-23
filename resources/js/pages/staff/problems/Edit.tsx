@@ -9,8 +9,9 @@ import AppLayout from '@/layouts/app-layout';
 import { t } from '@/lib/i18n';
 import { isQuiz, LANGUAGES, PROBLEM_TYPES } from '@/lib/problems';
 import { Head, router, useForm } from '@inertiajs/react';
-import { LoaderCircle, Plus, Trash2 } from 'lucide-react';
-import { type FormEvent, type ReactNode } from 'react';
+import axios from 'axios';
+import { LoaderCircle, Plus, Trash2, Upload, WandSparkles } from 'lucide-react';
+import { type FormEvent, type ReactNode, useState } from 'react';
 
 type Test = { input: string; output: string };
 type Option = { text: string; correct: boolean };
@@ -28,6 +29,9 @@ type ProblemForm = {
     code: string;
     schema: string;
     ordered: boolean;
+    compare: string;
+    time_limit: string;
+    memory_limit: string;
     samples: Test[];
     hidden: Test[];
     options: Option[];
@@ -40,6 +44,8 @@ type SavedProblem = Omit<ProblemForm, 'difficulty'> & {
     own: boolean;
     canDelete: boolean;
 };
+
+const MAX_HIDDEN = 100;
 
 const EMPTY_TEST: Test = { input: '', output: '' };
 
@@ -56,6 +62,9 @@ const NEW: ProblemForm = {
     code: '',
     schema: '',
     ordered: false,
+    compare: 'lines',
+    time_limit: '2',
+    memory_limit: '256',
     samples: [EMPTY_TEST],
     hidden: [],
     options: [
@@ -231,11 +240,61 @@ export default function EditProblem({ problem, allTags }: { problem: SavedProble
                                 </label>
                             )}
                         </Section>
+                        {own && (
+                            <Section
+                                title={t('Limits')}
+                                about={t('For each test. Our languages get {n} times this time, because they run inside a sandbox.', { n: 5 })}
+                            >
+                                <div className="grid gap-4 sm:grid-cols-3">
+                                    <InputField
+                                        label={t('Time (seconds)')}
+                                        type="number"
+                                        min={0.5}
+                                        max={10}
+                                        step={0.5}
+                                        value={data.time_limit}
+                                        onChange={(e) => setData('time_limit', e.target.value)}
+                                        error={errors.time_limit}
+                                    />
+                                    <InputField
+                                        label={t('Memory (MB)')}
+                                        type="number"
+                                        min={64}
+                                        max={512}
+                                        step={1}
+                                        value={data.memory_limit}
+                                        onChange={(e) => setData('memory_limit', e.target.value)}
+                                        error={errors.memory_limit}
+                                    />
+                                </div>
+                            </Section>
+                        )}
+                        {data.type !== 'sql' && (
+                            <Section title={t('Checking the answer')}>
+                                <SelectField
+                                    label={t('The output must be')}
+                                    options={[
+                                        { value: 'lines', label: t('The same, line by line') },
+                                        { value: 'numbers', label: t('The same words, with numbers up to 0.000001 away') },
+                                    ]}
+                                    value={data.compare}
+                                    onChange={(value) => setData('compare', value)}
+                                    error={errors.compare}
+                                    className="max-w-lg"
+                                />
+                            </Section>
+                        )}
                         <Section title={t('Sample tests')} about={t('Everyone sees these.')}>
                             <Tests name="samples" sql={data.type === 'sql'} tests={data.samples} max={5} {...{ setData, errors }} />
                         </Section>
                         <Section title={t('Hidden tests')} about={t('People only see how many of these they passed.')}>
-                            <Tests name="hidden" sql={data.type === 'sql'} tests={data.hidden} max={30} {...{ setData, errors }} />
+                            <p className="text-muted-foreground text-sm">
+                                {t(
+                                    'Good tests cover the smallest input, the largest one, equal values, and one that is too slow for a simple solution.',
+                                )}
+                            </p>
+                            <Tests name="hidden" sql={data.type === 'sql'} tests={data.hidden} max={MAX_HIDDEN} {...{ setData, errors }} />
+                            <ManyTests sql={data.type === 'sql'} tests={data.hidden} onChange={(hidden) => setData('hidden', hidden)} />
                         </Section>
                     </>
                 )}
@@ -319,30 +378,39 @@ function Tests({ name, sql, tests, max, setData, errors }: TestsProps) {
                                 <Trash2 />
                             </Button>
                         </div>
-                        <div className="grid gap-3 sm:grid-cols-2">
-                            <TextareaField
-                                label={sql ? t('Rows (INSERT statements)') : t('Input')}
-                                dir="ltr"
-                                spellCheck={false}
-                                rows={4}
-                                className="[&_textarea]:font-mono"
-                                value={test.input ?? ''}
-                                // The output of the old input is wrong for the new one
-                                onChange={(e) => change(index, { input: e.target.value, output: '' })}
-                                error={errors[`${key}.input`]}
-                            />
-                            <TextareaField
-                                label={t('Output')}
-                                dir="ltr"
-                                spellCheck={false}
-                                rows={4}
-                                className="[&_textarea]:font-mono"
-                                placeholder={t('Leave it empty to fill it from the solution')}
-                                value={test.output ?? ''}
-                                onChange={(e) => change(index, { output: e.target.value })}
-                                error={errors[`${key}.output`]}
-                            />
-                        </div>
+                        {test.input?.length > 2000 || test.output?.length > 2000 ? (
+                            <p className="text-muted-foreground text-sm">
+                                {t('A big test: {a} characters in, {b} out.', { a: test.input.length, b: test.output?.length ?? 0 })}{' '}
+                                <code dir="ltr" className="bg-muted rounded px-1">
+                                    {test.input.slice(0, 60)}…
+                                </code>
+                            </p>
+                        ) : (
+                            <div className="grid gap-3 sm:grid-cols-2">
+                                <TextareaField
+                                    label={sql ? t('Rows (INSERT statements)') : t('Input')}
+                                    dir="ltr"
+                                    spellCheck={false}
+                                    rows={4}
+                                    className="[&_textarea]:font-mono"
+                                    value={test.input ?? ''}
+                                    // The output of the old input is wrong for the new one
+                                    onChange={(e) => change(index, { input: e.target.value, output: '' })}
+                                    error={errors[`${key}.input`]}
+                                />
+                                <TextareaField
+                                    label={t('Output')}
+                                    dir="ltr"
+                                    spellCheck={false}
+                                    rows={4}
+                                    className="[&_textarea]:font-mono"
+                                    placeholder={t('Leave it empty to fill it from the solution')}
+                                    value={test.output ?? ''}
+                                    onChange={(e) => change(index, { output: e.target.value })}
+                                    error={errors[`${key}.output`]}
+                                />
+                            </div>
+                        )}
                         <InputError message={errors[key]} />
                         {errors[key] && <Detail text={errors.detail} />}
                     </fieldset>
@@ -360,6 +428,141 @@ function Tests({ name, sql, tests, max, setData, errors }: TestsProps) {
                 <Plus />
                 {t('Add a test')}
             </Button>
+        </div>
+    );
+}
+
+const GENERATORS: Record<string, string> = {
+    python: `import random
+
+n = int(input())  # the number of this test: 1, 2, 3, ...
+random.seed(n)
+size = [1, 2, 10, 100, 1000, 10000][min(n, 6) - 1]
+print(size)
+print(*[random.randint(-10**9, 10**9) for _ in range(size)])
+`,
+    javascript: `const n = Number(readline()); // the number of this test: 1, 2, 3, ...
+const size = [1, 2, 10, 100, 1000, 10000][Math.min(n, 6) - 1];
+console.log(size);
+console.log(Array.from({ length: size }, (_, i) => (i * 7919 * n) % 1000003).join(' '));
+`,
+};
+
+/** Adds hidden tests without writing each one: from files, or from a program. */
+function ManyTests({ sql, tests, onChange }: { sql: boolean; tests: Test[]; onChange: (tests: Test[]) => void }) {
+    const [open, setOpen] = useState(false);
+    const [language, setLanguage] = useState('python');
+    const [code, setCode] = useState(GENERATORS.python);
+    const [count, setCount] = useState('10');
+    const [busy, setBusy] = useState(false);
+    const [message, setMessage] = useState<{ text: string; detail?: string; bad?: boolean } | null>(null);
+
+    const add = (more: Test[]) => {
+        const kept = tests.filter((test) => test.input || test.output);
+        const fit = more.slice(0, MAX_HIDDEN - kept.length);
+        onChange([...kept, ...fit]);
+        setMessage({ text: t('Tests added: {n}. They are saved with the problem.', { n: fit.length }), bad: fit.length < more.length });
+    };
+
+    /** "3.in" goes with "3.out", "3.ans" or "3.a", and "input3.txt" with "output3.txt" */
+    const read = async (files: FileList) => {
+        const inputs = new Map<string, string>();
+        const outputs = new Map<string, string>();
+        for (const file of Array.from(files)) {
+            const name = file.name.toLowerCase();
+            const isOutput = /\.(out|ans|a)$/.test(name) || name.includes('output');
+            const key = name.replace(/\.(in|out|ans|a|txt)$/, '').replace(/input|output/, '');
+            (isOutput ? outputs : inputs).set(key, await file.text());
+        }
+        const names = Array.from(inputs.keys()).sort((a, b) => a.localeCompare(b, 'en', { numeric: true }));
+        if (names.length) add(names.map((name) => ({ input: inputs.get(name)!, output: outputs.get(name) ?? '' })));
+        else setMessage({ text: t('No input files were found. Name them like 1.in and 1.out.'), bad: true });
+    };
+
+    const generate = async () => {
+        setBusy(true);
+        setMessage(null);
+        try {
+            const { data } = await axios.post<{ inputs: string[] }>('/staff/problems/generate-tests', {
+                language,
+                generator: code,
+                count: Number(count),
+            });
+            add(data.inputs.map((input) => ({ input, output: '' })));
+        } catch (error) {
+            const errors = axios.isAxiosError(error) ? (error.response?.data?.errors as Record<string, string[]> | undefined) : undefined;
+            const [text] = Object.entries(errors ?? {}).find(([name]) => name !== 'detail')?.[1] ?? [t('Something went wrong. Try again.')];
+            setMessage({ text: t(text), detail: errors?.detail?.[0], bad: true });
+        } finally {
+            setBusy(false);
+        }
+    };
+
+    return (
+        <div className="grid grid-cols-1 gap-3 border-t pt-4">
+            <div className="flex flex-wrap gap-2">
+                <Button asChild variant="outline" size="sm">
+                    <label className="focus-within:ring-ring/50 cursor-pointer focus-within:ring-[3px]">
+                        <Upload />
+                        {t('Add tests from files')}
+                        <input
+                            type="file"
+                            multiple
+                            className="sr-only"
+                            accept=".in,.out,.ans,.a,.txt"
+                            onChange={(e) => {
+                                if (e.target.files?.length) read(e.target.files);
+                                e.target.value = '';
+                            }}
+                        />
+                    </label>
+                </Button>
+                {!sql && (
+                    <Button type="button" variant="outline" size="sm" aria-expanded={open} onClick={() => setOpen(!open)}>
+                        <WandSparkles />
+                        {t('Make tests with code')}
+                    </Button>
+                )}
+            </div>
+            {open && (
+                <div className="grid grid-cols-1 gap-3 rounded-md border p-3">
+                    <p className="text-muted-foreground text-sm">
+                        {t(
+                            'This code runs once for each test. It reads the number of the test and prints its input. The right solution makes the outputs when you save.',
+                        )}
+                    </p>
+                    <div className="flex flex-wrap items-end gap-3">
+                        <SelectField
+                            label={t('Language')}
+                            options={['python', 'javascript'].map((value) => ({ value, label: LANGUAGES[value] }))}
+                            value={language}
+                            onChange={(value) => {
+                                setLanguage(value);
+                                if (code === GENERATORS[language]) setCode(GENERATORS[value]);
+                            }}
+                            className="w-40"
+                        />
+                        <InputField
+                            label={t('How many tests')}
+                            type="number"
+                            min={1}
+                            max={50}
+                            value={count}
+                            onChange={(e) => setCount(e.target.value)}
+                            className="w-32"
+                        />
+                    </div>
+                    <CodeEditor small language={language} label={t('Code that makes the tests')} value={code} onChange={setCode} />
+                    <Button type="button" size="sm" className="justify-self-start" disabled={busy} onClick={generate}>
+                        {busy && <LoaderCircle className="animate-spin" />}
+                        {busy ? t('Making the tests') : t('Make the tests')}
+                    </Button>
+                </div>
+            )}
+            <div role="status" className="grid gap-2 empty:hidden">
+                {message && <p className={message.bad ? 'text-destructive text-sm' : 'text-sm'}>{message.text}</p>}
+                <Detail text={message?.detail} />
+            </div>
         </div>
     );
 }

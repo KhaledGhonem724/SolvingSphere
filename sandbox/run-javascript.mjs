@@ -11,8 +11,8 @@ import variant from '@jitl/quickjs-wasmfile-release-sync';
 import { readFileSync, writeSync } from 'node:fs';
 import { newQuickJSWASMModuleFromVariant } from 'quickjs-emscripten-core';
 
-const MAX_OUTPUT = 64 * 1024;
-const { code, inputs } = JSON.parse(readFileSync(0, 'utf8'));
+const MAX_OUTPUT = 256 * 1024;
+const { code, inputs, megabytes } = JSON.parse(readFileSync(0, 'utf8'));
 
 const emit = (row) => {
     // writeSync may write only part of a large line to a pipe
@@ -21,6 +21,16 @@ const emit = (row) => {
 };
 
 const now = performance.now.bind(performance);
+
+// The memory of the whole engine. When it cannot grow, the program gets the error of its own language.
+const limit = megabytes * 1024 * 1024;
+let memory = null;
+const grow = WebAssembly.Memory.prototype.grow;
+WebAssembly.Memory.prototype.grow = function (pages) {
+    memory = this;
+    if (this.buffer.byteLength + pages * 65536 > limit) throw new RangeError('memory limit');
+    return grow.call(this, pages);
+};
 
 // Nothing needs these after the start, and an escape from WebAssembly would.
 function lockDown() {
@@ -67,7 +77,7 @@ const PRELUDE = `(input, write) => {
 }`;
 
 function run(input) {
-    const runtime = engine.newRuntime({ memoryLimitBytes: 128 * 1024 * 1024, maxStackSizeBytes: 1000 * 1024 });
+    const runtime = engine.newRuntime({ memoryLimitBytes: limit, maxStackSizeBytes: 1000 * 1024 });
     const context = runtime.newContext();
     let output = '';
     let full = false;
@@ -105,6 +115,8 @@ function run(input) {
 const engine = await newQuickJSWASMModuleFromVariant(variant);
 lockDown();
 
+emit({ ready: true });
+
 // After a crash the engine is in an unknown state, so the tests that are left do not run
 let crash = null;
 for (const [index, input] of inputs.entries()) {
@@ -115,5 +127,5 @@ for (const [index, input] of inputs.entries()) {
     } catch (e) {
         row = crash = { output: '', error: e instanceof RangeError ? 'RangeError: too much recursion' : 'The program crashed' };
     }
-    emit({ index, ...row, ms: Math.round(now() - start) });
+    emit({ index, ...row, ms: Math.round(now() - start), mb: Math.ceil((memory?.buffer.byteLength ?? 16 * 1024 * 1024) / 1024 / 1024) });
 }

@@ -1,8 +1,9 @@
 /**
  * Runs one untrusted Python program against many inputs, inside WebAssembly.
  *
- * stdin:  {"code": "...", "inputs": ["...", ...]}
- * stdout: one JSON line per finished input: {"index", "output", "error", "ms"}
+ * stdin:  {"code": "...", "inputs": ["...", ...], "megabytes": 256}
+ * stdout: {"ready": true}, then one JSON line per finished input: {"index", "output", "error", "ms", "mb"}
+ *         "mb" is the most memory so far, with the language itself in it
  *
  * Start it only through App\Services\Arena\PythonSandbox, which adds the outer
  * layers: Node's permission model (no writes, no processes) and a hard timeout.
@@ -10,14 +11,22 @@
 import { constants, readFileSync, writeSync } from 'node:fs';
 import { loadPyodide } from 'pyodide';
 
-const MAX_OUTPUT = 64 * 1024;
-const { code, inputs } = JSON.parse(readFileSync(0, 'utf8'));
+const MAX_OUTPUT = 256 * 1024;
+const { code, inputs, megabytes } = JSON.parse(readFileSync(0, 'utf8'));
 const now = performance.now.bind(performance);
 
 const emit = (row) => {
     // writeSync may write only part of a large line to a pipe
     let data = Buffer.from(JSON.stringify(row) + '\n');
     while (data.length) data = data.subarray(writeSync(1, data));
+};
+
+// The memory of the whole engine. When it cannot grow, the program gets the error of its own language.
+const limit = megabytes * 1024 * 1024;
+const grow = WebAssembly.Memory.prototype.grow;
+WebAssembly.Memory.prototype.grow = function (pages) {
+    if (this.buffer.byteLength + pages * 65536 > limit) throw new RangeError('memory limit');
+    return grow.call(this, pages);
 };
 
 // Pyodide asks for the fs constants through process.binding, which Node's permission model blocks.
@@ -83,10 +92,11 @@ for (const name of ['fetch', 'WebSocket', 'EventSource', 'XMLHttpRequest', 'requ
     }
 }
 
+emit({ ready: true });
 inputs.forEach((input, index) => {
     const start = now();
     const result = run(code, input);
     const [output, error] = result.toJs();
     result.destroy();
-    emit({ index, output, error: error ?? null, ms: Math.round(now() - start) });
+    emit({ index, output, error: error ?? null, ms: Math.round(now() - start), mb: Math.ceil(python._module.HEAP8.length / 1024 / 1024) });
 });

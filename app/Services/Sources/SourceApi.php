@@ -7,13 +7,16 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Sleep;
 
-/** The public data of Codeforces and AtCoder Problems. Both ask for slow visitors, so requests wait for each other. */
+/** The public data of Codeforces, AtCoder Problems and HackerEarth. They want slow visitors, so requests wait for each other. */
 class SourceApi
 {
     private const CODEFORCES = 'https://codeforces.com/api/';
 
     /** Not made by AtCoder, but by a volunteer: github.com/kenkoooo/AtCoderProblems */
     private const ATCODER = 'https://kenkoooo.com/atcoder/';
+
+    /** What the pages of their practice section read, open to everyone */
+    private const HACKEREARTH = 'https://www.hackerearth.com/api/community/';
 
     public function codeforces(string $method, array $query = []): Response
     {
@@ -25,14 +28,19 @@ class SourceApi
         return $this->get('atcoder', self::ATCODER.$path, $query);
     }
 
-    private function get(string $site, string $url, array $query): Response
+    public function hackerearth(string $path, array $query = []): Response
     {
-        return Cache::lock("source-api:{$site}", 90)->block(60, function () use ($url, $query) {
+        return $this->get('hackerearth', self::HACKEREARTH.$path, $query, 1);
+    }
+
+    private function get(string $site, string $url, array $query, int $pause = 2): Response
+    {
+        return Cache::lock("source-api:{$site}", 90)->block(60, function () use ($url, $query, $pause) {
             try {
                 return Http::connectTimeout(10)->timeout(45)->withoutRedirecting()->acceptJson()->get($url, $query);
             } finally {
                 // Codeforces allows one request in two seconds, AtCoder Problems one in a second
-                Sleep::for(2)->seconds();
+                Sleep::for($pause)->seconds();
             }
         });
     }

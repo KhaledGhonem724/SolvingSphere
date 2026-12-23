@@ -36,6 +36,30 @@ class Submission extends Model
     // $table->enum('language',['cpp', 'java', 'python'])->default('cpp');
     // $table->enum('result',['solved', 'attempted', 'todo'])->default('todo');
 
+    /**
+     * The slowest test and the most memory, and how that compares with the accepted answers of other people
+     * in the same language. Null until it is accepted.
+     *
+     * @return array{ms: int, mb: ?int, faster: ?int, lighter: ?int}|null
+     */
+    public function standing(): ?array
+    {
+        $cost = fn (?array $results) => [max([0, ...array_column($results ?? [], 'ms')]), max([0, ...array_column($results ?? [], 'mb')])];
+        if ($this->status !== 'done' || $this->result !== 'succeeded' || ! $this->judge_results) {
+            return null;
+        }
+        [$ms, $mb] = $cost($this->judge_results);
+
+        $others = self::where('problem_id', $this->problem_id)->where('language', $this->language)
+            ->where('status', 'done')->where('result', 'succeeded')->where('owner_id', '!=', $this->owner_id)
+            ->latest('id')->limit(300)->get(['owner_id', 'judge_results'])->unique('owner_id')->map(fn ($other) => $cost($other->judge_results));
+        // With fewer people the numbers say nothing
+        $share = fn (int $i, int $mine) => $others->count() < 3 ? null
+            : (int) round(100 * $others->filter(fn ($other) => $other[$i] > $mine)->count() / $others->count());
+
+        return ['ms' => $ms, 'mb' => $mb ?: null, 'faster' => $share(0, $ms), 'lighter' => $mb ? $share(1, $mb) : null];
+    }
+
     // Relationships
     public function owner()
     {

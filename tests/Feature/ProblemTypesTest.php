@@ -35,7 +35,7 @@ test('the solution fills the outputs, and the hidden tests stay hidden', functio
 
     // A program that knows the sample, and tries to show the hidden input
     ($this->answer)(['language' => 'python', 'code' => "n = input()\nprint(4)\nif n != '2': raise Exception(n)"])->assertSessionHasNoErrors();
-    ($this->answer)(['language' => 'python', 'code' => "print(4)"]);
+    ($this->answer)(['language' => 'python', 'code' => 'print(4)']);
     expect(Submission::orderBy('id')->pluck('oj_response')->all())->toBe(['The program stops with an error on a hidden test', 'Wrong answer on a hidden test']);
 
     foreach (['/problems/mine', '/submissions/1', '/submissions/2', '/problems', '/submissions'] as $page) {
@@ -159,4 +159,59 @@ test('the first problems of each kind can be saved, once', function () {
         $this->actingAs($this->staff)->get("/staff/problems/{$handle}/edit")->assertOk();
     }
     $this->get('/problems?type=sql')->assertInertia(fn ($page) => $page->has('problems.data', 2));
+});
+
+test('a test that needs too much time or memory fails, and the rest do not run', function (string $language, string $code, string $verdict) {
+    $problem = Problem::factory()->create(['problem_handle' => 'mine', 'timelimit' => '0.2 Sec', 'memorylimit' => '64 MB',
+        'testcases' => json_encode([['input' => '1', 'output' => '1'], ['input' => '2', 'output' => '2'], ['input' => '3', 'output' => '3']])]);
+    expect($problem->limits())->toEqual(['seconds' => 1, 'mb' => 64]);
+
+    ($this->answer)(['language' => $language, 'code' => $code])->assertSessionHasNoErrors();
+
+    $submission = Submission::sole();
+    expect($submission->oj_response)->toBe($verdict)->and($submission->judge_results[0])->passed->toBeTrue()->mb->toBeGreaterThan(0)
+        ->and($submission->judge_results[1])->passed->toBeFalse()->and($submission->standing())->toBeNull()
+        ->and($submission->judge_results[2]['skipped'] ?? false)->toBe($verdict === 'Time limit exceeded');
+})->with([
+    ['python', "n = input()\nwhile n == '2': pass\nprint(n)", 'Time limit exceeded'],
+    ['python', "n = input()\nif n == '2': n = len(list(range(10**8)))\nprint(n)", 'Memory limit exceeded'],
+    ['javascript', "const n = readline(); while (n === '2'); print(n)", 'Time limit exceeded'],
+    ['javascript', "const n = readline(); const a = []; while (n === '2') a.push('x'.repeat(1e6) + a.length); print(n)", 'Memory limit exceeded'],
+]);
+
+test('numbers may be a little off when the problem allows it', function () {
+    ($this->write)(['solution' => 'print(int(input()) / 3)', 'compare' => 'numbers', 'time_limit' => '1', 'memory_limit' => '128'] + $this->double)->assertSessionHasNoErrors();
+    expect(Problem::sole())->timelimit->toBe('1 Sec')->memorylimit->toBe('128 MB')->details->toBe(['compare' => 'numbers']);
+
+    foreach (['print("%.7f" % (int(input()) / 3))', 'print("%.2f" % (int(input()) / 3))', 'print(int(input()) / 3, 0)'] as $code) {
+        ($this->answer)(['language' => 'python', 'code' => $code]);
+    }
+    expect(Submission::orderBy('id')->pluck('result')->all())->toBe(['succeeded', 'failed', 'failed']);
+});
+
+test('staff make many tests with a program', function () {
+    $make = fn (string $generator, int $count = 3) => $this->postJson('/staff/problems/generate-tests', ['language' => 'python', 'generator' => $generator, 'count' => $count]);
+    $this->actingAs($this->user);
+    $make('print(1)')->assertForbidden();
+
+    $this->actingAs($this->staff);
+    $make('print("7" * 10 ** int(input()))')->assertOk()->assertJsonPath('inputs.0', "7777777777\n")->assertJsonCount(3, 'inputs');
+    $make('print(1 / (int(input()) - 2))')->assertJsonValidationErrors(['generator', 'detail']);
+    $make('print(1)', 51)->assertJsonValidationErrors('count');
+    expect(Problem::count())->toBe(0);
+});
+
+test('an accepted answer is compared with those of other people', function () {
+    $problem = Problem::factory()->create();
+    $answer = fn (User $user, int $ms, int $mb, string $result = 'succeeded') => Submission::create(['owner_id' => $user->user_handle, 'problem_id' => $problem->id, 'language' => 'python',
+        'code' => 'x', 'status' => 'done', 'result' => $result, 'oj_response' => '', 'judge_results' => [['ms' => 1, 'mb' => 30], ['ms' => $ms, 'mb' => $mb]]]);
+
+    $mine = $answer($this->user, 50, 40);
+    expect($mine->standing())->toBe(['ms' => 50, 'mb' => 40, 'faster' => null, 'lighter' => null]);
+
+    foreach ([[10, 40], [60, 50], [70, 30], [80, 31]] as $cost) {
+        $answer(User::factory()->create(), ...$cost);
+    }
+    $answer($this->staff, 999, 999, 'failed');
+    expect($mine->standing())->toBe(['ms' => 50, 'mb' => 40, 'faster' => 75, 'lighter' => 25]);
 });

@@ -10,9 +10,12 @@ use App\Models\ExternalSolve;
 use App\Models\Problem;
 use App\Services\Sources\ProblemCatalog;
 use App\Support\Like;
+use Illuminate\Http\Client\HttpClientException;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
+use RuntimeException;
 
 /** Problems on other sites: search them, add them here, and mark the solved ones. */
 class SourceController extends Controller
@@ -37,7 +40,10 @@ class SourceController extends Controller
             ->when($filters['state'] === 'todo', fn ($query) => $query->whereDoesntHave('solves', $mine))
             ->with(['problem:id,problem_handle', 'solves' => $mine])
             // The easiest first, and the newest of the same rating
-            ->orderByRaw('rating IS NULL')->orderBy('rating')->orderByDesc('id')
+            ->orderByRaw('rating IS NULL')->orderBy('rating')
+            // HackerEarth has levels and no ratings
+            ->when($website === 'HackerEarth', fn ($query) => $query->orderByRaw("CASE difficulty WHEN 'easy' THEN 1 WHEN 'medium' THEN 2 WHEN 'hard' THEN 3 ELSE 4 END"))
+            ->orderByDesc('id')
             ->paginate(20)->withQueryString()
             ->through(fn (ExternalProblem $problem) => $problem->only(['id', 'code', 'title', 'link', 'difficulty', 'rating']) + [
                 'tags' => $problem->tags ?? [],
@@ -57,7 +63,13 @@ class SourceController extends Controller
     /** Adds a problem that was found in the search. */
     public function store(ExternalProblem $external, ProblemCatalog $catalog)
     {
-        return to_route('problems.show', $catalog->add($external))->with('success', 'Problem added.');
+        try {
+            return to_route('problems.show', $catalog->add($external))->with('success', 'Problem added.');
+        } catch (RuntimeException|HttpClientException $e) {
+            Log::warning('Problem import failed', ['url' => $external->link, 'error' => $e->getMessage()]);
+
+            return back()->with('error', 'The other site did not answer. Try again later.');
+        }
     }
 
     public function solve(Request $request, ExternalProblem $external)

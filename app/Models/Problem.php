@@ -90,6 +90,25 @@ class Problem extends Model
         return $this->judge['tests'] ?? [];
     }
 
+    /** Our languages run inside WebAssembly, where the same program needs longer than the limits of the problems expect. */
+    public const LANGUAGE_FACTOR = 5;
+
+    /**
+     * What one test may use. Problems keep their limits as text, such as "2 Sec" and "256 MB".
+     *
+     * @return array{seconds: float, mb: int}
+     */
+    public function limits(): array
+    {
+        $number = fn (?string $text, float $default) => preg_match('/\d+(\.\d+)?/', (string) $text, $match) && $match[0] > 0 ? (float) $match[0] : $default;
+
+        return [
+            'seconds' => min(20, self::LANGUAGE_FACTOR * $number($this->timelimit, 2)),
+            // Python alone takes 30 MB
+            'mb' => (int) min(512, max(64, $number($this->memorylimit, 256))),
+        ];
+    }
+
     public function isQuiz(): bool
     {
         return in_array($this->type, self::QUIZ_TYPES, true);

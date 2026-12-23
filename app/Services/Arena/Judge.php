@@ -35,22 +35,27 @@ class Judge
 
     /**
      * @param  list<string>  $inputs
-     * @return list<array{output: string, error: ?string, ms: ?int}>
+     * @param  array{seconds: float, mb: int}  $limits  See Problem::limits()
+     * @return list<array{output: string, error: ?string, ms: ?int, mb: ?int}>
      */
-    public function run(string $language, string $code, array $inputs, string $schema = ''): array
+    public function run(string $language, string $code, array $inputs, string $schema = '', array $limits = ['seconds' => 10, 'mb' => 256]): array
     {
+        $limits = [$limits['seconds'], $limits['mb']];
+
         return match ($language) {
-            'python' => $this->python->run($code, $inputs),
-            'javascript' => $this->javascript->run($code, $inputs),
+            'python' => $this->python->run($code, $inputs, ...$limits),
+            'javascript' => $this->javascript->run($code, $inputs, ...$limits),
             // Encoded twice: the outer JSON text is also a valid Python string
-            'sql' => $this->python->run(sprintf(self::SQL_PROGRAM, json_encode(json_encode([$schema, $code], JSON_THROW_ON_ERROR))), $inputs),
+            'sql' => $this->python->run(sprintf(self::SQL_PROGRAM, json_encode(json_encode([$schema, $code], JSON_THROW_ON_ERROR))), $inputs, ...$limits),
         };
     }
 
     public function matches(Problem $problem, string $output, string $expected): bool
     {
         if ($problem->type !== 'sql') {
-            return $this->scorer->matches($output, $expected);
+            return ($problem->details['compare'] ?? 'lines') === 'numbers'
+                ? $this->near($output, $expected)
+                : $this->scorer->matches($output, $expected);
         }
 
         // The names of the columns are free, and the order of the rows too unless the problem asks for one
@@ -64,5 +69,26 @@ class Judge
         };
 
         return $this->scorer->matches($rows($output), $rows($expected));
+    }
+
+    /** Word by word, where a number may be off by a millionth. */
+    private function near(string $output, string $expected): bool
+    {
+        $words = fn (string $text) => preg_split('/\s+/', $text, -1, PREG_SPLIT_NO_EMPTY);
+        [$given, $right] = [$words($output), $words($expected)];
+        if (count($given) !== count($right)) {
+            return false;
+        }
+
+        foreach ($right as $i => $word) {
+            $same = is_numeric($word) && is_numeric($given[$i])
+                ? abs($given[$i] - $word) <= 1e-6 * max(1, abs($word))
+                : $given[$i] === $word;
+            if (! $same) {
+                return false;
+            }
+        }
+
+        return true;
     }
 }

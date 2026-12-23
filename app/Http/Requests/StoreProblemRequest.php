@@ -28,6 +28,11 @@ class StoreProblemRequest extends FormRequest
             'tags.*' => 'string|max:50',
             'explanation' => 'nullable|string|max:5000',
 
+            // A problem from another site keeps its limits
+            'time_limit' => [$limited = $own && $only('code', 'fix', 'sql') === 'required' ? 'nullable' : 'exclude', 'numeric', 'min:0.5', 'max:10'],
+            'memory_limit' => [$limited, 'integer', 'min:64', 'max:512'],
+            'compare' => ['nullable', Rule::in(['lines', 'numbers'])],
+
             'language' => [$only('code', 'fix', 'output'), Rule::in(self::LANGUAGES)],
             'solution' => [$only('code', 'fix', 'sql'), 'string', 'max:20000'],
             'starter' => [$only('fix'), 'string', 'max:20000'],
@@ -36,7 +41,7 @@ class StoreProblemRequest extends FormRequest
             'ordered' => [$type === 'sql' ? 'nullable' : 'exclude', 'boolean'],
 
             'samples' => [$only('code', 'fix', 'sql'), 'array', 'min:1', 'max:5'],
-            'hidden' => [$only('code', 'fix', 'sql') === 'required' ? 'nullable' : 'exclude', 'array', 'max:30'],
+            'hidden' => [$only('code', 'fix', 'sql') === 'required' ? 'nullable' : 'exclude', 'array', 'max:100'],
             ...$this->testRules('samples', $type),
             ...$this->testRules('hidden', $type),
 
@@ -52,8 +57,8 @@ class StoreProblemRequest extends FormRequest
 
         return [
             // A program may need no input
-            "{$list}.*.input" => [...$runs, 'present', 'nullable', 'string', 'max:20000'],
-            "{$list}.*.output" => [...$runs, 'nullable', 'string', 'max:70000'],
+            "{$list}.*.input" => [...$runs, 'present', 'nullable', 'string', 'max:260000'],
+            "{$list}.*.output" => [...$runs, 'nullable', 'string', 'max:260000'],
         ];
     }
 

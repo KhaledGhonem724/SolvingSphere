@@ -51,7 +51,7 @@ return [
 
     'arena_sandbox' => [
         'node' => env('ARENA_NODE', 'node'),
-        'timeout' => (int) env('ARENA_SANDBOX_TIMEOUT', 30),
+        'timeout' => (int) env('ARENA_SANDBOX_TIMEOUT', 60),
     ],
 
 ];

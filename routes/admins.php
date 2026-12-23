@@ -56,6 +56,7 @@ Route::prefix('staff')->name('staff.')->middleware('auth')->group(function () {
 
     Route::middleware('can_authority:manage_problems')->group(function () {
         Route::patch('problems/{problem}/difficulty', [ProblemController::class, 'setDifficulty'])->name('problems.difficulty');
+        Route::post('problems/generate-tests', [ProblemEditorController::class, 'generate'])->middleware('throttle:20,1')->name('problems.generate');
         Route::resource('problems', ProblemEditorController::class)->only(['create', 'store', 'edit', 'update', 'destroy'])
             ->middlewareFor(['store', 'update'], 'throttle:20,1');
     });

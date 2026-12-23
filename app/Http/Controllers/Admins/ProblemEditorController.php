@@ -7,7 +7,9 @@ use App\Http\Requests\StoreProblemRequest;
 use App\Models\Problem;
 use App\Models\Tag;
 use App\Services\ProblemWriter;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 
 /** Staff write problems here, and give any problem hidden tests. */
@@ -35,6 +37,18 @@ class ProblemEditorController extends Controller
         $writer->save($problem, $request->validated());
 
         return to_route('problems.show', $problem)->with('success', 'Problem saved.');
+    }
+
+    /** The inputs of many tests, from a program that the staff wrote. Nothing is saved. */
+    public function generate(Request $request, ProblemWriter $writer)
+    {
+        $data = $request->validate([
+            'language' => ['required', Rule::in(StoreProblemRequest::LANGUAGES)],
+            'generator' => 'required|string|max:20000',
+            'count' => 'required|integer|min:1|max:50',
+        ], ['generator.required' => 'Write the code that makes the tests.']);
+
+        return response()->json(['inputs' => $writer->generate($data['language'], $data['generator'], (int) $data['count'])]);
     }
 
     public function destroy(Problem $problem)
@@ -73,6 +87,9 @@ class ProblemEditorController extends Controller
                 'code' => $details['code'] ?? '',
                 'schema' => $details['schema'] ?? '',
                 'ordered' => $details['ordered'] ?? false,
+                'compare' => $details['compare'] ?? 'lines',
+                'time_limit' => $problem->timelimit === '' ? '' : (string) (float) $problem->timelimit,
+                'memory_limit' => $problem->memorylimit === '' ? '' : (string) (int) $problem->memorylimit,
                 'samples' => $problem->sampleTests(),
                 'hidden' => $problem->hiddenTests(),
                 'options' => array_map(
