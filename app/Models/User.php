@@ -84,6 +84,18 @@ class User extends Authenticatable
         return $this->belongsToMany(self::class, 'follows', 'followed_id', 'follower_id')->withTimestamps();
     }
 
+    /** People whose messages the user does not want. */
+    public function blocked(): BelongsToMany
+    {
+        return $this->belongsToMany(self::class, 'blocks', 'blocker_id', 'blocked_id')->withTimestamps();
+    }
+
+    /** Whether one of the two blocked the other. */
+    public function hasBlockWith(self $other): bool
+    {
+        return $this->blocked()->whereKey($other->user_handle)->exists() || $other->blocked()->whereKey($this->user_handle)->exists();
+    }
+
     public function profile()
     {
         return $this->hasOne(UserProfile::class);

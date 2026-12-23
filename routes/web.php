@@ -43,6 +43,7 @@ require __DIR__.'/auth.php';
 require __DIR__.'/admins.php';
 require __DIR__.'/arena.php';
 require __DIR__.'/blogs.php';
+require __DIR__.'/chat.php';
 require __DIR__.'/containers.php';
 require __DIR__.'/groups.php';
 require __DIR__.'/notifications.php';

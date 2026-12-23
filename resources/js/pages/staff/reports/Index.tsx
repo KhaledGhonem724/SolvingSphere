@@ -15,7 +15,8 @@ export interface Report {
     status: 'new' | 'reviewed' | 'ignored';
     message: string | null;
     created_at: string;
-    about: { label: string; url: string | null } | null;
+    /** text and author: only for a chat message, which has no page to open */
+    about: { label: string; url: string | null; text: string | null; author: string | null } | null;
 }
 
 interface ReportsProps {

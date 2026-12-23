@@ -1,5 +1,6 @@
 import { Markdown } from '@/components/markdown';
 import MarkdownEditor from '@/components/markdown-editor';
+import { MessageButton } from '@/components/message-button';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import AppLayout from '@/layouts/app-layout';
@@ -107,6 +108,7 @@ export default function BlogShow({ blog, votes, isSaved, isFollowing }: BlogShow
                                 {isFollowing ? t('Following') : t('Follow')}
                             </Button>
                         )}
+                        {user && !isOwner && <MessageButton handle={blog.owner_id} />}
                         {isOwner && (
                             <span className="flex gap-2">
                                 <Button asChild variant="outline" size="sm">

@@ -3,6 +3,7 @@
 namespace App\Helpers;
 
 use App\Models\Blog;
+use App\Models\ChatMessage;
 use App\Models\Comment;
 use App\Models\Group;
 use App\Models\Problem;
@@ -22,9 +23,10 @@ class ReportHelper
         'sheet' => Sheet::class,
         'topic' => Topic::class,
         'roadmap' => Roadmap::class,
+        'message' => ChatMessage::class,
     ];
 
-    /** @return array{label: string, url: string|null}|null the reported item, for staff pages */
+    /** @return array{label: string, url: string|null, text: string|null, author: string|null}|null the reported item, for staff pages */
     public static function describe(Report $report): ?array
     {
         $type = array_search($report->reportable_type, self::TYPES, true);
@@ -41,8 +43,11 @@ class ReportHelper
             'sheet' => "/sheet/{$id}",
             'topic' => "/topics/{$id}",
             'roadmap' => "/roadmaps/{$id}",
+            'message' => null,
         };
+        // The staff cannot open a chat, so they get the reported message only
+        $message = $type === 'message' ? ChatMessage::find($id) : null;
 
-        return ['label' => "{$type} #{$id}", 'url' => $url];
+        return ['label' => "{$type} #{$id}", 'url' => $url, 'text' => $message?->content, 'author' => $message?->user_id];
     }
 }

@@ -1,5 +1,5 @@
 import { type NavGroup } from '@/types';
-import { BookOpen, Code, FileText, Home, ListChecks, ListTree, Route, Swords, User, Users } from 'lucide-react';
+import { BookOpen, Code, FileText, Home, ListChecks, ListTree, MessagesSquare, Route, Swords, User, Users } from 'lucide-react';
 
 /** The sidebar, also offered by the search box. */
 export const navGroups: NavGroup[] = [
@@ -23,6 +23,7 @@ export const navGroups: NavGroup[] = [
     {
         title: 'Community',
         items: [
+            { title: 'Chat', href: '/chat', icon: MessagesSquare },
             { title: 'Groups', href: '/groups', icon: Users },
             { title: 'Blogs', href: '/blogs', icon: BookOpen },
         ],

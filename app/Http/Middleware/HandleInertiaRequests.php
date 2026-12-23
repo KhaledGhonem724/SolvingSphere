@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\Conversation;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
@@ -48,6 +49,12 @@ class HandleInertiaRequests extends Middleware
                 'authorities' => fn () => $request->user()?->authorityNames() ?? [],
             ],
             'unreadNotifications' => fn () => $request->user()?->unreadNotifications()->count() ?? 0,
+            'unreadChats' => fn () => $request->user() ? Conversation::unreadCount($request->user()) : 0,
+            // Where open pages listen for new messages, or null when the live server is not set up
+            'live' => $request->user() && config('broadcasting.default') === 'reverb' ? [
+                'key' => config('broadcasting.connections.reverb.key'),
+                ...config('broadcasting.connections.reverb.public'),
+            ] : null,
             'flash' => fn () => [
                 'success' => $request->session()->get('success'),
                 'warning' => $request->session()->get('warning'),

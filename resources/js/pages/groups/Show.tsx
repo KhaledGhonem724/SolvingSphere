@@ -1,6 +1,7 @@
 import { InputField, SelectField } from '@/components/field';
 import { GroupEvents, type GroupEventSummary, GroupRanking, type RankingRow } from '@/components/group-events';
 import { GroupPosts, type PostPage } from '@/components/group-posts';
+import { MessageButton } from '@/components/message-button';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -8,6 +9,7 @@ import AppLayout from '@/layouts/app-layout';
 import { t } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
+import { MessagesSquare } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 
 interface Person {
@@ -106,6 +108,11 @@ export default function GroupShow({ group, me, canSee, tab, posts, events, ranki
                         {(me.status === null || me.status === 'invited') && (group.membership !== 'invite' || me.status) && (
                             <Button onClick={() => router.post(`${url}/join`, {}, keepScroll)}>
                                 {me.status === 'invited' ? t('Accept invitation') : group.membership === 'open' ? t('Join') : t('Ask to join')}
+                            </Button>
+                        )}
+                        {me.status === 'active' && (
+                            <Button onClick={() => router.post(`${url}/chat`)}>
+                                <MessagesSquare /> {t('Chat')}
                             </Button>
                         )}
                         {me.status && !me.isOwner && (
@@ -247,9 +254,12 @@ export default function GroupShow({ group, me, canSee, tab, posts, events, ranki
                                         people={members}
                                         ownerId={group.owner_id}
                                         actions={(person) => {
-                                            if (person.user_handle === group.owner_id) return null;
+                                            const isOther = person.user_handle !== myHandle;
+                                            if (person.user_handle === group.owner_id)
+                                                return isOther && <MessageButton handle={person.user_handle} variant="ghost" />;
                                             return (
                                                 <>
+                                                    {isOther && <MessageButton handle={person.user_handle} variant="ghost" />}
                                                     {me.isOwner && (
                                                         <Button
                                                             variant="ghost"

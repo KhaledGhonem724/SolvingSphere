@@ -6,6 +6,7 @@ use App\Enums\ReportStatus;
 use App\Enums\ReportType;
 use App\Helpers\ReportHelper;
 use App\Http\Controllers\Controller;
+use App\Models\ChatMessage;
 use App\Models\Report;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -37,6 +38,12 @@ class ReportController extends Controller
         $class = ReportHelper::TYPES[$validated['reportable_type'] ?? ''] ?? null;
         if ($class && ! $class::whereKey($validated['reportable_id'])->exists()) {
             return back()->withErrors(['reportable_id' => 'The reported item does not exist any more.']);
+        }
+
+        // Only what the user can see: a chat message is private to its conversation
+        if ($class === ChatMessage::class) {
+            $message = ChatMessage::findOrFail($validated['reportable_id']);
+            abort_unless($message->conversation->canBeReadBy($request->user()) && ! $message->removed_at, 404);
         }
 
         Report::create([

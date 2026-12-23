@@ -60,6 +60,14 @@ export default function StaffReport({ report }: { report: Report }) {
                     <dd>{formatDateTime(report.created_at)}</dd>
                 </div>
             </dl>
+            {report.about?.text && (
+                <section>
+                    <h2 className="mb-2 font-semibold">{t('The reported message, by {name}', { name: report.about.author ?? '' })}</h2>
+                    <p dir="auto" className="rounded-lg border p-4 text-sm break-words whitespace-pre-wrap">
+                        {report.about.text}
+                    </p>
+                </section>
+            )}
             <section>
                 <h2 className="mb-2 font-semibold">{t('Message')}</h2>
                 <p dir="auto" className="rounded-lg border p-4 text-sm break-words whitespace-pre-wrap">

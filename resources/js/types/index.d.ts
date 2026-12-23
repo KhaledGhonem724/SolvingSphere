@@ -1,3 +1,4 @@
+import type { LiveConfig } from '@/lib/live';
 import { LucideIcon } from 'lucide-react';
 import type { Config } from 'ziggy-js';
 
@@ -73,6 +74,8 @@ declare module '@inertiajs/core' {
         auth: Auth;
         flash: Flash;
         unreadNotifications?: number;
+        unreadChats?: number;
+        live?: LiveConfig | null;
     }
 }
 

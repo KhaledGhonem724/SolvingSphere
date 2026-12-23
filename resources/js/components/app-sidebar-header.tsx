@@ -1,4 +1,5 @@
 import { Breadcrumbs } from '@/components/breadcrumbs';
+import { ChatLink } from '@/components/chat-link';
 import { LanguageSwitch } from '@/components/language-switch';
 import { NotificationBell } from '@/components/notification-bell';
 import { SiteSearch } from '@/components/site-search';
@@ -17,6 +18,7 @@ export function AppSidebarHeader({ breadcrumbs = [] }: { breadcrumbs?: Breadcrum
             </div>
             <SiteSearch />
             <LanguageSwitch />
+            {auth.user && <ChatLink />}
             {auth.user && <NotificationBell />}
         </header>
     );

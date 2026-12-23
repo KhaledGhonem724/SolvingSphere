@@ -1,6 +1,7 @@
 import InputError from '@/components/input-error';
 import { Markdown } from '@/components/markdown';
 import { Button } from '@/components/ui/button';
+import { api } from '@/lib/api';
 import { t } from '@/lib/i18n';
 import { Bold, Code, Link as LinkIcon, List } from 'lucide-react';
 import { useId, useRef, useState } from 'react';
@@ -23,18 +24,6 @@ const TOOLS = [
     { icon: List, label: 'List', before: '\n- ', after: '\n', sample: 'text' },
 ];
 
-async function preview(content: string): Promise<string> {
-    const token = document.cookie.match(/XSRF-TOKEN=([^;]+)/)?.[1] ?? '';
-    const response = await fetch('/markdown-preview', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-XSRF-TOKEN': decodeURIComponent(token) },
-        body: JSON.stringify({ content }),
-    });
-    if (!response.ok) throw new Error(String(response.status));
-
-    return (await response.json()).html;
-}
-
 export default function MarkdownEditor({ label, value, onChange, error, rows = 5, placeholder, autoFocus }: MarkdownEditorProps) {
     const id = useId();
     const input = useRef<HTMLTextAreaElement>(null);
@@ -43,9 +32,10 @@ export default function MarkdownEditor({ label, value, onChange, error, rows = 5
 
     const show = () => {
         setFailed(false);
-        preview(value)
-            .then(setHtml)
-            .catch(() => setFailed(true));
+        api<{ html: string }>('/markdown-preview', 'POST', { content: value }).then(
+            (data) => setHtml(data.html),
+            () => setFailed(true),
+        );
     };
 
     const insert = ({ before, after, sample }: (typeof TOOLS)[number]) => {
