@@ -87,7 +87,7 @@ class SourceController extends Controller
         return back();
     }
 
-    /** Links an account, or reads a linked one again. */
+    /** Keeps the name of an account. The second time, it checks that the account belongs to the user and reads it. */
     public function link(Request $request)
     {
         $data = $request->validate(['website' => ['required', Rule::in(array_keys(LinkedAccount::HANDLES))], 'handle' => 'required|string|max:50']);
@@ -96,13 +96,19 @@ class SourceController extends Controller
         }
 
         $account = LinkedAccount::firstOrNew(['user_id' => $request->user()->user_handle, 'website' => $data['website']]);
-        if ($account->exists && $account->handle !== $data['handle']) {
-            $account->solves()->delete();
-            $account->fill(['cursor' => 0, 'synced_at' => null, 'profile' => null]);
-        } elseif ($account->status === 'waiting' && $account->updated_at?->gt(now()->subMinutes(10))) {
+        if ($account->handle !== $data['handle']) {
+            if ($account->exists) {
+                $account->solves()->delete();
+            }
+            // The page now shows the code that proves it
+            $account->fill(['handle' => $data['handle'], 'status' => 'unproven', 'error' => null, 'cursor' => 0, 'synced_at' => null, 'profile' => null])->save();
+
             return back();
         }
-        $account->fill(['handle' => $data['handle'], 'status' => 'waiting', 'error' => null])->save();
+        if ($account->status === 'waiting' && $account->updated_at?->gt(now()->subMinutes(10))) {
+            return back();
+        }
+        $account->fill(['status' => 'waiting', 'error' => null])->save();
         $account->touch();
         SyncLinkedAccount::dispatch($account, $account->handle);
 

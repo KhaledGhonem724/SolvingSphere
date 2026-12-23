@@ -36,6 +36,12 @@ function accepted(int $id, int $contest, string $index, string $name, string $ve
     return ['id' => $id, 'creationTimeSeconds' => $at, 'verdict' => $verdict, 'problem' => ['contestId' => $contest, 'index' => $index, 'name' => $name]];
 }
 
+/** An account that the user has already shown to be theirs. */
+function proven(string $website, string $handle, array $profile = []): LinkedAccount
+{
+    return LinkedAccount::create(['user_id' => test()->user->user_handle, 'website' => $website, 'handle' => $handle, 'status' => 'done', 'profile' => $profile]);
+}
+
 test('guests are sent to log in', function () {
     auth()->logout();
     $this->get('/sources')->assertRedirect('/login');
@@ -178,12 +184,13 @@ test('solved problems are read from Codeforces', function () {
         accepted(6, 1002, 'A', 'Shared'), accepted(5, 900, 'A', 'Same name'), ['id' => 4, 'verdict' => 'OK', 'creationTimeSeconds' => 1, 'problem' => ['index' => 'A', 'name' => 'x']],
     ]])]);
 
+    proven('Codeforces', 'some.one');
     $this->post('/sources/accounts', ['website' => 'Codeforces', 'handle' => 'some.one'])->assertSessionHasNoErrors();
 
     $solved = ExternalSolve::where('user_id', $this->user->user_handle)->get()->keyBy('external_problem_id');
     expect($solved->keys()->sort()->values()->all())->toBe([$first->id, $twin->id])
         ->and($solved[$first->id])->verified->toBeTrue()->solved_at->getTimestamp()->toBe(1_700_000_000)
-        ->and(LinkedAccount::sole())->status->toBe('done')->cursor->toBe(9)->profile->toBeNull();
+        ->and(LinkedAccount::sole())->status->toBe('done')->cursor->toBe(9)->profile->toBe([]);
 
     // A verified one is not removed by hand, but goes with its account
     $this->delete("/sources/{$first->id}/solve");
@@ -202,6 +209,7 @@ test('AtCoder is read page by page from where the last sync ended', function () 
         900 => [$try('abc_b', 900)],
     }));
 
+    proven('AtCoder', 'some_one');
     $link = fn () => $this->post('/sources/accounts', ['website' => 'AtCoder', 'handle' => 'some_one']);
     $link();
     expect(ExternalSolve::pluck('external_problem_id')->sort()->values()->all())->toBe([$a->id, $b->id])->and(LinkedAccount::sole()->cursor)->toBe(900);
@@ -214,7 +222,9 @@ test('AtCoder is read page by page from where the last sync ended', function () 
 
 test('a wrong name and a silent site are explained', function (Closure $answer, string $error) {
     Http::fake(['*' => $answer]);
-    rescue(fn () => $this->post('/sources/accounts', ['website' => 'Codeforces', 'handle' => 'nobody']), report: false);
+    $link = fn () => $this->post('/sources/accounts', ['website' => 'Codeforces', 'handle' => 'nobody']);
+    $link();
+    rescue($link, report: false);
 
     expect(LinkedAccount::sole())->status->toBe('failed')->error->toBe($error);
 })->with([
@@ -225,6 +235,7 @@ test('a wrong name and a silent site are explained', function (Closure $answer, 
 
 test('the numbers of an account are read and shown to its user', function (string $website, array $answers, array $profile, string $url) {
     Http::fake($answers);
+    proven($website, 'some_one');
     $this->post('/sources/accounts', ['website' => $website, 'handle' => 'some_one'])->assertSessionHasNoErrors();
     expect(LinkedAccount::sole())->status->toBe('done')->profile->toBe($profile);
 
@@ -262,28 +273,90 @@ test('the numbers of an account are read and shown to its user', function (strin
 
 test('a wrong name is explained on the sites that answer with a missing page', function (string $website) {
     Http::fake(['*/v3/user/submissions*' => Http::response([]), '*' => Http::response('', 404)]);
-    $this->post('/sources/accounts', ['website' => $website, 'handle' => 'nobody']);
+    foreach ([1, 2] as $ignored) {
+        $this->post('/sources/accounts', ['website' => $website, 'handle' => 'nobody']);
+    }
 
     expect(LinkedAccount::sole())->status->toBe('failed')->error->toBe('There is no user with this name there.');
 })->with(['AtCoder', 'HackerEarth']);
 
 test('a silent site keeps the numbers of the last time, and another name removes them', function () {
-    $account = LinkedAccount::create(['user_id' => $this->user->user_handle, 'website' => 'Codeforces', 'handle' => 'first_one', 'status' => 'done', 'profile' => ['rating' => 1500]]);
+    $account = proven('Codeforces', 'first_one', ['rating' => 1500]);
     Http::fake(['*/user.info*' => Http::response('busy', 503), '*/user.status*' => Http::response(['status' => 'OK', 'result' => []])]);
 
     $this->post('/sources/accounts', ['website' => 'Codeforces', 'handle' => 'first_one']);
     expect($account->fresh())->status->toBe('done')->profile->toBe(['rating' => 1500]);
 
     $this->post('/sources/accounts', ['website' => 'Codeforces', 'handle' => 'second_one']);
-    expect($account->fresh())->status->toBe('done')->profile->toBeNull();
+    expect($account->fresh())->status->toBe('unproven')->profile->toBeNull();
 });
 
 test('a HackerEarth account is not asked about one problem', function () {
-    LinkedAccount::create(['user_id' => $this->user->user_handle, 'website' => 'HackerEarth', 'handle' => 'some_one', 'status' => 'done']);
+    proven('HackerEarth', 'some_one');
     $problem = Problem::factory()->create(['website' => 'HackerEarth']);
     external('x', ['website' => 'HackerEarth'])->update(['problem_id' => $problem->id]);
 
     $this->get("/problems/{$problem->problem_handle}")->assertInertia(fn (Page $page) => $page->where('external.canSync', false)->where('external.account', null));
+});
+
+test('an account is read only after a code shows that it is theirs', function (string $website, string $page, string $other) {
+    $text = 'my school';
+    Http::fake([
+        $page => function () use (&$text, $website) {
+            return $website === 'Codeforces' ? Http::response(['status' => 'OK', 'result' => [['organization' => $text, 'rating' => 1500]]]) : Http::response(['miniresume' => $text]);
+        },
+        $other => fn () => Http::response(['status' => 'OK', 'result' => [], 'contest_rating' => 1, 'problem_solved' => 1, 'solutions_submitted' => 1, 'points' => 1, 'count' => 1]),
+        '*/v3/user/submissions*' => Http::response([]),
+    ]);
+    $link = fn () => $this->post('/sources/accounts', ['website' => $website, 'handle' => 'famous']);
+
+    // The first time only keeps the name and shows the code
+    $link();
+    Http::assertNothingSent();
+    $account = LinkedAccount::sole();
+    $proofs = collect($this->get('/profile')->viewData('page')['props']['accounts'])->whereNotNull('proof');
+    $mine = $proofs->sole()['proof']['code'];
+    expect($mine)->toBe($account->code())->toStartWith('SOLVING-');
+
+    // Not there, or the code of somebody else
+    $theirs = new LinkedAccount(['user_id' => 'someone_else'] + $account->only(['website', 'handle']));
+    foreach (['my school', $theirs->code()] as $text) {
+        $link();
+        expect($account->fresh())->status->toBe('unproven')->profile->toBeNull()->error->toContain('The code is not in your profile');
+    }
+
+    $text = "my school {$mine}";
+    $link();
+    expect($account->fresh())->status->toBe('done')->profile->not->toBeNull()->error->toBeNull();
+
+    // Taking the code away afterwards changes nothing, but another name starts again
+    $text = 'my school';
+    $link();
+    expect($account->fresh()->status)->toBe('done');
+    $this->get('/profile')->assertInertia(fn (Page $view) => $view->where('accounts', fn ($accounts) => $accounts->whereNotNull('proof')->isEmpty()));
+    $this->post('/sources/accounts', ['website' => $website, 'handle' => 'another']);
+    expect($account->fresh())->status->toBe('unproven')->and($account->fresh()->code())->not->toBe($mine);
+})->with([
+    ['Codeforces', '*/user.info*', '*/user.status*'],
+    ['AtCoder', 'atcoder.jp/users/*', '*/v3/user/ac_rank*'],
+    ['HackerEarth', '*/user/profile/famous/', '*/metrics/'],
+]);
+
+test('an account that is not proven cannot check a problem', function () {
+    $problem = Problem::factory()->create(['website' => 'Codeforces']);
+    external()->update(['problem_id' => $problem->id]);
+    $this->post('/sources/accounts', ['website' => 'Codeforces', 'handle' => 'famous']);
+
+    $this->get("/problems/{$problem->problem_handle}")->assertInertia(fn (Page $page) => $page->where('external.canSync', true)->where('external.account', null));
+});
+
+test('problems with their text here come first in the list', function () {
+    Problem::factory()->create(['title' => 'Here', 'statement' => 'Print it.', 'created_at' => now()->subDay()]);
+    Problem::factory()->create(['title' => 'There', 'statement' => '']);
+
+    $this->get('/problems')->assertInertia(fn (Page $page) => $page
+        ->where('problems.data.0.title', 'Here')->where('problems.data.0.read_elsewhere', false)
+        ->where('problems.data.1.title', 'There')->where('problems.data.1.read_elsewhere', true));
 });
 
 test('names are checked before anything is asked', function (string $website, string $handle) {
@@ -298,12 +371,15 @@ test('another name replaces the old one and a waiting sync is not queued twice',
     $link = fn (string $handle) => $this->post('/sources/accounts', ['website' => 'Codeforces', 'handle' => $handle]);
 
     $link('first_one');
+    Queue::assertNothingPushed();
+    $link('first_one');
     $link('first_one');
     Queue::assertPushed(SyncLinkedAccount::class, 1);
 
     ExternalSolve::create(['user_id' => $this->user->user_handle, 'external_problem_id' => $external->id, 'verified' => true, 'solved_at' => now()]);
     $link('second_one');
     expect(ExternalSolve::count())->toBe(0)->and(LinkedAccount::sole()->handle)->toBe('second_one');
+    $link('second_one');
     Queue::assertPushed(SyncLinkedAccount::class, 2);
 
     // The job of the old name does nothing

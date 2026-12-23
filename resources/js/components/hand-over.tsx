@@ -1,28 +1,14 @@
 import { Button } from '@/components/ui/button';
+import { copyText } from '@/lib/clipboard';
 import { t } from '@/lib/i18n';
 import { ClipboardCopy } from 'lucide-react';
 import { useState } from 'react';
-
-async function copy(text: string) {
-    try {
-        await navigator.clipboard.writeText(text);
-        return true;
-    } catch {
-        // Phones on the local network have no clipboard for pages without https
-        const box = Object.assign(document.createElement('textarea'), { value: text });
-        document.body.append(box);
-        box.select();
-        const done = document.execCommand('copy');
-        box.remove();
-        return done;
-    }
-}
 
 /** Copies a solution and opens the page where another site takes it. The user sends it there, signed in as themselves. */
 export default function HandOver({ code, website, url }: { code: string; website: string; url: string }) {
     const [copied, setCopied] = useState<boolean | null>(null);
     const go = async () => {
-        setCopied(await copy(code));
+        setCopied(await copyText(code));
         window.open(url, '_blank', 'noopener');
     };
 

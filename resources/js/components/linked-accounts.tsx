@@ -1,11 +1,12 @@
 import { InputField } from '@/components/field';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { copyText } from '@/lib/clipboard';
 import { t, timeAgo } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import { router, useForm, usePoll } from '@inertiajs/react';
-import { ExternalLink, RefreshCw } from 'lucide-react';
-import { type FormEvent, useEffect } from 'react';
+import { Check, Copy, ExternalLink, RefreshCw } from 'lucide-react';
+import { type FormEvent, useEffect, useState } from 'react';
 
 const NUMBERS = {
     rating: 'Rating',
@@ -24,7 +25,9 @@ export interface Account {
     lists_solved: boolean;
     handle: string | null;
     url: string | null;
-    status: 'waiting' | 'done' | 'failed' | null;
+    /** The code that shows the account is theirs, and where it goes. Null once that is done. */
+    proof: { code: string; page: string; box: string } | null;
+    status: 'unproven' | 'waiting' | 'done' | 'failed' | null;
     error: string | null;
     synced_at: string | null;
     /** The solved ones that are marked here */
@@ -50,7 +53,7 @@ export function LinkedAccounts({ accounts, wide = false }: { accounts: Account[]
             <CardHeader>
                 <CardTitle>{t('Your accounts on other sites')}</CardTitle>
                 <p className="text-muted-foreground text-sm">
-                    {t('Write your user name there to see your numbers here. No password is needed, and this does not change your score.')}
+                    {t('Write your user name there, then show that the account is yours with a code. We never ask for its password.')}
                 </p>
             </CardHeader>
             <CardContent className={cn('grid gap-5', wide && 'lg:grid-cols-3')}>
@@ -85,10 +88,11 @@ function AccountForm({ account }: { account: Account }) {
                 error={errors.handle}
                 onChange={(e) => setData('handle', e.target.value)}
             />
+            {same && account.proof && <Proof website={account.website} {...account.proof} />}
             <div className="flex flex-wrap gap-2">
                 <Button type="submit" size="sm" variant="secondary" disabled={processing || (waiting && same)}>
                     {same && <RefreshCw className={cn(waiting && 'animate-spin')} />}
-                    {same ? t('Read again') : t('Link the account')}
+                    {!same ? t('Link the account') : account.proof ? t('I saved the code, check it') : t('Read again')}
                 </Button>
                 {account.handle && (
                     <Button
@@ -103,10 +107,10 @@ function AccountForm({ account }: { account: Account }) {
                     </Button>
                 )}
             </div>
-            {account.status && (
-                <p role="status" className={cn('text-xs', account.status === 'failed' ? 'text-destructive' : 'text-muted-foreground')}>
+            {account.status && (account.status !== 'unproven' || account.error) && (
+                <p role="status" className={cn('text-xs', account.error ? 'text-destructive' : 'text-muted-foreground')}>
                     {waiting && t('Reading your account…')}
-                    {account.status === 'failed' && account.error && t(account.error)}
+                    {!waiting && account.error && t(account.error)}
                     {account.status === 'done' && account.solved !== null && t('Solved problems marked here: {n}', { n: account.solved })}
                     {account.status === 'done' && account.synced_at && (
                         <span className="block">
@@ -115,7 +119,7 @@ function AccountForm({ account }: { account: Account }) {
                     )}
                 </p>
             )}
-            {account.profile && <Numbers profile={account.profile} />}
+            {account.profile && Object.keys(account.profile).length > 0 && <Numbers profile={account.profile} />}
             {account.status === 'done' && !account.lists_solved && (
                 <p className="text-muted-foreground text-xs">
                     {t('{site} does not say which problems you solved, so mark them here yourself.', { site: account.website })}
@@ -128,6 +132,36 @@ function AccountForm({ account }: { account: Account }) {
                 </a>
             )}
         </form>
+    );
+}
+
+function Proof({ website, code, page, box }: { website: string } & NonNullable<Account['proof']>) {
+    const [copied, setCopied] = useState(false);
+    const copy = async () => setCopied(await copyText(code));
+
+    return (
+        <div className="bg-muted/50 grid gap-2 rounded-lg border p-3 text-xs leading-5">
+            <p className="font-medium">{t('Show that this account is yours')}</p>
+            <ol className="list-decimal space-y-1 ps-4">
+                <li>{t('Copy this code:')}</li>
+                <li>
+                    <a href={page} target="_blank" rel="noopener noreferrer" className="underline">
+                        {t('Open your settings on {site}', { site: website })}
+                    </a>{' '}
+                    {t('then put the code in the “{box}” box and save.', { box })}
+                </li>
+                <li>{t('Come back and press the button below. You can remove the code there afterwards.')}</li>
+            </ol>
+            <div className="flex flex-wrap items-center gap-2">
+                <code dir="ltr" className="bg-background rounded border px-2 py-1 font-mono text-sm select-all">
+                    {code}
+                </code>
+                <Button type="button" size="sm" variant="outline" onClick={copy}>
+                    {copied ? <Check /> : <Copy />}
+                    {copied ? t('Copied!') : t('Copy the code')}
+                </Button>
+            </div>
+        </div>
     );
 }
 

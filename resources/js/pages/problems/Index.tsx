@@ -21,6 +21,8 @@ interface Problem {
     website: string;
     difficulty: string | null;
     type: string;
+    /** Its text is on its own site, and not here */
+    read_elsewhere: boolean;
     tags: Array<{ id: number; name: string }>;
 }
 
@@ -172,6 +174,12 @@ export default function ProblemsIndex({ problems, allTags, websites, filters: ap
                                             {problem.type !== 'code' && (
                                                 <span className="text-muted-foreground block text-xs font-normal">
                                                     {t(PROBLEM_TYPES[problem.type])}
+                                                </span>
+                                            )}
+                                            {problem.read_elsewhere && (
+                                                <span className="text-muted-foreground flex items-center gap-1 text-xs font-normal">
+                                                    <Globe className="size-3" aria-hidden />
+                                                    {t('Its text is on {site}', { site: problem.website })}
                                                 </span>
                                             )}
                                         </td>

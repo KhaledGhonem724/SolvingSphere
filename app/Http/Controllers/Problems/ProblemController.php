@@ -83,7 +83,9 @@ class ProblemController extends Controller
         // The list does not show statements or test cases, so they are not loaded
         $problems = $problems
             ->select(['id', 'problem_handle', 'title', 'website', 'link', 'difficulty', 'type', 'created_at'])
-            ->with('tags')->latest()->latest('id')->paginate(20)->withQueryString();
+            // The text of these is on their own site, so the ones that are complete here come first
+            ->selectRaw("coalesce(statement, '') = '' as read_elsewhere")->withCasts(['read_elsewhere' => 'boolean'])
+            ->with('tags')->orderBy('read_elsewhere')->latest()->latest('id')->paginate(20)->withQueryString();
 
         return Inertia::render('problems/Index', [
             'problems' => $problems,
@@ -227,6 +229,7 @@ class ProblemController extends Controller
         // Its sync can show that this problem was solved
         $canSync = in_array($external?->website, LinkedAccount::LISTS_SOLVED, true);
         $account = $canSync && $user ? LinkedAccount::firstWhere(['user_id' => $user->user_handle, 'website' => $external->website]) : null;
+        $account = $account?->proven() ? $account : null;
 
         return Inertia::render('problems/Show', [
             'problem' => $problem,

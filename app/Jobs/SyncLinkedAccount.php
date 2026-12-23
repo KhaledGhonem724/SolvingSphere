@@ -33,6 +33,15 @@ class SyncLinkedAccount implements ShouldQueue
         }
 
         try {
+            if (! $this->account->proven()) {
+                if (! $profiles->shows($this->account, $this->account->code())) {
+                    $this->account->update(['status' => 'unproven', 'error' => 'The code is not in your profile there yet. Save it there and try again.']);
+
+                    return;
+                }
+                $this->account->update(['profile' => []]);
+            }
+
             $lists = in_array($this->account->website, LinkedAccount::LISTS_SOLVED, true);
             if ($lists && ! $sync->run($this->account)) {
                 $this->account->save();
