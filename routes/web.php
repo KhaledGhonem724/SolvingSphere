@@ -48,6 +48,7 @@ require __DIR__.'/containers.php';
 require __DIR__.'/groups.php';
 require __DIR__.'/notifications.php';
 require __DIR__.'/problems.php';
+require __DIR__.'/kids.php';
 require __DIR__.'/submissions.php';
 require __DIR__.'/home.php';
 

@@ -103,6 +103,11 @@ export default function Login({ status, canResetPassword }: LoginProps) {
                         {t('Sign up')}
                     </TextLink>
                 </div>
+                <div className="text-muted-foreground text-center text-sm">
+                    <TextLink href="/kids/login" tabIndex={6}>
+                        {t("Kids' login")}
+                    </TextLink>
+                </div>
             </form>
 
             {status && <div className="mb-4 text-center text-sm font-medium text-green-600">{status}</div>}

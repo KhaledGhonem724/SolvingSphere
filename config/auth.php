@@ -40,6 +40,12 @@ return [
             'driver' => 'session',
             'provider' => 'users',
         ],
+
+        // Children sign in apart from everyone else, and only to the kids' pages
+        'child' => [
+            'driver' => 'session',
+            'provider' => 'children',
+        ],
     ],
 
     /*
@@ -63,6 +69,11 @@ return [
         'users' => [
             'driver' => 'eloquent',
             'model' => env('AUTH_MODEL', App\Models\User::class),
+        ],
+
+        'children' => [
+            'driver' => 'eloquent',
+            'model' => App\Models\Child::class,
         ],
 
         // 'users' => [
