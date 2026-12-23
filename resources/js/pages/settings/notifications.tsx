@@ -10,10 +10,14 @@ import { type FormEvent } from 'react';
 
 const LABELS: Record<string, string> = {
     comment: 'Comments on my blogs',
-    reply: 'Replies to my comments',
+    reply: 'Replies to my comments and posts',
+    answer: 'When my answer is chosen as the best',
+    blog: 'New blogs by people I follow',
     group_invite: 'Invitations to groups',
     group_request: 'Requests to join my groups',
     group_joined: 'When a group accepts me',
+    group_post: 'New posts in my groups',
+    group_event: 'New assignments and contests in my groups',
     badge: 'New badges',
     announcement: 'Site announcements',
 };

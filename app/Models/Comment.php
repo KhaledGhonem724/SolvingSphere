@@ -18,7 +18,10 @@ class Comment extends Model
         'commenter_id',
         'blog_id',
         'parent_id',
+        'is_accepted',
     ];
+
+    protected $casts = ['is_accepted' => 'boolean'];
 
     public function blog(): BelongsTo
     {

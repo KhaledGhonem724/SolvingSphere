@@ -16,6 +16,7 @@ class BlogReactionController extends Controller
 
     public function store(Request $request, Blog $blog)
     {
+        abort_unless($blog->canBeReadBy($request->user()), 404);
         $request->validate([
             'value' => 'required|in:1,-1',
         ]);

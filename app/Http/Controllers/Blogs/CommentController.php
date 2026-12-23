@@ -13,7 +13,6 @@ use App\Models\Blog;
 use App\Models\Comment;
 use App\Models\User;
 
-use App\Enums\VisibilityStatus;
 use App\Notifications\SiteNotification;
 
 class CommentController extends Controller
@@ -23,12 +22,10 @@ class CommentController extends Controller
     public function store(Request $request, Blog $blog)
     {
         $user = $request->user();
-        abort_unless($blog->status === VisibilityStatus::Visible
-            || $blog->owner_id === $user->user_handle
-            || $user->hasAuthority('manage_blogs'), 404);
+        abort_unless($blog->canBeReadBy($user), 404);
 
         $validated = $request->validate([
-            'content' => 'required|string|max:1000',
+            'content' => 'required|string|max:5000',
             'parent_id' => ['nullable', Rule::exists('comments', 'id')->where('blog_id', $blog->id)],
         ]);
 
@@ -60,7 +57,7 @@ class CommentController extends Controller
         $this->authorize('update', $comment);
 
         $request->validate([
-            'content' => 'required|string|max:2000',
+            'content' => 'required|string|max:5000',
         ]);
 
         $comment->update([

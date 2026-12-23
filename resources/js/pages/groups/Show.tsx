@@ -1,9 +1,12 @@
 import { InputField, SelectField } from '@/components/field';
+import { GroupEvents, type GroupEventSummary, GroupRanking, type RankingRow } from '@/components/group-events';
+import { GroupPosts, type PostPage } from '@/components/group-posts';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import AppLayout from '@/layouts/app-layout';
 import { t } from '@/lib/i18n';
+import { cn } from '@/lib/utils';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import { type FormEvent, useState } from 'react';
 
@@ -36,13 +39,19 @@ interface ShowProps {
     canSee: boolean;
     members: Person[];
     pending: Person[];
+    tab: keyof typeof TABS;
+    posts: PostPage | null;
+    events: GroupEventSummary[];
+    ranking: RankingRow[];
+    period: 'week' | 'month' | 'all';
     items: Item[];
     shareable: Pick<Item, 'type' | 'id' | 'title'>[];
 }
 
+const TABS = { posts: 'Posts', events: 'Assignments and contests', ranking: 'Ranking', shared: 'Shared', members: 'Members' };
 const typeLabels = { sheets: 'Sheet', topics: 'Topic', blogs: 'Blog' };
 
-export default function GroupShow({ group, me, canSee, members, pending, items, shareable }: ShowProps) {
+export default function GroupShow({ group, me, canSee, tab, posts, events, ranking, period, members, pending, items, shareable }: ShowProps) {
     const url = `/groups/${group.id}`;
     const myHandle = usePage().props.auth.user.user_handle;
     const invite = useForm({ user_handle: '' });
@@ -138,136 +147,169 @@ export default function GroupShow({ group, me, canSee, members, pending, items, 
                         {t('Members and shared content appear after you join.')}
                     </p>
                 ) : (
-                    <div className="grid items-start gap-6 lg:grid-cols-3">
-                        <Card className="lg:col-span-2">
-                            <CardHeader>
-                                <CardTitle>{t('Shared with the group')}</CardTitle>
-                            </CardHeader>
-                            <CardContent className="space-y-5">
-                                {items.length === 0 ? (
-                                    <p className="text-muted-foreground text-sm">{t('Nothing has been shared yet.')}</p>
-                                ) : (
-                                    <ul className="divide-y">
-                                        {items.map((item) => (
-                                            <li key={`${item.type}-${item.id}`} className="flex items-center justify-between gap-3 py-2 text-sm">
-                                                <span className="min-w-0">
-                                                    <Badge variant="secondary" className="me-2">
-                                                        {t(typeLabels[item.type])}
-                                                    </Badge>
-                                                    <Link href={item.url} className="break-words hover:underline">
-                                                        {item.title}
-                                                    </Link>
-                                                    <span className="text-muted-foreground"> · {item.owner_id}</span>
-                                                </span>
-                                                {(me.isAdmin || item.owner_id === myHandle) && (
-                                                    <Button
-                                                        variant="ghost"
-                                                        size="sm"
-                                                        aria-label={`${t('Remove')} ${item.title}`}
-                                                        onClick={() => router.delete(`${url}/items/${item.type}/${item.id}`, keepScroll)}
-                                                    >
-                                                        {t('Remove')}
-                                                    </Button>
-                                                )}
-                                            </li>
-                                        ))}
-                                    </ul>
-                                )}
-                                {shareable.length > 0 && (
-                                    <form onSubmit={share} className="flex flex-wrap items-end gap-3 border-t pt-4">
-                                        <SelectField
-                                            label={t('Share something of yours')}
-                                            className="min-w-56 flex-1"
-                                            value={chosen}
-                                            onChange={setChosen}
-                                            empty={t('Choose a sheet, topic or blog')}
-                                            options={shareable.map((item) => ({
-                                                value: `${item.type}:${item.id}`,
-                                                label: `${t(typeLabels[item.type])}: ${item.title}`,
-                                            }))}
-                                        />
-                                        <Button type="submit" disabled={!chosen}>
-                                            {t('Share')}
-                                        </Button>
-                                        <p className="text-muted-foreground w-full text-xs">
-                                            {t('Members can open a private sheet or topic you share.')}
-                                        </p>
-                                    </form>
-                                )}
-                            </CardContent>
-                        </Card>
-
-                        <Card>
-                            <CardHeader>
-                                <CardTitle>{t('Members')}</CardTitle>
-                            </CardHeader>
-                            <CardContent className="space-y-5 text-sm">
-                                <PersonList
-                                    people={members}
-                                    ownerId={group.owner_id}
-                                    actions={(person) => {
-                                        if (person.user_handle === group.owner_id) return null;
-                                        return (
-                                            <>
-                                                {me.isOwner && (
-                                                    <Button
-                                                        variant="ghost"
-                                                        size="sm"
-                                                        onClick={() => setMember(person, person.role === 'admin' ? 'demote' : 'promote')}
-                                                    >
-                                                        {person.role === 'admin' ? t('Make member') : t('Make admin')}
-                                                    </Button>
-                                                )}
-                                                {me.isAdmin && (me.isOwner || person.role === 'member') && (
-                                                    <Button variant="ghost" size="sm" onClick={() => removeMember(person)}>
-                                                        {t('Remove')}
-                                                    </Button>
-                                                )}
-                                            </>
-                                        );
-                                    }}
-                                />
-                                {me.isAdmin && (
-                                    <>
-                                        {pending.length > 0 && (
-                                            <section className="border-t pt-4">
-                                                <h3 className="mb-2 font-medium">{t('Waiting')}</h3>
-                                                <PersonList
-                                                    people={pending}
-                                                    ownerId={group.owner_id}
-                                                    actions={(person) => (
-                                                        <>
-                                                            {person.status === 'requested' && (
-                                                                <Button size="sm" onClick={() => setMember(person, 'approve')}>
-                                                                    {t('Accept')}
-                                                                </Button>
-                                                            )}
-                                                            <Button variant="ghost" size="sm" onClick={() => removeMember(person)}>
-                                                                {person.status === 'requested' ? t('Refuse') : t('Cancel')}
-                                                            </Button>
-                                                        </>
+                    <>
+                        <nav aria-label={t('Sections of the group')} className="flex flex-wrap gap-1 border-b">
+                            {Object.entries(TABS).map(([value, label]) => (
+                                <Link
+                                    key={value}
+                                    href={`${url}?tab=${value}`}
+                                    preserveScroll
+                                    aria-current={value === tab ? 'page' : undefined}
+                                    className={cn(
+                                        '-mb-px border-b-2 px-3 py-2 text-sm',
+                                        value === tab
+                                            ? 'border-primary font-semibold'
+                                            : 'text-muted-foreground hover:text-foreground border-transparent',
+                                    )}
+                                >
+                                    {t(label)}
+                                    {value === 'members' && me.isAdmin && pending.length > 0 && ` (${pending.length})`}
+                                </Link>
+                            ))}
+                        </nav>
+                        {tab === 'posts' && posts && (
+                            <GroupPosts
+                                url={url}
+                                page={posts}
+                                isMember={me.status === 'active'}
+                                isAdmin={me.isAdmin}
+                                canDelete={me.isAdmin || me.isStaff}
+                            />
+                        )}
+                        {tab === 'events' && <GroupEvents url={url} events={events} isAdmin={me.isAdmin} />}
+                        {tab === 'ranking' && <GroupRanking url={url} rows={ranking} period={period} />}
+                        {tab === 'shared' && (
+                            <Card className="max-w-3xl">
+                                <CardHeader>
+                                    <CardTitle>{t('Shared with the group')}</CardTitle>
+                                </CardHeader>
+                                <CardContent className="space-y-5">
+                                    {items.length === 0 ? (
+                                        <p className="text-muted-foreground text-sm">{t('Nothing has been shared yet.')}</p>
+                                    ) : (
+                                        <ul className="divide-y">
+                                            {items.map((item) => (
+                                                <li key={`${item.type}-${item.id}`} className="flex items-center justify-between gap-3 py-2 text-sm">
+                                                    <span className="min-w-0">
+                                                        <Badge variant="secondary" className="me-2">
+                                                            {t(typeLabels[item.type])}
+                                                        </Badge>
+                                                        <Link href={item.url} className="break-words hover:underline">
+                                                            {item.title}
+                                                        </Link>
+                                                        <span className="text-muted-foreground"> · {item.owner_id}</span>
+                                                    </span>
+                                                    {(me.isAdmin || item.owner_id === myHandle) && (
+                                                        <Button
+                                                            variant="ghost"
+                                                            size="sm"
+                                                            aria-label={`${t('Remove')} ${item.title}`}
+                                                            onClick={() => router.delete(`${url}/items/${item.type}/${item.id}`, keepScroll)}
+                                                        >
+                                                            {t('Remove')}
+                                                        </Button>
                                                     )}
-                                                />
-                                            </section>
-                                        )}
-                                        <form onSubmit={sendInvite} className="space-y-3 border-t pt-4">
-                                            <InputField
-                                                label={t('Invite by user handle')}
-                                                value={invite.data.user_handle}
-                                                onChange={(e) => invite.setData('user_handle', e.target.value)}
-                                                error={invite.errors.user_handle}
-                                                autoComplete="off"
-                                                required
+                                                </li>
+                                            ))}
+                                        </ul>
+                                    )}
+                                    {shareable.length > 0 && (
+                                        <form onSubmit={share} className="flex flex-wrap items-end gap-3 border-t pt-4">
+                                            <SelectField
+                                                label={t('Share something of yours')}
+                                                className="min-w-56 flex-1"
+                                                value={chosen}
+                                                onChange={setChosen}
+                                                empty={t('Choose a sheet, topic or blog')}
+                                                options={shareable.map((item) => ({
+                                                    value: `${item.type}:${item.id}`,
+                                                    label: `${t(typeLabels[item.type])}: ${item.title}`,
+                                                }))}
                                             />
-                                            <Button type="submit" size="sm" disabled={invite.processing}>
-                                                {t('Invite')}
+                                            <Button type="submit" disabled={!chosen}>
+                                                {t('Share')}
                                             </Button>
+                                            <p className="text-muted-foreground w-full text-xs">
+                                                {t('Members can open a private sheet or topic you share.')}
+                                            </p>
                                         </form>
-                                    </>
-                                )}
-                            </CardContent>
-                        </Card>
-                    </div>
+                                    )}
+                                </CardContent>
+                            </Card>
+                        )}
+                        {tab === 'members' && (
+                            <Card className="max-w-3xl">
+                                <CardHeader>
+                                    <CardTitle>{t('Members')}</CardTitle>
+                                </CardHeader>
+                                <CardContent className="space-y-5 text-sm">
+                                    <PersonList
+                                        people={members}
+                                        ownerId={group.owner_id}
+                                        actions={(person) => {
+                                            if (person.user_handle === group.owner_id) return null;
+                                            return (
+                                                <>
+                                                    {me.isOwner && (
+                                                        <Button
+                                                            variant="ghost"
+                                                            size="sm"
+                                                            onClick={() => setMember(person, person.role === 'admin' ? 'demote' : 'promote')}
+                                                        >
+                                                            {person.role === 'admin' ? t('Make member') : t('Make admin')}
+                                                        </Button>
+                                                    )}
+                                                    {me.isAdmin && (me.isOwner || person.role === 'member') && (
+                                                        <Button variant="ghost" size="sm" onClick={() => removeMember(person)}>
+                                                            {t('Remove')}
+                                                        </Button>
+                                                    )}
+                                                </>
+                                            );
+                                        }}
+                                    />
+                                    {me.isAdmin && (
+                                        <>
+                                            {pending.length > 0 && (
+                                                <section className="border-t pt-4">
+                                                    <h3 className="mb-2 font-medium">{t('Waiting')}</h3>
+                                                    <PersonList
+                                                        people={pending}
+                                                        ownerId={group.owner_id}
+                                                        actions={(person) => (
+                                                            <>
+                                                                {person.status === 'requested' && (
+                                                                    <Button size="sm" onClick={() => setMember(person, 'approve')}>
+                                                                        {t('Accept')}
+                                                                    </Button>
+                                                                )}
+                                                                <Button variant="ghost" size="sm" onClick={() => removeMember(person)}>
+                                                                    {person.status === 'requested' ? t('Refuse') : t('Cancel')}
+                                                                </Button>
+                                                            </>
+                                                        )}
+                                                    />
+                                                </section>
+                                            )}
+                                            <form onSubmit={sendInvite} className="space-y-3 border-t pt-4">
+                                                <InputField
+                                                    label={t('Invite by user handle')}
+                                                    value={invite.data.user_handle}
+                                                    onChange={(e) => invite.setData('user_handle', e.target.value)}
+                                                    error={invite.errors.user_handle}
+                                                    autoComplete="off"
+                                                    required
+                                                />
+                                                <Button type="submit" size="sm" disabled={invite.processing}>
+                                                    {t('Invite')}
+                                                </Button>
+                                            </form>
+                                        </>
+                                    )}
+                                </CardContent>
+                            </Card>
+                        )}
+                    </>
                 )}
             </div>
         </AppLayout>

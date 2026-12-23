@@ -1,5 +1,6 @@
 import { AnnouncementList, type Announcement } from '@/components/announcement-list';
 import DifficultyBadge from '@/components/arena/difficulty-badge';
+import { eventTime, type GroupEventSummary } from '@/components/group-events';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -17,6 +18,7 @@ interface HomeProps {
     week: Array<{ date: string; count: number }>;
     stats: { solved_problems: number; arena_solved: number; technical_score: number; current_streak: number };
     groupNews: Array<{ type: 'sheet' | 'topic' | 'blog'; title: string; group: string; url: string; created_at: string }>;
+    events: Array<GroupEventSummary & { group: string; url: string; solved_count: number }>;
     announcements: Announcement[];
 }
 
@@ -52,7 +54,7 @@ function Row({ href, title, note }: { href: string; title: string; note: string 
     );
 }
 
-export default function Home({ unfinished, reviews, daily, week, stats, groupNews, announcements }: HomeProps) {
+export default function Home({ unfinished, reviews, daily, week, stats, groupNews, events, announcements }: HomeProps) {
     const { user } = usePage().props.auth;
     const numbers = [
         ['Problems solved', stats.solved_problems],
@@ -189,6 +191,24 @@ export default function Home({ unfinished, reviews, daily, week, stats, groupNew
                         </ol>
                     </Section>
 
+                    {events.length > 0 && (
+                        <Section title={t('Assignments and contests')}>
+                            <ul>
+                                {events.map((event) => (
+                                    <Row
+                                        key={event.id}
+                                        href={event.url}
+                                        title={event.title}
+                                        note={[
+                                            event.group,
+                                            eventTime(event),
+                                            t('Solved {n} of {total}', { n: event.solved_count, total: event.problems_count }),
+                                        ].join(' · ')}
+                                    />
+                                ))}
+                            </ul>
+                        </Section>
+                    )}
                     <Section title={t('From your groups')}>
                         {groupNews.length === 0 ? (
                             <p className="text-muted-foreground text-sm">

@@ -11,6 +11,7 @@ use Inertia\Inertia;
 use App\Jobs\JudgeSubmission;
 use App\Jobs\WriteSubmissionHint;
 
+use App\Models\GroupEvent;
 use App\Models\Submission;
 use App\Models\Problem;
 
@@ -143,8 +144,12 @@ class SubmissionController extends Controller
         $submission = Submission::with(['owner:user_handle,name', 'problem'])->findOrFail($id);
         $isOwner = $submission->owner_id === Auth::user()->user_handle;
 
+        // Nobody copies during a contest
+        $locked = ! $isOwner && GroupEvent::inContest(Auth::user(), $submission->problem_id);
+
         return Inertia::render('submissions/Show', [
-            'submission' => $submission->only([
+            'locked' => $locked,
+            'submission' => ($locked ? ['code' => '', 'judge_results' => null] : []) + $submission->only([
                 'id', 'status', 'result', 'oj_response', 'judge_results', 'language', 'code', 'original_link', 'created_at',
             ]) + [
                 'owner' => $submission->owner->name,
@@ -171,6 +176,10 @@ class SubmissionController extends Controller
 
         if (in_array($submission->status, ['queued', 'running'], true)) {
             return back()->withErrors(['hint' => 'Wait for the tests to finish first.']);
+        }
+
+        if (GroupEvent::inContest(Auth::user(), $submission->problem_id)) {
+            return back()->withErrors(['hint' => 'AI hints are off for this problem until the contest ends.']);
         }
 
         $usedToday = Submission::where('owner_id', $submission->owner_id)

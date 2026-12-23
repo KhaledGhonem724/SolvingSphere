@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -24,12 +25,28 @@ class Blog extends Model
         'blog_type',
         'score',
         'owner_id',
-        'status' 
+        'status',
+        'is_draft',
     ];
     // admin related attribute
     protected $casts = [
         'status' => VisibilityStatus::class,
+        'is_draft' => 'boolean',
     ];
+
+    public const TYPES = ['question', 'discussion', 'explain'];
+
+    /** What everyone may read. */
+    public function scopePublished(Builder $query): void
+    {
+        $query->where('blogs.status', VisibilityStatus::Visible)->where('blogs.is_draft', false);
+    }
+
+    public function canBeReadBy(?User $user): bool
+    {
+        return $this->owner_id === $user?->user_handle
+            || (! $this->is_draft && ($this->status === VisibilityStatus::Visible || $user?->hasAuthority('manage_blogs')));
+    }
 
     public function owner(): BelongsTo
     {

@@ -10,9 +10,11 @@ interface ShowProps {
     submission: JudgedSubmission & { language: string; code: string; original_link: string | null; created_at: string; owner: string };
     problem: { problem_handle: string; title: string; samples: Array<{ input: string; output: string }> };
     isOwner: boolean;
+    /** Hidden from others while a contest uses the problem */
+    locked: boolean;
 }
 
-export default function ShowSubmission({ submission, problem, isOwner }: ShowProps) {
+export default function ShowSubmission({ submission, problem, isOwner, locked }: ShowProps) {
     useJudgeUpdates(submission, ['submission']);
 
     return (
@@ -68,7 +70,9 @@ export default function ShowSubmission({ submission, problem, isOwner }: ShowPro
                         <CardTitle className="text-lg">{t('Code')}</CardTitle>
                     </CardHeader>
                     <CardContent>
-                        {submission.language === 'python' ? (
+                        {locked ? (
+                            <p className="text-muted-foreground text-sm">{t('The code is hidden until the contest of your group ends.')}</p>
+                        ) : submission.language === 'python' ? (
                             <CodeEditor label={t('Submitted code')} value={submission.code} readOnly />
                         ) : (
                             <Block label={submission.language}>{submission.code}</Block>

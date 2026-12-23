@@ -233,3 +233,125 @@ html[lang='ar'] {
 html.dark {
     color-scheme: dark;
 }
+
+/* Text written in Markdown. Each block follows the direction of its own language. */
+.markdown {
+    font-size: 0.875rem;
+    line-height: 1.7;
+    overflow-wrap: anywhere;
+
+    > * + * {
+        margin-top: 0.75em;
+    }
+    p,
+    li,
+    h1,
+    h2,
+    h3,
+    h4,
+    blockquote {
+        unicode-bidi: plaintext;
+        text-align: start;
+    }
+    h1,
+    h2,
+    h3,
+    h4 {
+        font-weight: 700;
+        line-height: 1.3;
+        margin-top: 1.25em;
+    }
+    h1 {
+        font-size: 1.5em;
+    }
+    h2 {
+        font-size: 1.3em;
+    }
+    h3 {
+        font-size: 1.1em;
+    }
+    > :first-child {
+        margin-top: 0;
+    }
+    ul,
+    ol {
+        padding-inline-start: 1.5em;
+    }
+    ul {
+        list-style: disc;
+    }
+    ol {
+        list-style: decimal;
+    }
+    a {
+        text-decoration: underline;
+    }
+    blockquote {
+        border-inline-start: 3px solid var(--border);
+        padding-inline-start: 0.75em;
+        color: var(--muted-foreground);
+    }
+    code {
+        direction: ltr;
+        unicode-bidi: isolate;
+        background: var(--muted);
+        border-radius: 0.25rem;
+        padding: 0.1em 0.3em;
+        font-size: 0.9em;
+    }
+    pre {
+        direction: ltr;
+        text-align: left;
+        background: var(--muted);
+        border-radius: 0.5rem;
+        padding: 0.75em 1em;
+        overflow-x: auto;
+
+        code {
+            background: none;
+            padding: 0;
+            overflow-wrap: normal;
+        }
+    }
+    table {
+        display: block;
+        overflow-x: auto;
+    }
+    th,
+    td {
+        border: 1px solid var(--border);
+        padding: 0.3em 0.6em;
+    }
+    img {
+        max-width: 100%;
+    }
+}
+
+/* The tag box (Tagify) takes the colours of the theme. Its own file loads later, so these names are stronger. */
+tags.tagify,
+div.tagify__dropdown {
+    --tags-border-color: var(--input);
+    --tags-hover-border-color: var(--input);
+    --tags-focus-border-color: var(--ring);
+    --tag-bg: var(--secondary);
+    --tag-hover: var(--accent);
+    --tag-text-color: var(--secondary-foreground);
+    --tag-text-color--edit: var(--foreground);
+    --tag-remove-bg: var(--accent);
+    --tag-remove-btn-color: var(--muted-foreground);
+    --input-color: var(--foreground);
+    --placeholder-color: var(--muted-foreground);
+    --placeholder-color-focus: var(--muted-foreground);
+}
+tags.tagify {
+    padding: 0;
+}
+.tagify__dropdown .tagify__dropdown__wrapper {
+    background: var(--popover);
+    color: var(--popover-foreground);
+    border-color: var(--border);
+}
+.tagify__dropdown .tagify__dropdown__item--active {
+    background: var(--accent);
+    color: var(--accent-foreground);
+}

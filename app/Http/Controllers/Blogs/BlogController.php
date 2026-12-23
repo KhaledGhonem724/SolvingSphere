@@ -2,269 +2,202 @@
 
 namespace App\Http\Controllers\Blogs;
 
-use App\Http\Controllers\Controller;
-
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Str;
-use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
-
-use App\Models\Blog;
-use App\Models\Tag;
-
-use Inertia\Inertia;
-
 use App\Enums\VisibilityStatus;
-
+use App\Http\Controllers\Controller;
+use App\Models\Blog;
+use App\Models\Comment;
+use App\Models\Tag;
+use App\Models\User;
+use App\Notifications\SiteNotification;
+use App\Support\Like;
+use App\Support\Markdown;
+use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Notification;
+use Illuminate\Validation\Rule;
+use Inertia\Inertia;
+use Inertia\Response;
 
 class BlogController extends Controller
 {
     use AuthorizesRequests;
 
-    public function index(Request $request)
+    public function index(Request $request): Response
     {
-        $user = Auth::user();
-
-        // Hidden blogs stay visible to their owner only
-        $blogs = Blog::with(['owner', 'tags'])->where(fn ($query) => $query
-            ->where('status', VisibilityStatus::Visible)
-            ->when($user, fn ($q) => $q->orWhere('owner_id', $user->user_handle)));
-
+        $user = $request->user();
         $filters = [
             'title' => $request->input('title', ''),
             'blog_type' => $request->input('blog_type', ''),
             'owner_id' => $request->input('owner_id', ''),
-            'tags' => $request->input('tags', []),
-            'match_all_tags' => $request->boolean('match_all_tags', false),
-            'my_blogs_only' => $request->boolean('my_blogs_only', false)
+            'tags' => array_map('intval', (array) $request->input('tags', [])),
+            'match_all_tags' => $request->boolean('match_all_tags'),
+            'my_blogs_only' => $request->boolean('my_blogs_only'),
+            'saved' => $request->boolean('saved'),
+            'following' => $request->boolean('following'),
         ];
 
-        // Ensure tags are converted to an array and are integers
-        $filters['tags'] = array_map('intval', (array)$filters['tags']);
+        // Hidden blogs and drafts are listed for their owner only
+        $blogs = Blog::where(fn ($query) => $query->published()->when($user, fn ($q) => $q->orWhere('owner_id', $user->user_handle)))
+            ->when($filters['title'], fn ($query, $title) => Like::any($query, ['title'], $title))
+            ->when(in_array($filters['blog_type'], Blog::TYPES, true), fn ($query) => $query->where('blog_type', $filters['blog_type']))
+            ->when($filters['owner_id'], fn ($query, $owner) => $query->where('owner_id', $owner))
+            ->when($filters['tags'], fn ($query, $tags) => $query
+                ->whereHas('tags', fn ($q) => $q->whereIn('tags.id', $tags), '>=', $filters['match_all_tags'] ? count($tags) : 1));
 
-        // Apply title filter
-        if (!empty($filters['title'])) {
-            $blogs->where('title', 'like', '%' . $filters['title'] . '%');
+        if ($user) {
+            $blogs->when($filters['my_blogs_only'], fn ($query) => $query->where('owner_id', $user->user_handle))
+                ->when($filters['saved'], fn ($query) => $query->whereIn('id', $user->bookmarks()->select('blogs.id')))
+                ->when($filters['following'], fn ($query) => $query->whereIn('owner_id', $user->following()->select('users.user_handle')));
         }
-
-        // Apply blog type filter
-        if (!empty($filters['blog_type']) && $filters['blog_type'] !== 'all') {
-            $blogs->where('blog_type', $filters['blog_type']);
-        }
-
-        // Apply owner filter
-        if (!empty($filters['owner_id'])) {
-            $blogs->whereHas('owner', function ($query) use ($filters) {
-                $query->where('user_handle', $filters['owner_id']);
-            });
-        }
-
-        // Apply my blogs only filter
-        if ($filters['my_blogs_only'] && $user) {
-            $blogs->where('owner_id', $user->user_handle);
-        }
-
-        // Apply tags filter
-        if (!empty($filters['tags'])) {
-            $matchAll = $filters['match_all_tags'];
-            $blogs->whereHas('tags', function ($query) use ($filters, $matchAll) {
-                $query->whereIn('tags.id', $filters['tags']);
-            }, '=', $matchAll ? count($filters['tags']) : 1);
-        }
-
-        $allTags = Tag::orderBy('name')->get();
-
-        $blogs = $blogs->with('owner')->latest()->paginate(10)->withQueryString();
 
         return Inertia::render('Blogs/Index', [
-            'blogs' => $blogs,
-            'allTags' => $allTags,
-            'filters' => $filters
+            'blogs' => $blogs->with(['owner:user_handle,name', 'tags:id,name'])
+                ->withCount('comments')->withExists(['comments as is_answered' => fn ($comments) => $comments->where('is_accepted', true)])
+                ->latest()->latest('id')->paginate(12)->withQueryString()
+                ->through(fn (Blog $blog) => $blog->only(['id', 'title', 'blog_type', 'score', 'owner', 'tags', 'created_at', 'is_draft', 'comments_count', 'is_answered'])
+                    + ['excerpt' => Markdown::excerpt($blog->content)]),
+            'allTags' => Tag::orderBy('name')->get(['id', 'name']),
+            'filters' => $filters,
         ]);
     }
 
-    public function create()
+    public function create(): Response
     {
-        $tags = Tag::all();
-        $blogTypes = ['Technical', 'Personal', 'Tutorial', 'Review'];
-
-        return Inertia::render('Blogs/Create', [
-            'tags' => $tags,
-            'blogTypes' => $blogTypes
-        ]);
+        return Inertia::render('Blogs/Form', ['blog' => null, 'tags' => Tag::orderBy('name')->pluck('name')]);
     }
 
-    public function store(Request $request)
+    public function store(Request $request): RedirectResponse
     {
-        $validated = $request->validate([
-            'title' => 'required|max:255',
-            'content' => 'required',
-            'blog_type' => 'required|in:question,discussion,explain',
-            'tags' => 'sometimes|nullable'
-        ]);
+        [$data, $tags] = $this->validated($request);
+        $blog = Blog::create($data + ['owner_id' => $request->user()->user_handle]);
+        $blog->tags()->sync($tags);
 
-        $blog = Blog::create([
-            'title' => $validated['title'],
-            'content' => $validated['content'],
-            'blog_type' => $validated['blog_type'],
-            'owner_id' => Auth::user()->user_handle,
-        ]);
-
-        // Handle Tagify input
-        $tagsInput = $request->input('tags', '');
-
-        // Attempt to parse JSON first
-        try {
-            $tagsArray = collect(json_decode($tagsInput, true))
-                ->map(fn($tag) => is_array($tag) ? ($tag['value'] ?? $tag['name'] ?? '') : $tag)
-                ->filter(fn($tag) => !empty(trim($tag)))
-                ->map(fn($tag) => trim(Str::lower($tag)))
-                ->unique();
-        } catch (\Exception $e) {
-            // If JSON parsing fails, try comma-separated string
-            $tagsArray = collect(explode(',', $tagsInput))
-                ->map(fn($tag) => trim(Str::lower($tag)))
-                ->filter(fn($tag) => !empty($tag))
-                ->unique();
+        if (! $blog->is_draft) {
+            $this->tellFollowers($blog);
         }
 
-        // Create or get tags
-        $tagIds = $tagsArray->map(function ($name) {
-            return Tag::named($name)->id;
-        });
-
-        // Attach tags to the blog
-        if ($tagIds->isNotEmpty()) {
-            $blog->tags()->attach($tagIds);
-        }
-
-        return redirect()->route('blogs.show', $blog)
-            ->with('success', 'Blog created successfully');
+        return to_route('blogs.show', $blog)->with('success', $blog->is_draft ? 'Draft saved.' : 'Blog created successfully');
     }
 
-    public function show(Blog $blog)
+    public function show(Request $request, Blog $blog): Response
     {
-        $user = Auth::user();
-        abort_unless($blog->status === VisibilityStatus::Visible
-            || $blog->owner_id === $user?->user_handle
-            || $user?->hasAuthority('manage_blogs'), 404);
+        $user = $request->user();
+        abort_unless($blog->canBeReadBy($user), 404);
 
         $blog->load([
-            'owner',
-            'tags',
-            'reactions',
-            'comments' => function ($query) {
-                // Load only root comments. The 'replies' relationship in the Comment
-                // model is recursive and will handle loading all nested replies.
-                $query->whereNull('parent_id')
-                    ->with(['user:user_handle,name', 'replies'])
-                    ->orderBy('created_at', 'asc');
-            }
+            'owner:user_handle,name',
+            'tags:id,name',
+            // Only root comments: the 'replies' relationship loads all nested replies
+            'comments' => fn ($query) => $query->whereNull('parent_id')->with(['user:user_handle,name', 'replies'])
+                ->orderByDesc('is_accepted')->oldest(),
         ]);
+        $votes = $blog->reactions()->toBase()->pluck('value', 'user_id');
 
         return Inertia::render('Blogs/Show', [
-            'blog' => $blog
+            'blog' => $blog->only(['id', 'title', 'blog_type', 'score', 'owner', 'owner_id', 'tags', 'created_at', 'is_draft', 'status'])
+                + ['html' => Markdown::html($blog->content), 'comments' => $blog->comments->map(fn (Comment $comment) => $this->thread($comment))],
+            'votes' => [
+                'likes' => $votes->filter(fn ($value) => (int) $value === 1)->count(),
+                'dislikes' => $votes->filter(fn ($value) => (int) $value === -1)->count(),
+                'mine' => (int) ($votes[$user?->user_handle] ?? 0),
+            ],
+            'isSaved' => (bool) $user?->bookmarks()->whereKey($blog->id)->exists(),
+            'isFollowing' => (bool) $user?->following()->whereKey($blog->owner_id)->exists(),
         ]);
     }
 
-    public function edit(Blog $blog)
+    public function edit(Blog $blog): Response
     {
         $this->authorize('update', $blog);
 
-        // Load the blog's tags relationship
-        $blog->load('tags');
-
-        $tags = Tag::all();
-        $blogTypes = ['Technical', 'Personal', 'Tutorial', 'Review'];
-
-        return Inertia::render('Blogs/Edit', [
-            'blog' => $blog,
-            'tags' => $tags,
-            'blogTypes' => $blogTypes
+        return Inertia::render('Blogs/Form', [
+            'blog' => $blog->only(['id', 'title', 'content', 'blog_type', 'is_draft']) + ['tags' => $blog->tags()->pluck('name')],
+            'tags' => Tag::orderBy('name')->pluck('name'),
         ]);
     }
 
-    public function update(Request $request, Blog $blog)
+    public function update(Request $request, Blog $blog): RedirectResponse
     {
         $this->authorize('update', $blog);
+        [$data, $tags] = $this->validated($request);
 
-        $validated = $request->validate([
-            'title' => 'required|max:255',
-            'content' => 'required',
-            'blog_type' => 'required|in:question,discussion,explain',
-            'tags' => 'sometimes|nullable'
-        ]);
+        // A published blog may have comments already, so it does not become a draft again
+        $published = $blog->is_draft && ! $data['is_draft'];
+        $data['is_draft'] = $blog->is_draft && $data['is_draft'];
 
-        $blog->update([
-            'title' => $validated['title'],
-            'content' => $validated['content'],
-            'blog_type' => $validated['blog_type']
-        ]);
+        $blog->fill($data);
+        if ($published) {
+            $blog->created_at = now(); // Its date is the day readers could see it
+        }
+        $blog->save();
+        $blog->tags()->sync($tags);
 
-        // Handle Tagify input
-        $tagsInput = $request->input('tags', '');
-
-        // Attempt to parse JSON 
-        try {
-            // If it's already an array, convert to collection
-            $tagsArray = is_array($tagsInput)
-                ? collect($tagsInput)
-                : collect(json_decode($tagsInput, true));
-
-            $tagsArray = $tagsArray
-                ->map(fn($tag) => is_array($tag) ? ($tag['value'] ?? $tag['name'] ?? $tag) : $tag)
-                ->filter(fn($tag) => !empty(trim($tag)))
-                ->map(fn($tag) => trim(Str::lower($tag)))
-                ->unique();
-        } catch (\Exception $e) {
-            // Fallback to empty collection if parsing fails
-            $tagsArray = collect();
+        if ($published) {
+            $this->tellFollowers($blog);
         }
 
-        // Create or get tags
-        $tagIds = $tagsArray->map(function ($name) {
-            return Tag::named($name)->id;
+        return to_route('blogs.show', $blog)->with('success', match (true) {
+            $published => 'Blog created successfully',
+            $blog->is_draft => 'Draft saved.',
+            default => 'Blog updated successfully',
         });
-
-        // Sync tags to the blog
-        if ($tagIds->isNotEmpty()) {
-            $blog->tags()->sync($tagIds);
-        } else {
-            // If no tags, detach all existing tags
-            $blog->tags()->detach();
-        }
-
-        return redirect()->route('blogs.show', $blog)
-            ->with('success', 'Blog updated successfully');
     }
 
-    public function destroy(Blog $blog)
+    public function destroy(Blog $blog): RedirectResponse
     {
         $this->authorize('delete', $blog);
-
         $blog->delete();
 
-        return redirect()->route('blogs.index')
-            ->with('success', 'Blog deleted successfully');
+        return to_route('blogs.index')->with('success', 'Blog deleted successfully');
     }
 
-
-    public function manage()
+    public function manage(): Response
     {
         return Inertia::render('staff/Blogs', [
-            'blogs' => Blog::latest('id')->paginate(20, ['id', 'title', 'owner_id', 'status', 'created_at']),
+            // Drafts are private
+            'blogs' => Blog::where('is_draft', false)->latest('id')->paginate(20, ['id', 'title', 'owner_id', 'status', 'created_at']),
         ]);
     }
 
-    public function toggleStatus(Blog $blog)
+    public function toggleStatus(Blog $blog): RedirectResponse
     {
-        $blog->status = $blog->status === VisibilityStatus::Visible
-            ? VisibilityStatus::Hidden
-            : VisibilityStatus::Visible;
-
-        $blog->save();
+        $blog->update(['status' => $blog->status === VisibilityStatus::Visible ? VisibilityStatus::Hidden : VisibilityStatus::Visible]);
 
         return back()->with('success', 'Blog status updated.');
     }
 
+    /** @return array{0: array<string, mixed>, 1: Collection<int, int>} the fields, and the ids of the tags */
+    private function validated(Request $request): array
+    {
+        $data = $request->validate([
+            'title' => 'required|string|max:255',
+            'content' => 'required|string|max:50000',
+            'blog_type' => ['required', Rule::in(Blog::TYPES)],
+            'tags' => 'sometimes|array|max:10',
+            'tags.*' => 'string|max:50',
+            'is_draft' => 'sometimes|boolean',
+        ]);
+        $tags = collect($data['tags'] ?? [])->map(fn ($name) => trim($name))->filter()
+            ->map(fn ($name) => Tag::named($name)->id)->unique()->values();
+        unset($data['tags']);
+
+        return [['is_draft' => (bool) ($data['is_draft'] ?? false)] + $data, $tags];
+    }
+
+    private function tellFollowers(Blog $blog): void
+    {
+        if ($blog->status === VisibilityStatus::Visible) {
+            Notification::send($blog->owner->followers()->get(), new SiteNotification('blog', $blog->title, "/blogs/{$blog->id}", $blog->owner));
+        }
+    }
+
+    private function thread(Comment $comment): array
+    {
+        return $comment->only(['id', 'content', 'commenter_id', 'created_at', 'user', 'is_accepted']) + [
+            'html' => Markdown::html($comment->content),
+            'replies' => $comment->replies->map(fn (Comment $reply) => $this->thread($reply))->all(),
+        ];
+    }
 }

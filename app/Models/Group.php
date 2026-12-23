@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Group extends Model
 {
@@ -49,6 +50,29 @@ class Group extends Model
     public function blogs(): BelongsToMany
     {
         return $this->belongsToMany(Blog::class, 'group_blog')->withTimestamps();
+    }
+
+    public function posts(): HasMany
+    {
+        return $this->hasMany(GroupPost::class);
+    }
+
+    public function events(): HasMany
+    {
+        return $this->hasMany(GroupEvent::class);
+    }
+
+    /** 'admin' or 'member', or null for someone who is not an active member. */
+    public function roleOf(User $user): ?string
+    {
+        return $this->members()->whereKey($user->user_handle)->first()?->pivot->role;
+    }
+
+    /** Posts, events and members. The page itself says less to people who have not joined. */
+    public function canBeReadBy(User $user): bool
+    {
+        return self::listedFor($user)->whereKey($this->id)->exists()
+            && ($this->membership === 'open' || $this->roleOf($user) || $user->hasAuthority('manage_groups'));
     }
 
     /** Invite-only groups are listed only for the people in them, hidden groups only for their owner. Staff see all. */

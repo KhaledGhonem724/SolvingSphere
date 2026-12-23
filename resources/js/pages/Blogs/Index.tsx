@@ -16,14 +16,27 @@ import { type FormEvent, useState } from 'react';
 interface Blog {
     id: number;
     title: string;
-    content: string;
+    excerpt: string;
+    is_draft: boolean;
+    is_answered: boolean;
+    comments_count: number;
+    score: number;
     blog_type: string;
-    owner: { user_handle: string };
+    owner: { user_handle: string; name: string };
     tags: Array<{ id: number; name: string }>;
     created_at: string;
 }
 
-type Filters = { title: string; blog_type: string; owner_id: string; tags: number[]; match_all_tags: boolean; my_blogs_only: boolean };
+type Filters = {
+    title: string;
+    blog_type: string;
+    owner_id: string;
+    tags: number[];
+    match_all_tags: boolean;
+    my_blogs_only: boolean;
+    saved: boolean;
+    following: boolean;
+};
 
 interface BlogIndexProps {
     blogs: Paginated<Blog>;
@@ -31,7 +44,17 @@ interface BlogIndexProps {
     filters: Filters;
 }
 
-const NONE: Filters = { title: '', blog_type: '', owner_id: '', tags: [], match_all_tags: false, my_blogs_only: false };
+const NONE: Filters = {
+    title: '',
+    blog_type: '',
+    owner_id: '',
+    tags: [],
+    match_all_tags: false,
+    my_blogs_only: false,
+    saved: false,
+    following: false,
+};
+const LISTS = { following: 'People I follow', saved: 'Saved blogs', my_blogs_only: 'My blogs' } as const;
 const TYPES: Record<string, [label: string, color: string]> = {
     discussion: ['Discussion', 'bg-yellow-100 text-yellow-800 dark:bg-yellow-950 dark:text-yellow-200'],
     question: ['Question', 'bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-200'],
@@ -101,16 +124,19 @@ export default function BlogIndex({ blogs, allTags, filters: given }: BlogIndexP
                             onMatchAll={(match_all_tags) => change({ match_all_tags })}
                         />
                     </FilterDialog>
-                    {user && (
-                        <Button
-                            type="button"
-                            variant={applied.my_blogs_only ? 'default' : 'outline'}
-                            aria-pressed={applied.my_blogs_only}
-                            onClick={() => show({ ...applied, my_blogs_only: !applied.my_blogs_only })}
-                        >
-                            {t('My blogs')}
-                        </Button>
-                    )}
+                    {user &&
+                        (Object.keys(LISTS) as Array<keyof typeof LISTS>).map((list) => (
+                            <Button
+                                key={list}
+                                type="button"
+                                variant={applied[list] ? 'default' : 'outline'}
+                                aria-pressed={applied[list]}
+                                // One list at a time
+                                onClick={() => show({ ...applied, following: false, saved: false, my_blogs_only: false, [list]: !applied[list] })}
+                            >
+                                {t(LISTS[list])}
+                            </Button>
+                        ))}
                 </form>
 
                 {blogs.data.length === 0 && (
@@ -134,9 +160,11 @@ export default function BlogIndex({ blogs, allTags, filters: given }: BlogIndexP
                                     </CardHeader>
                                     <CardContent className="flex-1 space-y-3">
                                         <p dir="auto" className="text-muted-foreground line-clamp-3 text-sm break-words">
-                                            {blog.content}
+                                            {blog.excerpt}
                                         </p>
                                         <div className="flex flex-wrap gap-1">
+                                            {blog.is_draft && <Badge>{t('Draft')}</Badge>}
+                                            {blog.is_answered && blog.blog_type === 'question' && <Badge variant="outline">{t('Answered')}</Badge>}
                                             {blog.tags.map((tag) => (
                                                 <Badge key={tag.id} variant="secondary">
                                                     {tag.name}
@@ -145,7 +173,8 @@ export default function BlogIndex({ blogs, allTags, filters: given }: BlogIndexP
                                         </div>
                                     </CardContent>
                                     <CardFooter className="text-muted-foreground text-xs">
-                                        {t('By {name}', { name: blog.owner.user_handle })} · {timeAgo(blog.created_at)}
+                                        {t('By {name}', { name: blog.owner.name })} · {timeAgo(blog.created_at)} ·{' '}
+                                        {t('Comments: {n}', { n: blog.comments_count })} · {t('Score: {n}', { n: blog.score })}
                                     </CardFooter>
                                 </Card>
                             </li>

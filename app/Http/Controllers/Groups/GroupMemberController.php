@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Groups;
 
 use App\Http\Controllers\Controller;
+use App\Models\Blog;
 use App\Models\Group;
 use App\Models\User;
 use App\Notifications\SiteNotification;
@@ -106,6 +107,7 @@ class GroupMemberController extends Controller
         $relation = $group->{$data['type']}();
         $item = $relation->getRelated()->newQuery()->findOrFail($data['id']);
         abort_unless($item->owner_id === $request->user()->user_handle, 403);
+        abort_if($item instanceof Blog && $item->is_draft, 422);
         $relation->syncWithoutDetaching([$item->id]);
 
         return back()->with('success', 'Shared with the group.');

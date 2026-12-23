@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Enums\VisibilityStatus;
 use App\Models\Blog;
 use App\Models\Group;
 use App\Models\Problem;
@@ -29,7 +28,7 @@ class SearchController extends Controller
 
         $results = [
             ...$this->find('problem', Problem::query(), ['title', 'problem_handle'], $term, fn ($problem) => "/problems/{$problem->problem_handle}"),
-            ...$this->find('blog', Blog::where('status', VisibilityStatus::Visible), ['title'], $term, fn ($blog) => "/blogs/{$blog->id}"),
+            ...$this->find('blog', Blog::published(), ['title'], $term, fn ($blog) => "/blogs/{$blog->id}"),
         ];
 
         if ($user) {

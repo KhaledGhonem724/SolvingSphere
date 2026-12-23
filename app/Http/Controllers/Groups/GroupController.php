@@ -5,9 +5,15 @@ namespace App\Http\Controllers\Groups;
 use App\Enums\VisibilityStatus;
 use App\Http\Controllers\Controller;
 use App\Models\Group;
+use App\Models\GroupEvent;
+use App\Models\GroupPost;
 use App\Models\User;
+use App\Services\GroupScores;
+use App\Support\Markdown;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Collection;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -48,7 +54,9 @@ class GroupController extends Controller
         return to_route('groups.show', $group)->with('success', 'Group created.');
     }
 
-    public function show(Request $request, Group $group): Response
+    private const TABS = ['posts', 'events', 'ranking', 'shared', 'members'];
+
+    public function show(Request $request, Group $group, GroupScores $scores): Response
     {
         $user = $request->user();
         $me = $group->people()->find($user->user_handle)?->pivot;
@@ -69,7 +77,17 @@ class GroupController extends Controller
             ])
             : collect();
 
+        $tab = in_array($request->query('tab'), self::TABS, true) ? $request->query('tab') : 'posts';
+        $period = in_array($request->query('period'), ['month', 'all'], true) ? $request->query('period') : 'week';
+
         return Inertia::render('groups/Show', [
+            'tab' => $tab,
+            // Only the open tab is loaded
+            'posts' => $canSee && $tab === 'posts' ? $this->posts($group) : null,
+            'events' => $canSee && $tab === 'events' ? $this->events($group) : [],
+            'period' => $period,
+            'ranking' => $canSee && $tab === 'ranking'
+                ? $scores->ranking($group, ['week' => now()->subWeek(), 'month' => now()->subMonth(), 'all' => null][$period])->take(100) : [],
             'group' => $group->only(['id', 'name', 'description', 'membership', 'owner_id', 'status']) + ['members_count' => $group->members()->count()],
             'me' => ['status' => $me?->status, 'isAdmin' => $isAdmin, 'isOwner' => $group->owner_id === $user->user_handle, 'isStaff' => $isStaff],
             'canSee' => $canSee,
@@ -125,6 +143,21 @@ class GroupController extends Controller
         abort_unless($group->owner_id === $request->user()->user_handle, 403);
     }
 
+    private function posts(Group $group): LengthAwarePaginator
+    {
+        $row = fn (GroupPost $post) => $post->only(['id', 'is_pinned', 'created_at']) + ['html' => Markdown::html($post->content), 'author' => $post->author];
+
+        return $group->posts()->whereNull('parent_id')->with(['author:user_handle,name', 'replies.author:user_handle,name'])
+            ->orderByDesc('is_pinned')->latest('id')->paginate(15)->withQueryString()
+            ->through(fn (GroupPost $post) => $row($post) + ['replies' => $post->replies->map($row)]);
+    }
+
+    private function events(Group $group): Collection
+    {
+        return $group->events()->withCount('problems')->orderByDesc('ends_at')->limit(50)->get()
+            ->map(fn (GroupEvent $event) => $event->only(['id', 'type', 'title', 'starts_at', 'ends_at', 'problems_count']) + ['state' => $event->state()]);
+    }
+
     private function items(Group $group): array
     {
         $containers = fn (string $type, string $path) => $group->{$type}()->get()->map(fn ($item) => [
@@ -136,7 +169,7 @@ class GroupController extends Controller
             'url' => $item->visibility === 'private' ? "{$path}/shared/{$item->share_token}" : "{$path}/{$item->id}",
         ]);
 
-        $blogs = $group->blogs()->where('blogs.status', VisibilityStatus::Visible)->get()->map(fn ($blog) => [
+        $blogs = $group->blogs()->published()->get()->map(fn ($blog) => [
             'type' => 'blogs', 'id' => $blog->id, 'title' => $blog->title, 'owner_id' => $blog->owner_id, 'url' => "/blogs/{$blog->id}",
         ]);
 
@@ -150,6 +183,7 @@ class GroupController extends Controller
         foreach (Group::ITEMS as $type) {
             $items = $group->{$type}()->getRelated()->newQuery()
                 ->where('owner_id', $user->user_handle)
+                ->when($type === 'blogs', fn ($query) => $query->where('is_draft', false))
                 ->whereNotIn('id', $group->{$type}()->allRelatedIds())
                 ->orderBy('title')
                 ->get(['id', 'title']);

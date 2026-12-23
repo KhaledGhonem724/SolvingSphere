@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Enums\VisibilityStatus;
 use App\Models\Announcement;
 use App\Models\Group;
+use App\Models\GroupEvent;
 use App\Models\Problem;
 use App\Models\ProblemReview;
 use App\Models\PromptAttempt;
@@ -30,6 +31,7 @@ class HomeController extends Controller
             'daily' => $this->daily($user),
             'week' => $this->week($user),
             'stats' => $stats->for($user) + ['current_streak' => (int) $user->current_streak],
+            'events' => $this->events($user),
             'groupNews' => $this->groupNews($user),
             'announcements' => Announcement::forEveryone()->latest('id')->take(3)->get(['id', 'title', 'content', 'created_at']),
         ]);
@@ -99,6 +101,18 @@ class HomeController extends Controller
         })->all();
     }
 
+    /** Assignments and contests of the user's groups that have not ended, the nearest end first. */
+    private function events(User $user): Collection
+    {
+        $solved = fn ($problems) => $problems->whereHas('submissions', fn ($tries) => $tries
+            ->where('owner_id', $user->user_handle)->where('status', 'done')->where('result', 'succeeded'));
+
+        return GroupEvent::ofMember($user)->where('ends_at', '>', now())->with('group:id,name')
+            ->withCount(['problems', 'problems as solved_count' => $solved])->orderBy('ends_at')->limit(4)->get()
+            ->map(fn (GroupEvent $event) => $event->only(['id', 'type', 'title', 'starts_at', 'ends_at', 'problems_count', 'solved_count'])
+                + ['state' => $event->state(), 'group' => $event->group->name, 'url' => "/groups/{$event->group_id}/events/{$event->id}"]);
+    }
+
     /** What members shared lately in the user's groups. */
     private function groupNews(User $user): Collection
     {
@@ -111,7 +125,7 @@ class HomeController extends Controller
             return $model->newQuery()
                 ->join("group_{$type}", "group_{$type}.{$type}_id", '=', "{$model->getTable()}.id")
                 ->whereIn("group_{$type}.group_id", $groups->keys())
-                ->when($type === 'blog', fn ($query) => $query->where('blogs.status', VisibilityStatus::Visible))
+                ->when($type === 'blog', fn ($query) => $query->published())
                 ->orderByDesc("group_{$type}.created_at")->limit(5)->toBase()
                 ->get(["{$model->getTable()}.title", "group_{$type}.group_id", "group_{$type}.created_at"])
                 ->map(fn ($row) => [

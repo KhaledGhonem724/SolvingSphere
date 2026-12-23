@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 class User extends Authenticatable
 {
@@ -65,6 +66,22 @@ class User extends Authenticatable
     public function authorityNames(): array
     {
         return $this->role_id ? $this->loadMissing('role.authorities')->role->authorities->pluck('name')->all() : [];
+    }
+
+    /** Blogs the user saved to read later. */
+    public function bookmarks(): BelongsToMany
+    {
+        return $this->belongsToMany(Blog::class, 'blog_bookmarks', 'user_id', 'blog_id')->withTimestamps();
+    }
+
+    public function following(): BelongsToMany
+    {
+        return $this->belongsToMany(self::class, 'follows', 'follower_id', 'followed_id')->withTimestamps();
+    }
+
+    public function followers(): BelongsToMany
+    {
+        return $this->belongsToMany(self::class, 'follows', 'followed_id', 'follower_id')->withTimestamps();
     }
 
     public function profile()
