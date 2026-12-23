@@ -6,6 +6,7 @@ import AppLayout from '@/layouts/app-layout';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { t } from '@/lib/i18n';
 
 type Topic = {
   id: number;
@@ -33,14 +34,14 @@ export default function TopicsPage({ topics, authHandle }: PageProps) {
   });
 
   return (
-    <AppLayout breadcrumbs={[{ title: 'Topics', href: '/topics' }]}>
-      <Head title="All Topics" />
+    <AppLayout breadcrumbs={[{ title: t('Topics'), href: '/topics' }]}>
+      <Head title={t('All Topics')} />
 
       <div className="p-4 space-y-4">
         <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
           <Input
             type="text"
-            placeholder="Search topics..."
+            placeholder={t('Search topics...')}
             value={search}
             onChange={e => setSearch(e.target.value)}
             className="w-full max-w-md"
@@ -48,7 +49,7 @@ export default function TopicsPage({ topics, authHandle }: PageProps) {
 
           <div className="flex flex-col sm:flex-row items-start sm:items-center gap-2 sm:gap-4 w-full sm:w-auto">
             <div className="flex items-center gap-2 text-sm">
-              <span>Show only my topics</span>
+              <span>{t('Show only my topics')}</span>
               <button
                 onClick={() => setOnlyMine(!onlyMine)}
                 className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors duration-300 ${
@@ -57,14 +58,14 @@ export default function TopicsPage({ topics, authHandle }: PageProps) {
               >
                 <span
                   className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform duration-300 ${
-                    onlyMine ? 'translate-x-6' : 'translate-x-1'
+                    onlyMine ? 'translate-x-6 rtl:-translate-x-6' : 'translate-x-1 rtl:-translate-x-1'
                   }`}
                 />
               </button>
             </div>
 
             <Link href={route('topics.create')} className="w-full sm:w-auto">
-              <Button className="w-full sm:w-auto">Create Topic</Button>
+              <Button className="w-full sm:w-auto">{t('Create Topic')}</Button>
             </Link>
           </div>
         </div>
@@ -76,7 +77,7 @@ export default function TopicsPage({ topics, authHandle }: PageProps) {
                 <CardTitle>{topic.title}</CardTitle>
               </CardHeader>
               <CardContent>
-                <p>{topic.problems_count} problems</p>
+                <p>{t('Problems: {n}', { n: topic.problems_count })}</p>
                 <p className="text-sm text-gray-600">{topic.description}</p>
 
                 {topic.visibility === 'public' ? (
@@ -85,10 +86,10 @@ export default function TopicsPage({ topics, authHandle }: PageProps) {
       href={route('topics.show', topic.id)}
       className="text-blue-500 hover:underline mt-2 inline-block"
     >
-      View Topic
+      {t('View Topic')}
     </Link>
     <div className="text-sm text-gray-500 mt-1">
-      Link:{' '}
+      {t('Link:')}{' '}
       <span className="break-all">
         {`${window.location.origin}/topics/${topic.id}`}
       </span>
@@ -100,10 +101,10 @@ export default function TopicsPage({ topics, authHandle }: PageProps) {
       href={route('topics.shared', { token: topic.share_token })}
       className="text-blue-500 hover:underline mt-2 inline-block"
     >
-      View Topic
+      {t('View Topic')}
     </Link>
     <div className="text-sm text-gray-500 mt-1">
-      Private Link:{' '}
+      {t('Private Link:')}{' '}
       <span className="break-all">
         {`${window.location.origin}/topics/shared/${topic.share_token}`}
       </span>
@@ -111,7 +112,7 @@ export default function TopicsPage({ topics, authHandle }: PageProps) {
   </>
 ) : (
   <div className="text-sm text-red-500 mt-2">
-    Private link not available
+    {t('Private link not available')}
   </div>
 )}
 

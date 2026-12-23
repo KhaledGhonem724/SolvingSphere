@@ -81,7 +81,7 @@ class RunPromptAttempt implements ShouldQueue
         $this->attempt->update([
             'status' => 'error',
             'error' => $e instanceof ConnectionException
-                ? 'The AI model is not reachable or took too long.'
+                ? 'The AI is switched off or took too long to answer.'
                 : 'Something went wrong while running this attempt.',
         ]);
     }

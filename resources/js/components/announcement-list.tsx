@@ -1,4 +1,5 @@
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { formatDate } from '@/lib/i18n';
 
 export interface Announcement {
     id: number;
@@ -16,7 +17,7 @@ export function AnnouncementList({ announcements }: { announcements: Announcemen
                         <CardHeader>
                             <CardTitle dir="auto">{announcement.title}</CardTitle>
                             <time dateTime={announcement.created_at} className="text-muted-foreground text-xs">
-                                {new Date(announcement.created_at).toLocaleDateString()}
+                                {formatDate(announcement.created_at)}
                             </time>
                         </CardHeader>
                         <CardContent>

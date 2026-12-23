@@ -58,7 +58,7 @@ class UserStats
             ->filter(fn (Badge $badge) => ($stats[$badge->metric] ?? 0) >= $badge->threshold);
 
         foreach ($reached as $badge) {
-            $badge->users()->syncWithoutDetaching([$user->user_handle]);
+            $badge->giveTo($user);
         }
     }
 }

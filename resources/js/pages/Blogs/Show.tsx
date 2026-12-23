@@ -8,6 +8,8 @@ import { router } from '@inertiajs/core';
 import { Head, useForm, usePage } from '@inertiajs/react';
 import { Check, Edit, MessageCircle, Share2, ThumbsDown, ThumbsUp, Trash2 } from 'lucide-react';
 import { FormEvent, useState } from 'react';
+import { BLOG_TYPES } from '@/lib/blog-types';
+import { formatDate, t, timeAgo } from '@/lib/i18n';
 
 interface Comment {
     id: number;
@@ -109,7 +111,7 @@ export default function BlogDetail({ blog }: BlogDetailProps) {
             try {
                 await navigator.share({
                     title: title,
-                    text: `Check out this blog: ${title}`,
+                    text: title,
                     url: url,
                 });
                 setShareStatus('shared');
@@ -156,7 +158,7 @@ export default function BlogDetail({ blog }: BlogDetailProps) {
     };
 
     const handleDeleteBlog = () => {
-        if (confirm('Are you sure you want to delete this blog? This action cannot be undone.')) {
+        if (confirm(t('Are you sure you want to delete this blog? This action cannot be undone.'))) {
             submitDeleteForm(`/blogs/${blog.id}`);
         }
     };
@@ -190,7 +192,7 @@ export default function BlogDetail({ blog }: BlogDetailProps) {
     };
 
     const handleDeleteComment = (commentId: number) => {
-        if (confirm('Are you sure you want to delete this comment?')) {
+        if (confirm(t('Are you sure you want to delete this comment?'))) {
             submitDeleteForm(`/comments/${commentId}`);
         }
     };
@@ -226,26 +228,6 @@ export default function BlogDetail({ blog }: BlogDetailProps) {
         reset();
     };
 
-    const getTimeAgo = (dateString: string): string => {
-        const now = new Date();
-        const date = new Date(dateString);
-        const diffInMs = now.getTime() - date.getTime();
-        const diffInMinutes = Math.floor(diffInMs / (1000 * 60));
-        const diffInHours = Math.floor(diffInMs / (1000 * 60 * 60));
-        const diffInDays = Math.floor(diffInMs / (1000 * 60 * 60 * 24));
-
-        if (diffInMinutes < 1) return 'now';
-        if (diffInMinutes < 60) return `${diffInMinutes}m ago`;
-        if (diffInHours < 24) return `${diffInHours}h ago`;
-        if (diffInDays < 7) return `${diffInDays}d ago`;
-
-        return date.toLocaleDateString('en-US', {
-            month: 'short',
-            day: 'numeric',
-            year: date.getFullYear() !== now.getFullYear() ? 'numeric' : undefined,
-        });
-    };
-
     // Helper function to count total comments including replies
     const countTotalComments = (comments: Comment[]): number => {
         return comments.reduce((total, comment) => {
@@ -262,7 +244,7 @@ export default function BlogDetail({ blog }: BlogDetailProps) {
         const hasReplies = comment.replies && comment.replies.length > 0;
 
         return (
-            <div key={comment.id} className={`relative py-4 ${depth > 0 ? 'border-l border-gray-200 pl-8 dark:border-gray-800' : ''}`}>
+            <div key={comment.id} className={`relative py-4 ${depth > 0 ? 'border-s border-gray-200 ps-8 dark:border-gray-800' : ''}`}>
                 <div className="flex items-start space-x-3">
                     {/* User Avatar */}
                     <div className="flex-shrink-0">
@@ -302,7 +284,7 @@ export default function BlogDetail({ blog }: BlogDetailProps) {
                                         disabled={editProcessing}
                                         className="bg-blue-600 text-white hover:bg-blue-700 dark:bg-blue-800 dark:hover:bg-blue-700"
                                     >
-                                        {editProcessing ? 'Updating...' : 'Update'}
+                                        {editProcessing ? t('Updating...') : t('Update')}
                                     </Button>
                                     <Button
                                         type="button"
@@ -313,7 +295,7 @@ export default function BlogDetail({ blog }: BlogDetailProps) {
                                         }}
                                         className="border-gray-300 bg-white text-gray-700 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200"
                                     >
-                                        Cancel
+                                        {t('Cancel')}
                                     </Button>
                                 </div>
                             </form>
@@ -322,7 +304,7 @@ export default function BlogDetail({ blog }: BlogDetailProps) {
                                 <div className="mb-2 flex items-center justify-between">
                                     <div className="flex items-center space-x-2">
                                         <span className="text-sm font-semibold text-gray-800 dark:text-gray-200">{comment.user.user_handle}</span>
-                                        <span className="text-xs text-gray-500 dark:text-gray-400">{getTimeAgo(comment.created_at)}</span>
+                                        <span className="text-xs text-gray-500 dark:text-gray-400">{timeAgo(comment.created_at)}</span>
                                     </div>
 
                                     {/* Comment Actions */}
@@ -353,7 +335,7 @@ export default function BlogDetail({ blog }: BlogDetailProps) {
                                 </div>
 
                                 {/* Comment Text */}
-                                <p className="text-sm leading-relaxed whitespace-pre-wrap text-gray-700 dark:text-gray-300">{comment.content}</p>
+                                <p dir="auto" className="text-sm leading-relaxed whitespace-pre-wrap text-gray-700 dark:text-gray-300">{comment.content}</p>
 
                                 {/* Comment Actions */}
                                 <div className="mt-2 flex items-center space-x-2">
@@ -364,8 +346,8 @@ export default function BlogDetail({ blog }: BlogDetailProps) {
                                             className="text-gray-500 hover:text-blue-600 dark:text-gray-400 dark:hover:text-blue-400"
                                             onClick={() => handleReply(comment.id)}
                                         >
-                                            <MessageCircle className="mr-1 h-4 w-4" />
-                                            Reply
+                                            <MessageCircle className="me-1 h-4 w-4" />
+                                            {t('Reply')}
                                         </Button>
                                     )}
                                 </div>
@@ -374,10 +356,10 @@ export default function BlogDetail({ blog }: BlogDetailProps) {
 
                         {/* Reply Form */}
                         {replyingTo === comment.id && (
-                            <div className="mt-4 border-l border-gray-200 pl-8 dark:border-gray-800">
+                            <div className="mt-4 border-s border-gray-200 ps-8 dark:border-gray-800">
                                 <form onSubmit={(e) => handleCommentSubmit(e, comment.id)} className="space-y-2">
                                     <Textarea
-                                        placeholder={`Reply to ${comment.user.user_handle}...`}
+                                        placeholder={t('Reply to {name}', { name: comment.user.user_handle })}
                                         value={data.content}
                                         onChange={(e) => setData('content', e.target.value)}
                                         required
@@ -390,7 +372,7 @@ export default function BlogDetail({ blog }: BlogDetailProps) {
                                             disabled={processing}
                                             className="bg-blue-600 text-white hover:bg-blue-700 dark:bg-blue-800 dark:hover:bg-blue-700"
                                         >
-                                            {processing ? 'Posting...' : 'Post Reply'}
+                                            {processing ? t('Posting...') : t('Post Reply')}
                                         </Button>
                                         <Button
                                             type="button"
@@ -398,7 +380,7 @@ export default function BlogDetail({ blog }: BlogDetailProps) {
                                             onClick={() => setReplyingTo(null)}
                                             className="border-gray-300 bg-white text-gray-700 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200"
                                         >
-                                            Cancel
+                                            {t('Cancel')}
                                         </Button>
                                     </div>
                                 </form>
@@ -423,7 +405,7 @@ export default function BlogDetail({ blog }: BlogDetailProps) {
             return (
                 <div className="rounded-lg bg-gray-50 py-12 text-center dark:bg-gray-900/50">
                     <MessageCircle className="mx-auto mb-4 h-12 w-12 text-gray-400 dark:text-gray-600" />
-                    <p className="text-lg text-gray-500 dark:text-gray-400">No comments yet. Be the first to comment!</p>
+                    <p className="text-lg text-gray-500 dark:text-gray-400">{t('No comments yet. Be the first to comment!')}</p>
                 </div>
             );
         }
@@ -439,7 +421,7 @@ export default function BlogDetail({ blog }: BlogDetailProps) {
         <AppSidebarLayout
             key={user?.user_handle || 'anonymous'}
             breadcrumbs={[
-                { title: 'Blogs', href: '/blogs' },
+                { title: t('Blogs'), href: '/blogs' },
                 { title: blog.title, href: `/blogs/${blog.id}` },
             ]}
         >
@@ -478,10 +460,10 @@ export default function BlogDetail({ blog }: BlogDetailProps) {
                                                         : 'bg-gray-100 text-gray-800'
                                             }`}
                                         >
-                                            {blog.blog_type}
+                                            {t(BLOG_TYPES[blog.blog_type] ?? blog.blog_type)}
                                         </Badge>
                                         <span className="text-sm text-gray-500 dark:text-gray-400">
-                                            By {blog.owner.user_handle} on {new Date(blog.created_at).toLocaleDateString()}
+                                            {t('By {name}', { name: blog.owner.user_handle })} · {formatDate(blog.created_at)}
                                         </span>
                                     </div>
                                 </div>
@@ -495,8 +477,8 @@ export default function BlogDetail({ blog }: BlogDetailProps) {
                                         className="border-gray-300 bg-white text-gray-700 hover:bg-gray-100 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200 dark:hover:bg-gray-800"
                                         onClick={() => router.visit(`/blogs/${blog.id}/edit`)}
                                     >
-                                        <Edit className="mr-2 h-4 w-4" />
-                                        Edit
+                                        <Edit className="me-2 h-4 w-4" />
+                                        {t('Edit')}
                                     </Button>
                                     <Button
                                         variant="destructive"
@@ -504,8 +486,8 @@ export default function BlogDetail({ blog }: BlogDetailProps) {
                                         className="bg-red-600 text-white hover:bg-red-700 dark:bg-red-800 dark:hover:bg-red-700"
                                         onClick={handleDeleteBlog}
                                     >
-                                        <Trash2 className="mr-2 h-4 w-4" />
-                                        Delete
+                                        <Trash2 className="me-2 h-4 w-4" />
+                                        {t('Delete')}
                                     </Button>
                                 </div>
                             )}
@@ -524,6 +506,7 @@ export default function BlogDetail({ blog }: BlogDetailProps) {
 
                     <CardContent className="p-6">
                         <article
+                            dir="auto"
                             className={`prose prose-lg dark:prose-invert mb-6 max-w-none leading-relaxed text-gray-800 dark:text-gray-100 ${
                                 blog.blog_type === 'discussion'
                                     ? 'prose-yellow'
@@ -539,7 +522,7 @@ export default function BlogDetail({ blog }: BlogDetailProps) {
 
                         <div className="mb-6 flex flex-col items-center space-y-4">
                             <div className="text-3xl font-bold text-gray-700 dark:text-gray-200">
-                                Score:{' '}
+                                {t('Score:')}{' '}
                                 <span className={blog.score >= 0 ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}>
                                     {blog.score}
                                 </span>
@@ -557,8 +540,8 @@ export default function BlogDetail({ blog }: BlogDetailProps) {
                                             : 'border-gray-300 bg-white text-gray-700 hover:bg-green-50 hover:text-green-600 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200 dark:hover:bg-green-900/20 dark:hover:text-green-400'
                                     } `}
                                 >
-                                    <ThumbsUp className="mr-2 h-5 w-5" />
-                                    Like ({likeCount})
+                                    <ThumbsUp className="me-2 h-5 w-5" />
+                                    {t('Like')} ({likeCount})
                                 </Button>
 
                                 <Button
@@ -572,8 +555,8 @@ export default function BlogDetail({ blog }: BlogDetailProps) {
                                             : 'border-gray-300 bg-white text-gray-700 hover:bg-red-50 hover:text-red-600 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200 dark:hover:bg-red-900/20 dark:hover:text-red-400'
                                     } `}
                                 >
-                                    <ThumbsDown className="mr-2 h-5 w-5" />
-                                    Dislike ({dislikeCount})
+                                    <ThumbsDown className="me-2 h-5 w-5" />
+                                    {t('Dislike')} ({dislikeCount})
                                 </Button>
 
                                 <Button
@@ -584,21 +567,21 @@ export default function BlogDetail({ blog }: BlogDetailProps) {
                                 >
                                     {shareStatus === 'copied' ? (
                                         <>
-                                            <Check className="mr-2 h-5 w-5 text-green-600 dark:text-green-400" /> Copied!
+                                            <Check className="me-2 h-5 w-5 text-green-600 dark:text-green-400" /> {t('Copied!')}
                                         </>
                                     ) : shareStatus === 'shared' ? (
                                         <>
-                                            <Check className="mr-2 h-5 w-5 text-green-600 dark:text-green-400" /> Shared!
+                                            <Check className="me-2 h-5 w-5 text-green-600 dark:text-green-400" /> {t('Shared!')}
                                         </>
                                     ) : (
                                         <>
-                                            <Share2 className="mr-2 h-5 w-5" /> Share
+                                            <Share2 className="me-2 h-5 w-5" /> {t('Share')}
                                         </>
                                     )}
                                 </Button>
                                 {user && !isOwner && (
                                     <Button variant="ghost" size="lg" onClick={() => router.get('/reports/create', { type: 'blog', id: blog.id })}>
-                                        Report
+                                        {t('Report')}
                                     </Button>
                                 )}
                             </div>
@@ -607,22 +590,22 @@ export default function BlogDetail({ blog }: BlogDetailProps) {
                         {!user && (
                             <Alert className="mb-6 border-blue-200 bg-blue-50 dark:border-blue-800 dark:bg-blue-900/30">
                                 <AlertDescription className="text-blue-800 dark:text-blue-200">
-                                    Please log in to like, dislike, or comment on this blog.
+                                    {t('Please log in to like, dislike, or comment on this blog.')}
                                 </AlertDescription>
                             </Alert>
                         )}
 
                         <div className="mt-8 border-t pt-6 dark:border-gray-800">
                             <h2 className="mb-4 flex items-center text-2xl font-bold text-gray-900 dark:text-gray-50">
-                                <MessageCircle className="mr-3 h-7 w-7 text-gray-600 dark:text-gray-400" />
-                                Comments ({totalCommentsCount})
+                                <MessageCircle className="me-3 h-7 w-7 text-gray-600 dark:text-gray-400" />
+                                {t('Comments')} ({totalCommentsCount})
                             </h2>
 
                             {user && (
                                 <div className="mb-6 rounded-lg border bg-gray-100 p-4 dark:border-gray-800 dark:bg-gray-900/50">
                                     <form onSubmit={handleCommentSubmit} className="space-y-2">
                                         <Textarea
-                                            placeholder="Add a comment..."
+                                            placeholder={t('Add a comment...')}
                                             value={data.content}
                                             onChange={(e) => setData('content', e.target.value)}
                                             required
@@ -635,7 +618,7 @@ export default function BlogDetail({ blog }: BlogDetailProps) {
                                                 disabled={processing}
                                                 className="bg-blue-600 text-white hover:bg-blue-700 dark:bg-blue-800 dark:hover:bg-blue-700"
                                             >
-                                                {processing ? 'Posting...' : 'Post Comment'}
+                                                {processing ? t('Posting...') : t('Post Comment')}
                                             </Button>
                                         </div>
                                     </form>

@@ -1,0 +1,46 @@
+import { t, timeAgo } from '@/lib/i18n';
+import { cn } from '@/lib/utils';
+import { Award, Check, Mail, Megaphone, MessageSquare, Reply, UserPlus } from 'lucide-react';
+
+export interface NotificationItem {
+    id: string;
+    kind: keyof typeof KINDS;
+    subject: string;
+    actor: string | null;
+    read: boolean;
+    created_at: string;
+}
+
+const KINDS = {
+    comment: { icon: MessageSquare, text: '{actor} commented on "{subject}"' },
+    reply: { icon: Reply, text: '{actor} replied to you on "{subject}"' },
+    group_invite: { icon: Mail, text: '{actor} invited you to the group "{subject}"' },
+    group_request: { icon: UserPlus, text: '{actor} wants to join "{subject}"' },
+    group_joined: { icon: Check, text: 'You are now a member of "{subject}"' },
+    badge: { icon: Award, text: 'You earned the badge "{subject}"' },
+    announcement: { icon: Megaphone, text: 'Announcement: {subject}' },
+};
+
+/** The inside of one notification. The link or menu item around it is up to the caller. */
+export function NotificationRow({ item }: { item: NotificationItem }) {
+    const { icon: Icon, text } = KINDS[item.kind];
+    // Badge titles come from the site itself, everything else was written by people
+    const subject = item.kind === 'badge' ? t(item.subject) : item.subject;
+
+    return (
+        <span className="flex w-full items-start gap-3 text-sm">
+            <Icon className="text-muted-foreground mt-0.5 size-4 shrink-0" aria-hidden />
+            <span className="min-w-0 flex-1">
+                <span className={cn('block break-words', !item.read && 'font-semibold')}>
+                    {t(text, { actor: item.actor ?? t('Someone'), subject })}
+                </span>
+                <span className="text-muted-foreground text-xs">{timeAgo(item.created_at)}</span>
+            </span>
+            {!item.read && (
+                <span className="mt-1.5 size-2 shrink-0 rounded-full bg-blue-600">
+                    <span className="sr-only">{t('Unread')}</span>
+                </span>
+            )}
+        </span>
+    );
+}

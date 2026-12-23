@@ -1,6 +1,7 @@
 import DifficultyBadge from '@/components/arena/difficulty-badge';
 import { Card, CardContent } from '@/components/ui/card';
 import AppLayout from '@/layouts/app-layout';
+import { t } from '@/lib/i18n';
 import { Head, Link } from '@inertiajs/react';
 
 interface ArenaProblem {
@@ -14,18 +15,19 @@ interface ArenaProblem {
 
 export default function ArenaIndex({ problems }: { problems: ArenaProblem[] }) {
     return (
-        <AppLayout breadcrumbs={[{ title: 'Prompt Arena', href: '/arena' }]}>
-            <Head title="Prompt Arena" />
+        <AppLayout breadcrumbs={[{ title: t('Prompt Arena'), href: '/arena' }]}>
+            <Head title={t('Prompt Arena')} />
             <div className="flex flex-col gap-4 p-4">
                 <div>
-                    <h1 className="text-2xl font-bold">Prompt Arena</h1>
+                    <h1 className="text-2xl font-bold">{t('Prompt Arena')}</h1>
                     <p className="text-muted-foreground mt-1 max-w-2xl text-sm">
-                        Solve problems by explaining the solution. The AI writes the code from your prompt alone and never sees the problem, so
-                        whatever you leave out, it leaves out too.
+                        {t(
+                            'Solve problems by explaining the solution. The AI writes the code from your prompt alone and never sees the problem, so whatever you leave out, it leaves out too.',
+                        )}
                     </p>
                 </div>
 
-                {problems.length === 0 && <p className="text-muted-foreground py-8 text-center">No problems yet.</p>}
+                {problems.length === 0 && <p className="text-muted-foreground py-8 text-center">{t('No problems yet.')}</p>}
 
                 <ul className="grid gap-3 md:grid-cols-2">
                     {problems.map((problem) => (
@@ -36,8 +38,10 @@ export default function ArenaIndex({ problems }: { problems: ArenaProblem[] }) {
                                         <div>
                                             <p className="font-medium">{problem.title}</p>
                                             <p className="text-muted-foreground mt-1 text-xs">
-                                                {problem.attempts_count === 0 ? 'Not tried yet' : `Attempts: ${problem.attempts_count}`}
-                                                {problem.best_score !== null && ` · Best score: ${problem.best_score}`}
+                                                {problem.attempts_count === 0
+                                                    ? t('Not tried yet')
+                                                    : t('Attempts: {n}', { n: problem.attempts_count })}
+                                                {problem.best_score !== null && ` · ${t('Best score: {n}', { n: problem.best_score })}`}
                                             </p>
                                         </div>
                                         <DifficultyBadge difficulty={problem.difficulty} />

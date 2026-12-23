@@ -223,3 +223,13 @@
         animation: fadeIn 2s ease forwards;
     }
 }
+
+/* Instrument Sans has no Arabic letters */
+html[lang='ar'] {
+    --font-sans: 'Instrument Sans', 'IBM Plex Sans Arabic', ui-sans-serif, system-ui, sans-serif;
+}
+
+/* Scroll bars and native lists follow the theme */
+html.dark {
+    color-scheme: dark;
+}

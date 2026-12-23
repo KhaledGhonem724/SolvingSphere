@@ -2,6 +2,7 @@ import InputError from '@/components/input-error';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import { t } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import { type ComponentProps, type ReactNode, useId } from 'react';
 
@@ -69,4 +70,4 @@ export function SelectField({ label, error, className, options, empty, onChange,
 /** 'manage_tasks' → 'Manage tasks' */
 export const readable = (value: string) => value.charAt(0).toUpperCase() + value.slice(1).replaceAll('_', ' ');
 
-export const toOptions = (values: string[]): Option[] => values.map((value) => ({ value, label: readable(value) }));
+export const toOptions = (values: string[]): Option[] => values.map((value) => ({ value, label: t(readable(value)) }));

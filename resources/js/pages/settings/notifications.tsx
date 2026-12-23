@@ -1,0 +1,57 @@
+import HeadingSmall from '@/components/heading-small';
+import InputError from '@/components/input-error';
+import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
+import AppLayout from '@/layouts/app-layout';
+import SettingsLayout from '@/layouts/settings/layout';
+import { t } from '@/lib/i18n';
+import { Head, useForm } from '@inertiajs/react';
+import { type FormEvent } from 'react';
+
+const LABELS: Record<string, string> = {
+    comment: 'Comments on my blogs',
+    reply: 'Replies to my comments',
+    group_invite: 'Invitations to groups',
+    group_request: 'Requests to join my groups',
+    group_joined: 'When a group accepts me',
+    badge: 'New badges',
+    announcement: 'Site announcements',
+};
+
+export default function NotificationSettings({ kinds, muted }: { kinds: string[]; muted: string[] }) {
+    const { data, setData, put, processing, errors } = useForm({ muted });
+
+    const submit = (e: FormEvent) => {
+        e.preventDefault();
+        put('/settings/notifications', { preserveScroll: true });
+    };
+
+    return (
+        <AppLayout breadcrumbs={[{ title: t('Notification settings'), href: '/settings/notifications' }]}>
+            <Head title={t('Notification settings')} />
+            <SettingsLayout>
+                <form onSubmit={submit} className="space-y-6">
+                    <HeadingSmall title={t('Notifications')} description={t('Choose what appears in your bell.')} />
+                    <fieldset className="grid gap-3">
+                        <legend className="sr-only">{t('Notify me about')}</legend>
+                        {kinds.map((kind) => (
+                            <label key={kind} className="flex items-center gap-3 text-sm">
+                                <Checkbox
+                                    checked={!data.muted.includes(kind)}
+                                    onCheckedChange={(on) =>
+                                        setData('muted', on ? data.muted.filter((other) => other !== kind) : [...data.muted, kind])
+                                    }
+                                />
+                                {t(LABELS[kind])}
+                            </label>
+                        ))}
+                    </fieldset>
+                    <InputError message={errors.muted} />
+                    <Button type="submit" disabled={processing}>
+                        {t('Save')}
+                    </Button>
+                </form>
+            </SettingsLayout>
+        </AppLayout>
+    );
+}

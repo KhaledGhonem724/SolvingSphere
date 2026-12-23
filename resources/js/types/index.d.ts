@@ -2,6 +2,7 @@ import { LucideIcon } from 'lucide-react';
 import type { Config } from 'ziggy-js';
 
 export interface Auth {
+    /** null for visitors, but only the public pages have those */
     user: User;
     authorities: string[];
 }
@@ -71,6 +72,7 @@ declare module '@inertiajs/core' {
     interface PageProps {
         auth: Auth;
         flash: Flash;
+        unreadNotifications?: number;
     }
 }
 

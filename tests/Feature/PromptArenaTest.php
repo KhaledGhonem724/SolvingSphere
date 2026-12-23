@@ -65,7 +65,7 @@ test('a failure on our side does not count as an attempt', function () {
     } catch (Throwable) {
         // the sync queue used in tests rethrows
     }
-    expect(PromptAttempt::sole()->status)->toBe('error')->and(PromptAttempt::sole()->error)->toContain('not reachable');
+    expect(PromptAttempt::sole()->status)->toBe('error')->and(PromptAttempt::sole()->error)->toContain('switched off');
 
     Queue::fake();
     $this->post('/arena/double/attempts', ['prompt' => $this->prompt])->assertSessionHasNoErrors();

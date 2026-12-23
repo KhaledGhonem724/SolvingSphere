@@ -1,4 +1,5 @@
 import { Input } from '@/components/ui/input';
+import { t } from '@/lib/i18n';
 import { useEffect, useId, useState } from 'react';
 
 interface Suggestion {
@@ -48,8 +49,8 @@ export default function ProblemHandleInput({ value, onChange }: ProblemHandleInp
                 onChange={(e) => onChange(e.target.value)}
                 list={listId}
                 autoComplete="off"
-                aria-label="Problem handle"
-                placeholder="Search by title or handle"
+                aria-label={t('Problem handle')}
+                placeholder={t('Search by title or handle')}
                 className="w-full"
             />
             <datalist id={listId}>

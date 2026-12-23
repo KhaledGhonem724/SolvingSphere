@@ -6,6 +6,7 @@ import AppLayout from '@/layouts/app-layout';
 import { Head, useForm } from '@inertiajs/react';
 import { AlertCircle, ExternalLink, Plus } from 'lucide-react';
 import { useState } from 'react';
+import { t } from '@/lib/i18n';
 
 interface CreateProblemProps {
     errors?: {
@@ -36,23 +37,23 @@ export default function CreateProblem({ errors = {} }: CreateProblemProps) {
 
     const breadcrumbs = [
         {
-            title: 'Problems',
+            title: t('Problems'),
             href: '/problems',
         },
         {
-            title: 'Scrape New Problem',
+            title: t('Scrape New Problem'),
             href: '/problems/create',
         },
     ];
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
-            <Head title="Scrape New Problem" />
+            <Head title={t('Scrape New Problem')} />
             <div className="flex h-full flex-1 flex-col gap-6 rounded-xl p-4">
                 <div>
-                    <h1 className="text-2xl font-bold">Scrape New Problem</h1>
+                    <h1 className="text-2xl font-bold">{t('Scrape New Problem')}</h1>
                     <p className="text-muted-foreground mt-2">
-                        Adds the title, tags, limits and sample tests. The statement stays on HackerEarth, and the problem page links to it.
+                        {t('Adds the title, tags, limits and sample tests. The statement stays on HackerEarth, and the problem page links to it.')}
                     </p>
                 </div>
 
@@ -71,25 +72,25 @@ export default function CreateProblem({ errors = {} }: CreateProblemProps) {
                     <CardHeader>
                         <CardTitle className="flex items-center gap-2">
                             <ExternalLink className="h-5 w-5" />
-                            Instructions
+                            {t('Instructions')}
                         </CardTitle>
                     </CardHeader>
                     <CardContent className="space-y-4">
                         <div>
-                            <h3 className="font-semibold mb-2">How to scrape a problem:</h3>
+                            <h3 className="font-semibold mb-2">{t('How to scrape a problem:')}</h3>
                             <ol className="list-decimal list-inside space-y-2 text-sm text-muted-foreground">
-                                <li>Go to HackerEarth and find the problem you want to add</li>
-                                <li>Copy the problem URL (e.g., https://www.hackerearth.com/practice/.../practice-problems/algorithm/problem-name/)</li>
-                                <li>Paste the URL in the field below</li>
-                                <li>Click "Scrape Problem" to add it to our database</li>
+                                <li>{t('Go to HackerEarth and find the problem you want to add')}</li>
+                                <li>{t('Copy the problem URL (e.g., https://www.hackerearth.com/practice/.../practice-problems/algorithm/problem-name/)')}</li>
+                                <li>{t('Paste the URL in the field below')}</li>
+                                <li>{t('Click "Scrape Problem" to add it to our database')}</li>
                             </ol>
                         </div>
                         
                         <div className="bg-blue-50 p-4 rounded-lg">
-                            <h4 className="font-semibold text-blue-900 mb-2">Supported Platforms:</h4>
+                            <h4 className="font-semibold text-blue-900 mb-2">{t('Supported Platforms:')}</h4>
                             <ul className="text-sm text-blue-800 space-y-1">
-                                <li>• HackerEarth (Primary support)</li>
-                                <li>• More platforms coming soon...</li>
+                                <li>{t('• HackerEarth (Primary support)')}</li>
+                                <li>{t('• More platforms coming soon...')}</li>
                             </ul>
                         </div>
                     </CardContent>
@@ -98,18 +99,18 @@ export default function CreateProblem({ errors = {} }: CreateProblemProps) {
                 {/* Scrape Form */}
                 <Card>
                     <CardHeader>
-                        <CardTitle>Add New Problem</CardTitle>
+                        <CardTitle>{t('Add New Problem')}</CardTitle>
                     </CardHeader>
                     <CardContent>
                         <form onSubmit={handleSubmit} className="space-y-4">
                             <div>
                                 <label htmlFor="problem-url" className="block text-sm font-medium mb-2">
-                                    Problem URL
+                                    {t('Problem URL')}
                                 </label>
                                 <Input
                                     id="problem-url"
                                     type="url"
-                                    placeholder="https://www.hackerearth.com/practice/..."
+                                    placeholder={t('https://www.hackerearth.com/practice/...')}
                                     value={data['problem-url']}
                                     onChange={(e) => handleUrlChange(e.target.value)}
                                     className={`${
@@ -123,12 +124,12 @@ export default function CreateProblem({ errors = {} }: CreateProblemProps) {
                                 />
                                 {data['problem-url'] && !isValidUrl && (
                                     <p className="text-red-600 text-sm mt-1">
-                                        Please enter a valid HackerEarth problem URL
+                                        {t('Please enter a valid HackerEarth problem URL')}
                                     </p>
                                 )}
                                 {data['problem-url'] && isValidUrl && (
                                     <p className="text-green-600 text-sm mt-1">
-                                        Valid URL format detected
+                                        {t('Valid URL format detected')}
                                     </p>
                                 )}
                             </div>
@@ -139,15 +140,15 @@ export default function CreateProblem({ errors = {} }: CreateProblemProps) {
                                     disabled={processing || !isValidUrl || !data['problem-url']}
                                     className="flex-1"
                                 >
-                                    <Plus className="mr-2 h-4 w-4" />
-                                    {processing ? 'Scraping Problem...' : 'Scrape Problem'}
+                                    <Plus className="me-2 h-4 w-4" />
+                                    {processing ? t('Scraping Problem...') : t('Scrape Problem')}
                                 </Button>
                                 <Button 
                                     type="button" 
                                     variant="outline" 
                                     onClick={() => window.history.back()}
                                 >
-                                    Cancel
+                                    {t('Cancel')}
                                 </Button>
                             </div>
                         </form>
@@ -158,13 +159,13 @@ export default function CreateProblem({ errors = {} }: CreateProblemProps) {
                 {data['problem-url'] && isValidUrl && (
                     <Card>
                         <CardHeader>
-                            <CardTitle>Preview</CardTitle>
+                            <CardTitle>{t('Preview')}</CardTitle>
                         </CardHeader>
                         <CardContent>
                             <div className="flex items-center gap-3 p-3 bg-gray-50 rounded-lg">
                                 <ExternalLink className="h-5 w-5 text-blue-500" />
                                 <div>
-                                    <p className="font-medium">Ready to scrape:</p>
+                                    <p className="font-medium">{t('Ready to scrape:')}</p>
                                     <a 
                                         href={data['problem-url']} 
                                         target="_blank" 

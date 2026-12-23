@@ -13,9 +13,11 @@ class Problem extends Model
 {
     use HasFactory;
     
+    public const DIFFICULTIES = ['easy', 'medium', 'hard'];
+
     protected $fillable = ['problem_handle', 'link','website', 
                             'title', 'timelimit', 'memorylimit', 
-                            'statement', 'testcases', 'notes'];
+                            'statement', 'testcases', 'notes', 'difficulty'];
 
     public function tags(): BelongsToMany { 
         return $this->belongsToMany(Tag::class, 'problem_tag', 'problem_id', 'tag_id'); 

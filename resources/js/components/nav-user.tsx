@@ -3,6 +3,7 @@ import { SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar } from '@/c
 import { UserInfo } from '@/components/user-info';
 import { UserMenuContent } from '@/components/user-menu-content';
 import { useIsMobile } from '@/hooks/use-mobile';
+import { t } from '@/lib/i18n';
 import { type SharedData } from '@/types';
 import { Link, usePage } from '@inertiajs/react';
 import { ChevronsUpDown, LogIn, UserPlus } from 'lucide-react';
@@ -17,18 +18,18 @@ export function NavUser() {
         return (
             <SidebarMenu>
                 <SidebarMenuItem>
-                    <SidebarMenuButton asChild tooltip={{ content: 'Log in' }}>
+                    <SidebarMenuButton asChild tooltip={{ content: t('Log in') }}>
                         <Link href="/login">
                             <LogIn />
-                            <span>Log in</span>
+                            <span>{t('Log in')}</span>
                         </Link>
                     </SidebarMenuButton>
                 </SidebarMenuItem>
                 <SidebarMenuItem>
-                    <SidebarMenuButton asChild tooltip={{ content: 'Sign up' }}>
+                    <SidebarMenuButton asChild tooltip={{ content: t('Sign up') }}>
                         <Link href="/register">
                             <UserPlus />
-                            <span>Sign up</span>
+                            <span>{t('Sign up')}</span>
                         </Link>
                     </SidebarMenuButton>
                 </SidebarMenuItem>

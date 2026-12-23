@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Problem;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 use Psr\Http\Message\UriInterface;
@@ -21,7 +22,7 @@ class HackerEarthImporter
         return preg_match(self::URL, strtok($url, '?#') ?: '', $match) ? $match[1] : null;
     }
 
-    /** @return array{problem: array<string, string>, tags: list<string>} */
+    /** @return array{problem: array<string, ?string>, tags: list<string>} */
     public function fetch(string $url): array
     {
         $handle = self::handle($url) ?? throw new RuntimeException('Not a HackerEarth problem link.');
@@ -57,11 +58,26 @@ class HackerEarthImporter
                 'title' => trim($data['title']),
                 'timelimit' => ($data['time_limit'] ?? '?').' Sec',
                 'memorylimit' => ($data['memory_limit'] ?? '?').' MB',
+                'difficulty' => self::difficulty($data),
                 'statement' => '',
                 'testcases' => json_encode($samples, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE),
             ],
             'tags' => self::tags($data['tags'] ?? ''),
         ];
+    }
+
+    /** Their levels run from V-E (very easy) to H. Old problems only have a tag. */
+    public static function difficulty(array $data): ?string
+    {
+        $level = match ($data['level'] ?? null) {
+            'V-E', 'E' => 'easy',
+            'E-M', 'M' => 'medium',
+            'M-H', 'H', 'V-H' => 'hard',
+            default => null,
+        };
+
+        return $level ?? collect(self::tags($data['tags'] ?? ''))->map(fn ($tag) => strtolower($tag))
+            ->first(fn ($tag) => in_array($tag, Problem::DIFFICULTIES, true));
     }
 
     /** @return list<string> without repeats such as "Easy, easy" and their editors' own labels */

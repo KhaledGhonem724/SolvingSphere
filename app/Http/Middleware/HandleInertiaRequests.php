@@ -47,6 +47,7 @@ class HandleInertiaRequests extends Middleware
                 'user' => $request->user(),
                 'authorities' => fn () => $request->user()?->authorityNames() ?? [],
             ],
+            'unreadNotifications' => fn () => $request->user()?->unreadNotifications()->count() ?? 0,
             'flash' => fn () => [
                 'success' => $request->session()->get('success'),
                 'warning' => $request->session()->get('warning'),

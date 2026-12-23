@@ -10,6 +10,7 @@ use Inertia\Inertia;
 
 use App\Services\HackerEarthImporter;
 use App\Support\HtmlSanitizer;
+use App\Support\Like;
 
 use App\Models\Problem;
 use App\Models\Tag;
@@ -22,15 +23,19 @@ class ProblemController extends Controller
         $problems = Problem::query();
 
         if ($request->filled('title')) {
-            $problems->where('title', 'like', '%' . $request->title . '%');
+            Like::any($problems, ['title', 'problem_handle'], $request->string('title'));
         }
 
         if ($request->has('website') && $request->website !== '') {
             $problems->where('website', $request->website);
         }
 
+        if (in_array($request->difficulty, Problem::DIFFICULTIES, true)) {
+            $problems->where('difficulty', $request->difficulty);
+        }
+
         if ($request->filled('tags')) {
-            $tags = $request->input('tags', []);
+            $tags = array_map('intval', (array) $request->input('tags'));
             $matchAll = $request->boolean('match_all_tags');
 
             if ($matchAll) {
@@ -63,13 +68,21 @@ class ProblemController extends Controller
 
         // The list does not show statements or test cases, so they are not loaded
         $problems = $problems
-            ->select(['id', 'problem_handle', 'title', 'website', 'link', 'timelimit', 'memorylimit', 'created_at'])
-            ->with('tags')->latest()->paginate(10)->withQueryString();
+            ->select(['id', 'problem_handle', 'title', 'website', 'link', 'difficulty', 'created_at'])
+            ->with('tags')->latest()->latest('id')->paginate(20)->withQueryString();
 
         return Inertia::render('problems/Index', [
-            'title' => 'Problems',
             'problems' => $problems,
             'allTags' => $allTags,
+            'websites' => Problem::distinct()->orderBy('website')->pluck('website'),
+            'filters' => [
+                'title' => $request->string('title'),
+                'website' => $request->string('website'),
+                'difficulty' => $request->string('difficulty'),
+                'state' => $request->string('state'),
+                'tags' => array_map('intval', (array) $request->input('tags', [])),
+                'match_all_tags' => $request->boolean('match_all_tags'),
+            ],
             'userSubmissions' => $user ? $this->statusByHandle($problems->getCollection(), $user->user_handle) : [],
         ]);
     }
@@ -105,11 +118,8 @@ class ProblemController extends Controller
             return response()->json([]);
         }
 
-        // "!" escapes LIKE wildcards typed by the user
-        $like = '%'.str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $term).'%';
-
         return response()->json(
-            Problem::whereRaw("(problem_handle LIKE ? ESCAPE '!' OR title LIKE ? ESCAPE '!')", [$like, $like])
+            Like::any(Problem::query(), ['problem_handle', 'title'], $term)
                 ->orderBy('title')
                 ->limit(10)
                 ->get(['problem_handle', 'title'])
@@ -170,23 +180,18 @@ class ProblemController extends Controller
 
         $user = Auth::user();
 
-        // Get user's submission status for this problem
-        $userSubmission = null;
-        if ($user) {
-            $userSubmission = Submission::where('owner_id', $user->user_handle)
-                ->where('problem_id', $problem->id)
-                ->select(['id', 'owner_id', 'status', 'result', 'language', 'created_at'])
-                ->with('owner:user_handle,name')
-                ->latest('id')
-                ->first();
-        }
+        $mine = $user
+            ? Submission::where('owner_id', $user->user_handle)->where('problem_id', $problem->id)->latest('id')->limit(10)->get()
+            : collect();
+        $last = $mine->first();
 
         return Inertia::render('problems/Show', [
             'problem' => $problem,
-            'userSubmission' => $userSubmission,
+            'samples' => $problem->sampleTests(),
+            'userSubmission' => $last ? $last->only([
+                'id', 'status', 'result', 'oj_response', 'judge_results', 'language', 'code', 'hint_status',
+            ]) + ['hint' => $last->ai_response] : null,
+            'mySubmissions' => $mine->map->only(['id', 'status', 'result', 'created_at']),
         ]);
-
-
-
     }
 }

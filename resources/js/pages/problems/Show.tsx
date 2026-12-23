@@ -1,381 +1,254 @@
+import { Block } from '@/components/arena/attempt-card';
+import DifficultyBadge from '@/components/arena/difficulty-badge';
+import CodeEditor from '@/components/code-editor';
+import InputError from '@/components/input-error';
+import { HintBox, type JudgedSubmission, OutcomeBadge, SubmissionResult, useJudgeUpdates } from '@/components/submission-result';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import AppLayout from '@/layouts/app-layout';
-import { Head } from '@inertiajs/react';
-import { router } from '@inertiajs/core';
-import { 
-    ExternalLink, 
-    Clock, 
-    HardDrive, 
-    Code, 
-    CheckCircle, 
-    XCircle, 
-    AlertCircle,
-    Play,
-    Eye
-} from 'lucide-react';
-
-// Until the judge is done, the status says more than the result
-const outcome = (submission: { status: string; result: string }) => (submission.status === 'done' ? submission.result : submission.status);
-
-interface Problem {
-    id: number;
-    problem_handle: string;
-    title: string;
-    website: string;
-    link: string;
-    timelimit: string;
-    memorylimit: string;
-    statement: string;
-    testcases: string;
-    notes?: string;
-    created_at: string;
-    tags: Array<{ id: number; name: string }>;
-    submissions_count: number;
-    submissions: Array<{
-        id: number;
-        status: string;
-        result: string;
-        language: string;
-        created_at: string;
-        owner: {
-            user_handle: string;
-            name: string;
-        };
-    }>;
-}
-
-interface UserSubmission {
-    id: number;
-    status: string;
-    result: string;
-    language: string;
-    created_at: string;
-    owner: {
-        user_handle: string;
-        name: string;
-    };
-}
+import { t, timeAgo } from '@/lib/i18n';
+import { topicTags } from '@/lib/problems';
+import { Head, Link, useForm, usePage } from '@inertiajs/react';
+import { ExternalLink, Send } from 'lucide-react';
+import { type FormEvent } from 'react';
 
 interface ShowProblemProps {
-    problem: Problem;
-    userSubmission?: UserSubmission | null;
+    problem: {
+        id: number;
+        problem_handle: string;
+        title: string;
+        website: string;
+        link: string;
+        difficulty: string | null;
+        timelimit: string;
+        memorylimit: string;
+        statement: string;
+        testcases: string;
+        notes: string;
+        tags: Array<{ id: number; name: string }>;
+        submissions: Array<{ id: number; status: string; result: string; created_at: string; owner: { name: string } }>;
+    };
+    samples: Array<{ input: string; output: string }>;
+    userSubmission: (JudgedSubmission & { code: string; language: string }) | null;
+    mySubmissions: Array<{ id: number; status: string; result: string; created_at: string }>;
 }
 
-export default function ShowProblem({ problem, userSubmission }: ShowProblemProps) {
-    const getStatusIcon = (result: string) => {
-        switch (result.toLowerCase()) {
-            case 'succeeded':
-                return <CheckCircle className="h-5 w-5 text-green-600" />;
-            case 'queued':
-            case 'running':
-                return <Clock className="h-5 w-5 text-gray-600" />;
-            case 'failed':
-                return <AlertCircle className="h-5 w-5 text-yellow-600" />;
-            default:
-                return <XCircle className="h-5 w-5 text-red-600" />;
-        }
-    };
-
-    const getStatusColor = (result: string) => {
-        switch (result.toLowerCase()) {
-            case 'succeeded':
-                return 'bg-green-100 text-green-800';
-            case 'queued':
-            case 'running':
-                return 'bg-gray-100 text-gray-800';
-            case 'failed':
-                return 'bg-yellow-100 text-yellow-800';
-            default:
-                return 'bg-red-100 text-red-800';
-        }
-    };
-
-    const formatTimeAgo = (dateString: string) => {
-        const date = new Date(dateString);
-        const now = new Date();
-        const diffInDays = Math.floor((now.getTime() - date.getTime()) / (1000 * 60 * 60 * 24));
-        
-        if (diffInDays === 0) return 'Today';
-        if (diffInDays === 1) return 'Yesterday';
-        return `${diffInDays} days ago`;
-    };
-
-    const parseTestCases = (testcases: string) => {
-        try {
-            return JSON.parse(testcases);
-        } catch {
-            return testcases;
-        }
-    };
-
-    const breadcrumbs = [
-        {
-            title: 'Problems',
-            href: '/problems',
-        },
-        {
-            title: problem.title,
-            href: `/problems/${problem.problem_handle}`,
-        },
-    ];
+export default function ShowProblem({ problem, samples, userSubmission, mySubmissions }: ShowProblemProps) {
+    const { user } = usePage().props.auth;
+    const url = `/problems/${problem.problem_handle}`;
 
     return (
-        <AppLayout breadcrumbs={breadcrumbs}>
-            <Head title={`${problem.title} - Problem Details`} />
-            <div className="flex h-full flex-1 flex-col gap-6 rounded-xl p-4">
-                {/* Problem Header */}
-                <div className="flex items-start justify-between">
-                    <div className="flex-1">
-                        <div className="flex items-center gap-3 mb-2">
-                            <h1 className="text-3xl font-bold">{problem.title}</h1>
-                            {userSubmission && (
-                                <div className="flex items-center gap-2">
-                                    {getStatusIcon(outcome(userSubmission))}
-                                    <span className={`rounded-full px-3 py-1 text-sm font-semibold ${getStatusColor(outcome(userSubmission))}`}>
-                                        {outcome(userSubmission).charAt(0).toUpperCase() + outcome(userSubmission).slice(1)}
-                                    </span>
-                                </div>
-                            )}
-                        </div>
-                        <p className="text-lg text-muted-foreground mb-2">{problem.problem_handle}</p>
-                        
-                        {/* Original Problem Link */}
-                        <div className="mb-4">
-                            <a
-                                href={problem.link}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="inline-flex items-center gap-2 px-3 py-2 bg-blue-50 border border-blue-200 rounded-lg text-blue-700 hover:bg-blue-100 transition-colors text-sm font-medium"
-                            >
-                                <Badge variant="outline" className="border-blue-300 text-blue-700">
-                                    {problem.website}
-                                </Badge>
-                                View Original Problem <ExternalLink className="h-4 w-4" />
-                            </a>
-                        </div>
-                        
-                        {/* Tags */}
-                        <div className="flex flex-wrap gap-2 mb-4">
-                            {problem.tags.map((tag) => (
+        <AppLayout
+            breadcrumbs={[
+                { title: t('Problems'), href: '/problems' },
+                { title: problem.title, href: url },
+            ]}
+        >
+            <Head title={problem.title} />
+            <div className="grid items-start gap-4 p-4 lg:grid-cols-2">
+                <div className="grid min-w-0 gap-4">
+                    <header className="grid gap-3">
+                        <h1 className="text-2xl font-bold">
+                            <bdi>{problem.title}</bdi>
+                        </h1>
+                        <div className="flex flex-wrap items-center gap-2">
+                            {problem.difficulty && <DifficultyBadge difficulty={problem.difficulty} />}
+                            {topicTags(problem).map((tag) => (
                                 <Badge key={tag.id} variant="secondary">
                                     {tag.name}
                                 </Badge>
                             ))}
                         </div>
-                    </div>
-                    
-                    <div className="flex items-center gap-3">
-                        <Button
-                            onClick={() => router.get(`/problems/${problem.problem_handle}/submissions/create`)}
-                            className="bg-green-600 hover:bg-green-700"
-                        >
-                            <Play className="mr-2 h-4 w-4" />
-                            Submit Solution
-                        </Button>
-                        <Button
-                            variant="outline"
-                            onClick={() => router.get('/submissions')}
-                        >
-                            <Eye className="mr-2 h-4 w-4" />
-                            View Submissions
-                        </Button>
-                        <Button variant="ghost" onClick={() => router.get('/reports/create', { type: 'problem', id: problem.id })}>
-                            Report
-                        </Button>
-                    </div>
+                        <div className="text-muted-foreground flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+                            <a
+                                href={problem.link}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="text-foreground flex items-center gap-1 underline"
+                            >
+                                {t('Open on {site}', { site: problem.website })} <ExternalLink className="size-3.5" />
+                            </a>
+                            <span>
+                                {t('Time limit')}: <bdi>{problem.timelimit}</bdi>
+                            </span>
+                            <span>
+                                {t('Memory limit')}: <bdi>{problem.memorylimit}</bdi>
+                            </span>
+                            {user && (
+                                <Link href={`/reports/create?type=problem&id=${problem.id}`} className="hover:underline">
+                                    {t('Report')}
+                                </Link>
+                            )}
+                        </div>
+                    </header>
+
+                    <Card>
+                        <CardHeader>
+                            <CardTitle>{t('The problem')}</CardTitle>
+                        </CardHeader>
+                        <CardContent className="space-y-4">
+                            {problem.statement ? (
+                                <Html>{problem.statement}</Html>
+                            ) : (
+                                <p className="text-sm leading-6">
+                                    {t('Read the statement on {site} using the link above, then write your solution here to run it on the samples.', {
+                                        site: problem.website,
+                                    })}
+                                </p>
+                            )}
+                            {samples.map((sample, index) => (
+                                <div key={index} className="grid gap-3 md:grid-cols-2">
+                                    <Block label={t('Sample input {n}', { n: index + 1 })}>{sample.input}</Block>
+                                    <Block label={t('Sample output {n}', { n: index + 1 })}>{sample.output}</Block>
+                                </div>
+                            ))}
+                            {/* Old problems have their tests as plain text */}
+                            {samples.length === 0 && !['', '[]'].includes(problem.testcases) && (
+                                <Block label={t('Sample tests')}>{problem.testcases}</Block>
+                            )}
+                            {problem.notes && (
+                                <div>
+                                    <h2 className="mb-2 text-sm font-semibold">{t('Notes')}</h2>
+                                    <Html>{problem.notes}</Html>
+                                </div>
+                            )}
+                        </CardContent>
+                    </Card>
+
+                    {problem.submissions.length > 0 && (
+                        <details className="rounded-lg border p-4">
+                            <summary className="cursor-pointer text-sm font-medium">{t('Latest submissions from everyone')}</summary>
+                            <SubmissionRows rows={problem.submissions.map((row) => ({ ...row, name: row.owner.name }))} />
+                        </details>
+                    )}
                 </div>
 
-                <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                    {/* Main Content */}
-                    <div className="lg:col-span-2 space-y-6">
-                        {/* Problem Statement */}
+                <div className="grid min-w-0 gap-4 lg:sticky lg:top-4">
+                    {!user && (
                         <Card>
+                            <CardContent className="flex flex-wrap items-center justify-between gap-3">
+                                <p className="text-sm">{t('Log in to write a solution and run it here.')}</p>
+                                <Button asChild>
+                                    <Link href={`${url}/submissions/create`}>{t('Log in')}</Link>
+                                </Button>
+                            </CardContent>
+                        </Card>
+                    )}
+                    {user && samples.length === 0 && (
+                        <Card>
+                            <CardContent className="text-sm">{t('This problem has no sample tests, so it cannot be judged here.')}</CardContent>
+                        </Card>
+                    )}
+                    {user && samples.length > 0 && (
+                        <Solve key={problem.id} {...{ url, samples, userSubmission }} draftKey={`${user.user_handle}:${problem.problem_handle}`} />
+                    )}
+                    {mySubmissions.length > 0 && (
+                        <Card className="gap-2">
                             <CardHeader>
-                                <CardTitle>Problem Statement</CardTitle>
+                                <CardTitle>{t('Your submissions')}</CardTitle>
                             </CardHeader>
                             <CardContent>
-                                {problem.statement ? (
-                                    <div
-                                        className="prose prose-sm max-w-none whitespace-pre-wrap"
-                                        dangerouslySetInnerHTML={{ __html: problem.statement }}
-                                    />
-                                ) : (
-                                    <p className="text-sm">
-                                        Read the statement on{' '}
-                                        <a href={problem.link} target="_blank" rel="noopener noreferrer" className="text-blue-600 underline">
-                                            {problem.website}
-                                        </a>
-                                        , then submit your solution here to run it on the sample tests.
-                                    </p>
-                                )}
+                                <SubmissionRows rows={mySubmissions} />
                             </CardContent>
                         </Card>
-
-                        {/* Test Cases */}
-                        {problem.testcases && (
-                            <Card>
-                                <CardHeader>
-                                    <CardTitle>Sample Test Cases</CardTitle>
-                                </CardHeader>
-                                <CardContent>
-                                    <div className="space-y-4">
-                                        {typeof parseTestCases(problem.testcases) === 'string' ? (
-                                            <pre className="bg-gray-100 border border-gray-200 p-4 rounded-lg overflow-x-auto text-sm text-gray-800 font-mono">
-                                                {parseTestCases(problem.testcases)}
-                                            </pre>
-                                        ) : (
-                                            <div className="grid gap-4">
-                                                {Array.isArray(parseTestCases(problem.testcases)) ? 
-                                                    parseTestCases(problem.testcases).map((testcase: { input?: string; output?: string }, index: number) => (
-                                                        <div key={index} className="border border-gray-200 rounded-lg p-4 bg-gray-50">
-                                                            <h4 className="font-semibold mb-3 text-gray-900">Test Case {index + 1}</h4>
-                                                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                                                <div>
-                                                                    <p className="font-medium text-sm mb-2 text-gray-700">Input:</p>
-                                                                    <pre className="bg-white border border-gray-200 p-3 rounded text-sm text-gray-800 font-mono overflow-x-auto">
-                                                                        {testcase.input || '(empty)'}
-                                                                    </pre>
-                                                                </div>
-                                                                <div>
-                                                                    <p className="font-medium text-sm mb-2 text-gray-700">Output:</p>
-                                                                    <pre className="bg-white border border-gray-200 p-3 rounded text-sm text-gray-800 font-mono overflow-x-auto">
-                                                                        {testcase.output || 'N/A'}
-                                                                    </pre>
-                                                                </div>
-                                                            </div>
-                                                        </div>
-                                                    )) : (
-                                                        <pre className="bg-gray-100 border border-gray-200 p-4 rounded-lg overflow-x-auto text-sm text-gray-800 font-mono">
-                                                            {JSON.stringify(parseTestCases(problem.testcases), null, 2)}
-                                                        </pre>
-                                                    )
-                                                }
-                                            </div>
-                                        )}
-                                    </div>
-                                </CardContent>
-                            </Card>
-                        )}
-
-                        {/* Notes */}
-                        {problem.notes && (
-                            <Card>
-                                <CardHeader>
-                                    <CardTitle>Notes</CardTitle>
-                                </CardHeader>
-                                <CardContent>
-                                    <div 
-                                        className="prose prose-sm max-w-none whitespace-pre-wrap"
-                                        dangerouslySetInnerHTML={{ __html: problem.notes }}
-                                    />
-                                </CardContent>
-                            </Card>
-                        )}
-                    </div>
-
-                    {/* Sidebar */}
-                    <div className="space-y-6">
-                        {/* Problem Info */}
-                        <Card>
-                            <CardHeader>
-                                <CardTitle>Problem Information</CardTitle>
-                            </CardHeader>
-                            <CardContent className="space-y-4">
-                                <div className="space-y-3">
-                                    <div className="flex items-center gap-3">
-                                        <Clock className="h-4 w-4 text-muted-foreground" />
-                                        <span className="text-sm">
-                                            <strong>Time Limit:</strong> {problem.timelimit}
-                                        </span>
-                                    </div>
-                                    <div className="flex items-center gap-3">
-                                        <HardDrive className="h-4 w-4 text-muted-foreground" />
-                                        <span className="text-sm">
-                                            <strong>Memory Limit:</strong> {problem.memorylimit}
-                                        </span>
-                                    </div>
-                                    <div className="flex items-center gap-3">
-                                        <Code className="h-4 w-4 text-muted-foreground" />
-                                        <span className="text-sm">
-                                            <strong>Added:</strong> {formatTimeAgo(problem.created_at)}
-                                        </span>
-                                    </div>
-                                </div>
-                            </CardContent>
-                        </Card>
-
-                        {/* User Status */}
-                        {userSubmission && (
-                            <Card>
-                                <CardHeader>
-                                    <CardTitle>Your Status</CardTitle>
-                                </CardHeader>
-                                <CardContent className="space-y-3">
-                                    <div className="flex items-center gap-3">
-                                        {getStatusIcon(outcome(userSubmission))}
-                                        <span className="font-medium">
-                                            {outcome(userSubmission).charAt(0).toUpperCase() + outcome(userSubmission).slice(1)}
-                                        </span>
-                                    </div>
-                                    <div className="text-sm text-muted-foreground">
-                                        <p>Language: <strong>{userSubmission.language}</strong></p>
-                                        <p>Last attempt: {formatTimeAgo(userSubmission.created_at)}</p>
-                                    </div>
-                                    <Button 
-                                        size="sm" 
-                                        variant="outline" 
-                                        className="w-full"
-                                        onClick={() => router.get(`/submissions/${userSubmission.id}`)}
-                                    >
-                                        View Submission
-                                    </Button>
-                                </CardContent>
-                            </Card>
-                        )}
-
-                        {/* Recent Submissions */}
-                        {problem.submissions && problem.submissions.length > 0 && (
-                            <Card>
-                                <CardHeader>
-                                    <CardTitle>Recent Submissions</CardTitle>
-                                </CardHeader>
-                                <CardContent>
-                                    <div className="space-y-3">
-                                        {problem.submissions.map((submission) => (
-                                            <div key={submission.id} className="flex items-center justify-between p-2 rounded-lg bg-gray-50">
-                                                <div>
-                                                    <p className="text-sm font-medium">{submission.owner.user_handle}</p>
-                                                    <p className="text-xs text-muted-foreground">{submission.language}</p>
-                                                </div>
-                                                <div className="text-right">
-                                                    <span className={`px-2 py-1 rounded-full text-xs ${getStatusColor(outcome(submission))}`}>
-                                                        {outcome(submission)}
-                                                    </span>
-                                                    <p className="text-xs text-muted-foreground mt-1">
-                                                        {formatTimeAgo(submission.created_at)}
-                                                    </p>
-                                                </div>
-                                            </div>
-                                        ))}
-                                        {problem.submissions_count > problem.submissions.length && (
-                                            <Button 
-                                                size="sm" 
-                                                variant="outline" 
-                                                className="w-full"
-                                                onClick={() => router.get('/submissions')}
-                                            >
-                                                View All Submissions ({problem.submissions_count})
-                                            </Button>
-                                        )}
-                                    </div>
-                                </CardContent>
-                            </Card>
-                        )}
-                    </div>
+                    )}
                 </div>
             </div>
         </AppLayout>
     );
-} 
+}
+
+type SolveProps = Pick<ShowProblemProps, 'samples' | 'userSubmission'> & { url: string; draftKey: string };
+
+function Solve({ url, samples, userSubmission, draftKey }: SolveProps) {
+    const storageKey = `draft:${draftKey}`;
+    const { data, setData, post, processing, errors } = useForm({
+        code: localStorage.getItem(storageKey) ?? userSubmission?.code ?? '',
+        language: 'python',
+    });
+    // Not a form field, but the server can complain about it
+    const problemError = (errors as Record<string, string>).problem_handle;
+    useJudgeUpdates(userSubmission, ['userSubmission', 'mySubmissions']);
+
+    const write = (code: string) => {
+        setData('code', code);
+        try {
+            localStorage.setItem(storageKey, code);
+        } catch {
+            // Storage is full or blocked: the draft is only a convenience
+        }
+    };
+
+    const submit = (e: FormEvent) => {
+        e.preventDefault();
+        post(`${url}/submissions/create`, { preserveScroll: true, onSuccess: () => localStorage.removeItem(storageKey) });
+    };
+
+    return (
+        <>
+            <Card className="gap-3">
+                <CardHeader>
+                    <CardTitle>{t('Your solution')}</CardTitle>
+                    <p className="text-muted-foreground text-sm">
+                        {t('Python only, with the standard library. It runs on the samples of this problem.')}
+                    </p>
+                </CardHeader>
+                <CardContent>
+                    <form onSubmit={submit} className="grid gap-3">
+                        <CodeEditor label={t('Your solution')} value={data.code} onChange={write} />
+                        <InputError message={errors.code ?? errors.language ?? problemError} />
+                        <Button type="submit" disabled={processing || !data.code.trim()} className="justify-self-end">
+                            <Send className="rtl:-scale-x-100" />
+                            {processing ? t('Submitting') : t('Submit solution')}
+                        </Button>
+                    </form>
+                </CardContent>
+            </Card>
+            {userSubmission && (
+                <Card className="gap-3">
+                    <CardHeader>
+                        <CardTitle>{t('Result of your last submission')}</CardTitle>
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                        <SubmissionResult submission={userSubmission} samples={samples} />
+                        {/* A right answer needs no hint */}
+                        {(userSubmission.result !== 'succeeded' || userSubmission.hint) && (
+                            <div className="space-y-2 border-t pt-4">
+                                <h2 className="text-sm font-semibold">{t('AI hint')}</h2>
+                                <HintBox key={userSubmission.id} submission={userSubmission} />
+                            </div>
+                        )}
+                    </CardContent>
+                </Card>
+            )}
+        </>
+    );
+}
+
+/** HTML that the server has already made safe. */
+function Html({ children }: { children: string }) {
+    return (
+        <div
+            dir="auto"
+            className="prose prose-sm dark:prose-invert max-w-none overflow-x-auto text-sm leading-6 whitespace-pre-wrap"
+            dangerouslySetInnerHTML={{ __html: children }}
+        />
+    );
+}
+
+function SubmissionRows({ rows }: { rows: Array<{ id: number; status: string; result: string; created_at: string; name?: string }> }) {
+    return (
+        <ul className="mt-2 divide-y text-sm">
+            {rows.map((row) => (
+                <li key={row.id}>
+                    <Link href={`/submissions/${row.id}`} className="hover:bg-accent flex items-center justify-between gap-3 rounded-md px-2 py-2">
+                        <OutcomeBadge submission={row} />
+                        {row.name && <bdi className="flex-1 truncate">{row.name}</bdi>}
+                        <span className="text-muted-foreground text-xs">{timeAgo(row.created_at)}</span>
+                    </Link>
+                </li>
+            ))}
+        </ul>
+    );
+}

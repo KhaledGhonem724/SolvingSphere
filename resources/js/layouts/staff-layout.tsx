@@ -73,7 +73,7 @@ export function DataTable({ columns, children, empty }: { columns: string[]; chi
         <div className="overflow-x-auto rounded-lg border">
             <table className="w-full text-sm [&_td]:px-4 [&_td]:py-2 [&_tr]:border-t">
                 <thead className="bg-muted/50">
-                    <tr className="!border-t-0 text-left">
+                    <tr className="!border-t-0 text-start">
                         {columns.map((column) => (
                             <th key={column} scope="col" className="px-4 py-2 font-medium whitespace-nowrap">
                                 {column}

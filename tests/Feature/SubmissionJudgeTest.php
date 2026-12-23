@@ -89,7 +89,7 @@ test('a broken sandbox marks the submission as an error', function () {
 });
 
 test('the submit page opens from a problem', function () {
-    $this->get('/problems/add-two/submissions/create')->assertInertia(fn ($page) => $page->where('problemHandle', 'add-two'));
+    $this->get('/problems/add-two/submissions/create')->assertRedirect('/problems/add-two');
 });
 
 test('a hint uses the code and the failed sample, and is written once', function () {

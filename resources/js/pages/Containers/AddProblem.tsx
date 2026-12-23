@@ -4,6 +4,7 @@ import { type SharedData } from '@/types';
 import ProblemHandleInput from '@/components/problem-handle-input';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { t } from '@/lib/i18n';
 
 interface PageProps extends SharedData {
   sheet: {
@@ -42,13 +43,13 @@ export default function AddProblem() {
   };
 
   return (
-    <AppLayout breadcrumbs={[{ title: 'Add Problems', href: `/sheet/${sheet.id}/add-problem` }]}>
-      <Head title="Add Problems to Sheet" />
+    <AppLayout breadcrumbs={[{ title: t('Add Problems'), href: `/sheet/${sheet.id}/add-problem` }]}>
+      <Head title={t('Add Problems to Sheet')} />
 
       <form onSubmit={handleSubmit} className="p-4 space-y-4">
         <Card>
           <CardHeader>
-            <CardTitle>Add Problems to "{sheet.title}"</CardTitle>
+            <CardTitle>{t('Add problems to {name}', { name: sheet.title })}</CardTitle>
           </CardHeader>
 
           <CardContent className="space-y-3">
@@ -61,14 +62,14 @@ export default function AddProblem() {
                     onClick={() => removeField(index)}
                     variant="destructive"
                   >
-                    Remove
+                    {t('Remove')}
                   </Button>
                 )}
               </div>
             ))}
 
             <Button type="button" onClick={addField} variant="secondary">
-              Add Another Handle
+              {t('Add Another Handle')}
             </Button>
 
             {errors.problem_handles && (
@@ -76,7 +77,7 @@ export default function AddProblem() {
             )}
 
             <Button type="submit" disabled={processing}>
-              Submit
+              {t('Submit')}
             </Button>
           </CardContent>
         </Card>

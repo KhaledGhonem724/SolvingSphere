@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Submissions;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 
 use App\Jobs\JudgeSubmission;
@@ -86,14 +87,10 @@ class SubmissionController extends Controller
         return Inertia::render('submissions/Create');
     }
 
-    public function create($problem_handle)
+    /** The problem page has the editor. */
+    public function create(Problem $problem)
     {
-        $problem = Problem::where('problem_handle', $problem_handle)->firstOrFail();
-
-        return Inertia::render('submissions/Create', [
-            'problemHandle' => $problem->problem_handle,
-            'problem' => $problem->only(['title']) + ['samples' => $problem->sampleTests()],
-        ]);
+        return to_route('problems.show', $problem);
     }
 
     public function general_store(Request $request)
@@ -104,21 +101,29 @@ class SubmissionController extends Controller
             return back()->withErrors(['problem_handle' => 'Problem does not exist in the database.']);
         }
 
-        return $this->store($request, $problem_handle);
+        $submission = $this->submit($request, Problem::where('problem_handle', $problem_handle)->firstOrFail());
+
+        return to_route('submissions.show', $submission->id);
+    }
+
+    // From the problem page, which shows the result next to the code
+    public function store(Request $request, Problem $problem)
+    {
+        $this->submit($request, $problem);
+
+        return to_route('problems.show', $problem);
     }
 
     // Store a new submission; the judge runs it in the background
-    public function store(Request $request, $problem_handle)
+    private function submit(Request $request, Problem $problem): Submission
     {
         $validated = $request->validate([
             'code' => 'required|string|max:65000',
             'language' => 'required|in:python',
         ], ['language.in' => 'Only Python can be judged for now.']);
 
-        $problem = Problem::where('problem_handle', $problem_handle)->firstOrFail();
-
         if ($problem->sampleTests() === []) {
-            return back()->withErrors(['problem_handle' => 'This problem has no sample tests, so it cannot be judged here.']);
+            throw ValidationException::withMessages(['problem_handle' => 'This problem has no sample tests, so it cannot be judged here.']);
         }
 
         $submission = $problem->submissions()->create($validated + [
@@ -129,7 +134,7 @@ class SubmissionController extends Controller
 
         JudgeSubmission::dispatch($submission);
 
-        return redirect()->route('submissions.show', $submission->id);
+        return $submission;
     }
 
     // Show a single submission

@@ -5,8 +5,10 @@ namespace App\Http\Controllers\Groups;
 use App\Http\Controllers\Controller;
 use App\Models\Group;
 use App\Models\User;
+use App\Notifications\SiteNotification;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Validation\Rule;
 
 class GroupMemberController extends Controller
@@ -24,6 +26,11 @@ class GroupMemberController extends Controller
 
         $new = $status === 'invited' || $group->membership === 'open' ? 'active' : 'requested';
         $group->people()->syncWithoutDetaching([$user->user_handle => ['status' => $new]]);
+
+        if ($new === 'requested') {
+            $admins = $group->members()->wherePivot('role', 'admin')->get();
+            Notification::send($admins, new SiteNotification('group_request', $group->name, "/groups/{$group->id}", $user));
+        }
 
         return back()->with('success', $new === 'active' ? 'You joined the group.' : 'Your request was sent to the group admins.');
     }
@@ -53,6 +60,7 @@ class GroupMemberController extends Controller
 
         // Inviting someone who asked to join accepts the request
         $group->people()->syncWithoutDetaching([$handle => ['status' => $status === 'requested' ? 'active' : 'invited']]);
+        User::findOrFail($handle)->notify($this->news($status === 'requested' ? 'group_joined' : 'group_invite', $request, $group));
 
         return back()->with('success', $status === 'requested' ? 'Request accepted.' : 'Invitation sent.');
     }
@@ -66,6 +74,7 @@ class GroupMemberController extends Controller
         if ($action === 'approve') {
             abort_unless($status === 'requested', 422);
             $group->people()->updateExistingPivot($user, ['status' => 'active']);
+            $user->notify($this->news('group_joined', $request, $group));
         } else {
             abort_unless($group->owner_id === $request->user()->user_handle && $group->owner_id !== $user->user_handle, 403);
             abort_unless($status === 'active', 422);
@@ -113,6 +122,11 @@ class GroupMemberController extends Controller
         $group->{$type}()->detach($id);
 
         return back()->with('success', 'Removed from the group.');
+    }
+
+    private function news(string $kind, Request $request, Group $group): SiteNotification
+    {
+        return new SiteNotification($kind, $group->name, "/groups/{$group->id}", $request->user());
     }
 
     private function statusOf(Group $group, string $handle): ?string

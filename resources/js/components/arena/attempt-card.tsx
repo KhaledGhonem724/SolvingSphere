@@ -1,4 +1,5 @@
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { t } from '@/lib/i18n';
 import { Check, LoaderCircle, X } from 'lucide-react';
 
 export interface Sample {
@@ -49,12 +50,16 @@ export default function AttemptCard({ attempt, samples, open }: { attempt: Attem
     return (
         <Card className="gap-3 py-4">
             <CardHeader className="flex flex-row items-center justify-between px-4">
-                <CardTitle className="text-base">Attempt {attempt.number}</CardTitle>
+                <CardTitle className="text-base">{t('Attempt {n}', { n: attempt.number })}</CardTitle>
                 <span className="text-sm font-semibold" role="status">
                     {busy && (
                         <span className="text-muted-foreground flex items-center gap-2 font-normal">
                             <LoaderCircle className="h-4 w-4 animate-spin" />
-                            {attempt.status === 'queued' ? 'Waiting in the queue' : attempt.code ? 'Running the tests' : 'The AI is writing code'}
+                            {attempt.status === 'queued'
+                                ? t('Waiting in the queue')
+                                : attempt.code
+                                  ? t('Running the tests')
+                                  : t('The AI is writing code')}
                         </span>
                     )}
                     {attempt.status === 'done' && `${attempt.score} / 100`}
@@ -62,20 +67,23 @@ export default function AttemptCard({ attempt, samples, open }: { attempt: Attem
             </CardHeader>
             <CardContent className="space-y-4 px-4">
                 {attempt.status === 'error' && (
-                    <p className="text-sm text-red-600">{attempt.error} This attempt does not count, so you can try again.</p>
+                    <p className="text-sm text-red-600">
+                        {t(attempt.error ?? '')} {t('This attempt does not count, so you can try again.')}
+                    </p>
                 )}
 
                 {attempt.status === 'done' && (
                     <>
                         <p className="text-sm">
-                            Passed {attempt.passed} of {attempt.total} tests
-                            {hidden.length > 0 && ` (hidden: ${hidden.filter((result) => result.passed).length} of ${hidden.length})`}
+                            {t('Tests passed: {n} of {total}', { n: attempt.passed, total: attempt.total })}
+                            {hidden.length > 0 &&
+                                ` (${t('hidden: {n} of {total}', { n: hidden.filter((result) => result.passed).length, total: hidden.length })})`}
                         </p>
                         <div className="flex flex-wrap gap-1">
                             {attempt.results?.map((result, index) => (
                                 <span
                                     key={index}
-                                    title={`${result.sample ? 'Sample' : 'Hidden'} test ${index + 1}: ${result.passed ? 'passed' : 'failed'}`}
+                                    title={`${index + 1}: ${result.sample ? t('Sample test') : t('Hidden test')}, ${result.passed ? t('Passed') : t('Failed')}`}
                                     className={`rounded p-1 ${result.passed ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}`}
                                 >
                                     {result.passed ? <Check className="h-3 w-3" /> : <X className="h-3 w-3" />}
@@ -86,7 +94,7 @@ export default function AttemptCard({ attempt, samples, open }: { attempt: Attem
                             <dl className="text-muted-foreground flex flex-wrap gap-x-4 gap-y-1 text-xs">
                                 {PARTS.map(([key, label, max]) => (
                                     <div key={key} className="flex gap-1">
-                                        <dt>{label}:</dt>
+                                        <dt>{t(label)}:</dt>
                                         <dd>
                                             {attempt.score_parts?.[key]}/{max}
                                         </dd>
@@ -96,28 +104,28 @@ export default function AttemptCard({ attempt, samples, open }: { attempt: Attem
                         )}
                         {failedSample >= 0 && samples[failedSample] && (
                             <div className="grid gap-3 md:grid-cols-3">
-                                <Block label="Failed input">{samples[failedSample].input}</Block>
-                                <Block label="Expected">{samples[failedSample].expected}</Block>
-                                <Block label="Your program">
-                                    {attempt.results?.[failedSample].error ?? (attempt.results?.[failedSample].output || '(no output)')}
+                                <Block label={t('Failed input')}>{samples[failedSample].input}</Block>
+                                <Block label={t('Expected')}>{samples[failedSample].expected}</Block>
+                                <Block label={t('Your program')}>
+                                    {attempt.results?.[failedSample].error ?? (attempt.results?.[failedSample].output || t('(no output)'))}
                                 </Block>
                             </div>
                         )}
                         {failedSample < 0 && attempt.passed < attempt.total && (
                             <p className="text-sm">
-                                The samples pass but a hidden test fails. Which rule or special case is missing from your prompt?
+                                {t('The samples pass but a hidden test fails. Which rule or special case is missing from your prompt?')}
                             </p>
                         )}
                     </>
                 )}
 
                 <details open={open}>
-                    <summary className="cursor-pointer text-sm font-medium">Prompt and code</summary>
+                    <summary className="cursor-pointer text-sm font-medium">{t('Prompt and code')}</summary>
                     <div className="mt-3 space-y-3">
                         <p dir="auto" className="text-sm whitespace-pre-wrap">
                             {attempt.prompt}
                         </p>
-                        {attempt.code && <Block label={`Written by ${attempt.model}`}>{attempt.code}</Block>}
+                        {attempt.code && <Block label={t('Written by {name}', { name: attempt.model ?? '' })}>{attempt.code}</Block>}
                     </div>
                 </details>
             </CardContent>

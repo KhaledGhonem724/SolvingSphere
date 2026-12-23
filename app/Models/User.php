@@ -22,7 +22,7 @@ class User extends Authenticatable
         'linkedin_url', 'github_url', 'portfolio_url',
         'last_active_at', 'previous_active_at',
         'current_streak','max_streak','solved_problems',
-        'social_score', 'technical_score',
+        'social_score', 'technical_score', 'muted_notifications',
     ];
     protected $hidden = [
         'password', 'remember_token',
@@ -36,6 +36,7 @@ class User extends Authenticatable
             'password' => 'hashed',
             'last_active_at' => 'datetime',
             'previous_active_at' => 'datetime',
+            'muted_notifications' => 'array',
         ];
     }
 

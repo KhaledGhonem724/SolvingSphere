@@ -5,6 +5,7 @@ import AppLayout from '@/layouts/app-layout';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { t } from '@/lib/i18n';
 
 // ---------- List Page ----------
 type Sheet = {
@@ -32,13 +33,13 @@ export default function SheetPage({ sheets, authHandle }: IndexProps) {
   });
 
   return (
-    <AppLayout breadcrumbs={[{ title: 'Sheet', href: '/sheet' }]}>  
-      <Head title="All Sheets" />
+    <AppLayout breadcrumbs={[{ title: t('Sheets'), href: '/sheet' }]}>  
+      <Head title={t('All Sheets')} />
       <div className="p-4 space-y-4">
         <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
           <Input
             type="text"
-            placeholder="Search sheets..."
+            placeholder={t('Search sheets...')}
             value={search}
             onChange={e => setSearch(e.target.value)}
             className="w-full max-w-md"
@@ -46,7 +47,7 @@ export default function SheetPage({ sheets, authHandle }: IndexProps) {
 
           <div className="flex flex-col sm:flex-row items-start sm:items-center gap-2 sm:gap-4 w-full sm:w-auto">
             <div className="flex items-center gap-2 text-sm">
-              <span>Show only my sheets</span>
+              <span>{t('Show only my sheets')}</span>
               <button
                 onClick={() => setOnlyMine(!onlyMine)}
                 className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors duration-300 ${
@@ -55,14 +56,14 @@ export default function SheetPage({ sheets, authHandle }: IndexProps) {
               >
                 <span
                   className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform duration-300 ${
-                    onlyMine ? 'translate-x-6' : 'translate-x-1'
+                    onlyMine ? 'translate-x-6 rtl:-translate-x-6' : 'translate-x-1 rtl:-translate-x-1'
                   }`}
                 />
               </button>
             </div>
 
             <Link href={route('sheet.create')} className="w-full sm:w-auto">
-              <Button className="w-full sm:w-auto">Create Sheet</Button>
+              <Button className="w-full sm:w-auto">{t('Create Sheet')}</Button>
             </Link>
           </div>
         </div>
@@ -74,17 +75,17 @@ export default function SheetPage({ sheets, authHandle }: IndexProps) {
                 <CardTitle>{sheet.title}</CardTitle>
               </CardHeader>
               <CardContent>
-                <p>{sheet.problems_count} problems</p>
+                <p>{t('Problems: {n}', { n: sheet.problems_count })}</p>
                 {sheet.visibility === 'public' ? (
                   <>
                     <Link
                       href={route('sheet.show', sheet.id)}
                       className="text-blue-500 hover:underline mt-2 inline-block"
                     >
-                      View Sheet
+                      {t('View Sheet')}
                     </Link>
                     <div className="text-sm text-gray-500 mt-1">
-                      Link:{' '}
+                      {t('Link:')}{' '}
                       <span className="break-all">
                         {`${window.location.origin}/sheet/${sheet.id}`}
                       </span>
@@ -96,10 +97,10 @@ export default function SheetPage({ sheets, authHandle }: IndexProps) {
                       href={route('sheet.shared', { token: sheet.share_token })}
                       className="text-blue-500 hover:underline mt-2 inline-block"
                     >
-                      View Sheet
+                      {t('View Sheet')}
                     </Link>
                     <div className="text-sm text-gray-500 mt-1">
-                      Private Link:{' '}
+                      {t('Private Link:')}{' '}
                       <span className="break-all">
                         {`${window.location.origin}/sheet/shared/${sheet.share_token}`}
                       </span>

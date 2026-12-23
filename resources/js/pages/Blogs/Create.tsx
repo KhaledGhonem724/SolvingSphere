@@ -5,6 +5,8 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import AppSidebarLayout from '@/layouts/app/app-sidebar-layout';
+import { BLOG_TYPES } from '@/lib/blog-types';
+import { t } from '@/lib/i18n';
 import { Head, useForm } from '@inertiajs/react';
 import Tagify from '@yaireo/tagify';
 import '@yaireo/tagify/dist/tagify.css';
@@ -49,7 +51,7 @@ export default function CreateBlog({ tags }: CreateBlogProps) {
                     enabled: 0,
                     closeOnSelect: false,
                 },
-                placeholder: 'Add tags',
+                placeholder: t('Add tags'),
             });
 
             // Add event listener to update form data when tags change
@@ -85,34 +87,34 @@ export default function CreateBlog({ tags }: CreateBlogProps) {
     return (
         <AppSidebarLayout>
             <div className="container mx-auto px-4 py-8">
-                <Head title="Create New Blog" />
+                <Head title={t('Create New Blog')} />
 
                 <Card className="mx-auto max-w-2xl">
                     <CardHeader>
-                        <CardTitle>Create a New Blog</CardTitle>
+                        <CardTitle>{t('Create a New Blog')}</CardTitle>
                     </CardHeader>
 
                     <CardContent>
                         <form onSubmit={handleSubmit} className="space-y-6">
                             <div>
-                                <Label htmlFor="title">Title</Label>
+                                <Label htmlFor="title">{t('Title')}</Label>
                                 <Input
                                     id="title"
                                     value={data.title}
                                     onChange={(e) => setData('title', e.target.value)}
-                                    placeholder="Enter blog title"
+                                    placeholder={t('Enter blog title')}
                                     required
                                 />
                                 {errors.title && <p className="mt-1 text-sm text-red-500">{errors.title}</p>}
                             </div>
 
                             <div>
-                                <Label htmlFor="content">Content</Label>
+                                <Label htmlFor="content">{t('Content')}</Label>
                                 <Textarea
                                     id="content"
                                     value={data.content}
                                     onChange={(e) => setData('content', e.target.value)}
-                                    placeholder="Write your blog content here..."
+                                    placeholder={t('Write your blog content here...')}
                                     rows={6}
                                     required
                                 />
@@ -120,15 +122,15 @@ export default function CreateBlog({ tags }: CreateBlogProps) {
                             </div>
 
                             <div>
-                                <Label>Blog Type</Label>
+                                <Label>{t('Blog Type')}</Label>
                                 <Select value={data.blog_type} onValueChange={(value) => setData('blog_type', value)}>
                                     <SelectTrigger>
-                                        <SelectValue placeholder="Select blog type" />
+                                        <SelectValue placeholder={t('Select blog type')} />
                                     </SelectTrigger>
                                     <SelectContent>
                                         {blogTypes.map((type) => (
                                             <SelectItem key={type} value={type}>
-                                                {type}
+                                                {t(BLOG_TYPES[type] ?? type)}
                                             </SelectItem>
                                         ))}
                                     </SelectContent>
@@ -137,13 +139,13 @@ export default function CreateBlog({ tags }: CreateBlogProps) {
                             </div>
 
                             <div>
-                                <Label htmlFor="tags">Tags</Label>
-                                <Input id="tags" ref={tagInputRef} placeholder="Add tags" />
+                                <Label htmlFor="tags">{t('Tags')}</Label>
+                                <Input id="tags" ref={tagInputRef} placeholder={t(t('Add tags'))} />
                                 {errors.tags && <p className="mt-1 text-sm text-red-500">{errors.tags}</p>}
                             </div>
 
                             <Button type="submit" disabled={processing} className="w-full">
-                                {processing ? 'Publishing...' : 'Publish Blog'}
+                                {processing ? t('Publishing...') : t('Publish Blog')}
                             </Button>
                         </form>
                     </CardContent>

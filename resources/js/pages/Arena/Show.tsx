@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Textarea } from '@/components/ui/textarea';
 import AppLayout from '@/layouts/app-layout';
+import { t } from '@/lib/i18n';
 import { router } from '@inertiajs/core';
 import { Head, useForm } from '@inertiajs/react';
 import { useEffect } from 'react';
@@ -34,11 +35,11 @@ export default function ArenaShow({ problem, attempts, attemptsLeft }: ShowProps
     return (
         <AppLayout
             breadcrumbs={[
-                { title: 'Prompt Arena', href: '/arena' },
+                { title: t('Prompt Arena'), href: '/arena' },
                 { title: problem.title, href: `/arena/${problem.slug}` },
             ]}
         >
-            <Head title={`${problem.title} - Prompt Arena`} />
+            <Head title={`${problem.title} - ${t('Prompt Arena')}`} />
             <div className="grid gap-4 p-4 lg:grid-cols-2">
                 <div className="min-w-0 space-y-4">
                     <Card>
@@ -49,11 +50,13 @@ export default function ArenaShow({ problem, attempts, attemptsLeft }: ShowProps
                             <DifficultyBadge difficulty={problem.difficulty} />
                         </CardHeader>
                         <CardContent className="space-y-4">
-                            <p className="text-sm leading-6 whitespace-pre-wrap">{problem.statement}</p>
+                            <p dir="auto" className="text-sm leading-6 whitespace-pre-wrap">
+                                {problem.statement}
+                            </p>
                             {problem.samples.map((sample, index) => (
                                 <div key={index} className="grid gap-3 md:grid-cols-2">
-                                    <Block label={`Sample input ${index + 1}`}>{sample.input}</Block>
-                                    <Block label={`Sample output ${index + 1}`}>{sample.expected}</Block>
+                                    <Block label={t('Sample input {n}', { n: index + 1 })}>{sample.input}</Block>
+                                    <Block label={t('Sample output {n}', { n: index + 1 })}>{sample.expected}</Block>
                                 </div>
                             ))}
                         </CardContent>
@@ -64,10 +67,10 @@ export default function ArenaShow({ problem, attempts, attemptsLeft }: ShowProps
                     <Card>
                         <CardHeader>
                             <CardTitle className="text-lg">
-                                <label htmlFor="prompt">Your prompt</label>
+                                <label htmlFor="prompt">{t('Your prompt')}</label>
                             </CardTitle>
                             <p className="text-muted-foreground text-sm">
-                                The AI does not see the problem. Tell it the input format, the steps, the special cases and what to print.
+                                {t('The AI does not see the problem. Tell it the input format, the steps, the special cases and what to print.')}
                             </p>
                         </CardHeader>
                         <CardContent>
@@ -84,15 +87,16 @@ export default function ArenaShow({ problem, attempts, attemptsLeft }: ShowProps
                                 />
                                 {errors.prompt && (
                                     <p role="alert" className="text-sm text-red-600">
-                                        {errors.prompt}
+                                        {t(errors.prompt)}
                                     </p>
                                 )}
                                 <div className="flex items-center justify-between gap-3">
                                     <p id="prompt-help" className="text-muted-foreground text-xs">
-                                        {data.prompt.length} / {MAX_PROMPT} characters · {attemptsLeft} attempts left today
+                                        {t('Characters: {n} of {max}', { n: data.prompt.length, max: MAX_PROMPT })} ·{' '}
+                                        {t('Attempts left today: {n}', { n: attemptsLeft })}
                                     </p>
                                     <Button type="submit" disabled={processing || busy || attemptsLeft === 0 || data.prompt.trim().length < 10}>
-                                        {busy ? 'Running...' : 'Run prompt'}
+                                        {busy ? t('Running...') : t('Run prompt')}
                                     </Button>
                                 </div>
                             </form>

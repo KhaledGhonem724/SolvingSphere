@@ -3,6 +3,7 @@ import AppLayout from '@/layouts/app-layout';
 import { type SharedData } from '@/types';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { t } from '@/lib/i18n';
 
 interface PageProps extends SharedData {
   roadmap: {
@@ -58,13 +59,13 @@ export default function AddRoadmapTopics() {
   const selectedIds = data.topics.map((t) => t.id);
 
   return (
-    <AppLayout breadcrumbs={[{ title: 'Add Topics', href: `/roadmaps/${roadmap.id}/add-topic` }]}>
-      <Head title={`Add Topics to ${roadmap.title}`} />
+    <AppLayout breadcrumbs={[{ title: t('Add Topics'), href: `/roadmaps/${roadmap.id}/add-topic` }]}>
+      <Head title={t('Add topics to {name}', { name: roadmap.title })} />
 
       <form onSubmit={handleSubmit} className="p-4 space-y-4">
         <Card>
           <CardHeader>
-            <CardTitle>Add Topics to "{roadmap.title}"</CardTitle>
+            <CardTitle>{t('Add topics to {name}', { name: roadmap.title })}</CardTitle>
           </CardHeader>
 
           <CardContent className="space-y-4">
@@ -76,7 +77,7 @@ export default function AddRoadmapTopics() {
                     onChange={(e) => handleChange(index, e.target.value)}
                     className="w-full rounded-md border border-black bg-white text-black dark:bg-black dark:text-white dark:border-white p-2 focus:outline-none"
                   >
-                    <option value="">Select Topic</option>
+                    <option value="">{t('Select Topic')}</option>
                     {topics.map((topic) => (
                       <option
                         key={topic.id}
@@ -101,7 +102,7 @@ export default function AddRoadmapTopics() {
                     onClick={() => removeField(index)}
                     className="h-full bg-black text-white hover:bg-gray-800 dark:bg-white dark:text-black dark:hover:bg-gray-200"
                   >
-                    Remove
+                    {t('Remove')}
                   </Button>
                 )}
               </div>
@@ -113,7 +114,7 @@ export default function AddRoadmapTopics() {
                 onClick={addField}
                 className="bg-black text-white hover:bg-gray-800 dark:bg-white dark:text-black dark:hover:bg-gray-200"
               >
-                Add Another Topic
+                {t('Add Another Topic')}
               </Button>
 
               <Button
@@ -121,7 +122,7 @@ export default function AddRoadmapTopics() {
                 disabled={processing}
                 className="bg-black text-white hover:bg-gray-800 dark:bg-white dark:text-black dark:hover:bg-gray-200"
               >
-                Submit
+                {t('Submit')}
               </Button>
             </div>
 

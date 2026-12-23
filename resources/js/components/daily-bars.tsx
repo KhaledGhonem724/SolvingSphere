@@ -38,7 +38,7 @@ export function DailyBars({ title, days }: { title: string; days: Day[] }) {
                             )}
                             <span
                                 className={`bg-foreground text-background pointer-events-none absolute bottom-full z-10 mb-1 hidden rounded px-2 py-1 text-xs whitespace-nowrap group-hover:block group-focus-visible:block ${
-                                    index < 2 ? 'left-0' : index > days.length - 3 ? 'right-0' : ''
+                                    index < 2 ? 'start-0' : index > days.length - 3 ? 'end-0' : ''
                                 }`}
                             >
                                 {label(day.date)}: <strong>{day.count}</strong>
@@ -55,7 +55,7 @@ export function DailyBars({ title, days }: { title: string; days: Day[] }) {
                 <summary className="text-muted-foreground cursor-pointer">Show as a table</summary>
                 <table className="mt-2 w-full max-w-xs">
                     <thead>
-                        <tr className="text-left">
+                        <tr className="text-start">
                             <th scope="col">Day</th>
                             <th scope="col">Count</th>
                         </tr>

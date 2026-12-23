@@ -8,11 +8,12 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
 import AppLayout from '@/layouts/app-layout';
+import { formatDays, t, timeAgo } from '@/lib/i18n';
 import { Link } from '@inertiajs/react';
 
 const breadcrumbs: BreadcrumbItem[] = [
     {
-        title: 'Profile',
+        title: t('Profile'),
         href: '/profile',
     },
 ];
@@ -25,7 +26,7 @@ interface ProfileProps {
         social_score: number;
         current_streak: number;
         max_streak: number;
-        last_active: string;
+        last_active: string | null;
     };
     badges: Array<{
         id: number;
@@ -53,31 +54,36 @@ interface ProfileProps {
 
 export default function Profile({ statistics, badges, socialLinks, hackerEarthData }: ProfileProps) {
     const user = usePage().props.auth.user;
-    const days = (count: number) => `${count} ${count === 1 ? 'day' : 'days'}`;
     const tiles = [
-        { label: 'Solved Problems', value: statistics.solved_problems, note: 'Passed the sample tests', icon: Check, color: 'text-green-500' },
-        { label: 'Prompt Arena', value: statistics.arena_solved, note: 'Problems passed with all tests', icon: Swords, color: 'text-blue-500' },
+        { label: t('Solved Problems'), value: statistics.solved_problems, note: t('Passed the sample tests'), icon: Check, color: 'text-green-500' },
+        { label: t('Prompt Arena'), value: statistics.arena_solved, note: t('Problems passed with all tests'), icon: Swords, color: 'text-blue-500' },
         {
-            label: 'Technical Score',
+            label: t('Technical Score'),
             value: statistics.technical_score,
-            note: '10 for each solved problem, up to 10 for each Arena problem',
+            note: t('10 for each solved problem, up to 10 for each Arena problem'),
             icon: Layers,
             color: 'text-purple-500',
         },
-        { label: 'Social Score', value: statistics.social_score, note: 'Likes minus dislikes on your blogs', icon: Users, color: 'text-pink-500' },
-        { label: 'Current Streak', value: days(statistics.current_streak), icon: Flame, color: 'text-orange-500' },
-        { label: 'Max Streak', value: days(statistics.max_streak), icon: Trophy, color: 'text-yellow-500' },
+        {
+            label: t('Social Score'),
+            value: statistics.social_score,
+            note: t('Likes minus dislikes on your blogs'),
+            icon: Users,
+            color: 'text-pink-500',
+        },
+        { label: t('Current Streak'), value: formatDays(statistics.current_streak), icon: Flame, color: 'text-orange-500' },
+        { label: t('Max Streak'), value: formatDays(statistics.max_streak), icon: Trophy, color: 'text-yellow-500' },
     ];
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
-            <Head title="My Profile" />
+            <Head title={t('My Profile')} />
 
-            <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
+            <div className="grid grid-cols-1 gap-6 p-4 md:grid-cols-3">
                 {/* Left sidebar - Personal info */}
                 <Card className="md:col-span-1">
                     <CardHeader>
-                        <CardTitle>Personal Info</CardTitle>
+                        <CardTitle>{t('Personal Info')}</CardTitle>
                     </CardHeader>
                     <CardContent className="space-y-4">
                         <div className="flex flex-col items-center space-y-3">
@@ -101,13 +107,13 @@ export default function Profile({ statistics, badges, socialLinks, hackerEarthDa
                         <Separator />
 
                         <div className="space-y-3">
-                            <h4 className="text-sm font-medium">Social Links</h4>
+                            <h4 className="text-sm font-medium">{t('Social Links')}</h4>
 
                             {socialLinks.linkedin && (
                                 <div className="flex items-center space-x-2">
                                     <Linkedin className="h-5 w-5 text-blue-600" />
                                     <a href={socialLinks.linkedin} target="_blank" rel="noopener noreferrer" className="text-sm hover:underline">
-                                        LinkedIn
+                                        {t('LinkedIn')}
                                     </a>
                                 </div>
                             )}
@@ -116,7 +122,7 @@ export default function Profile({ statistics, badges, socialLinks, hackerEarthDa
                                 <div className="flex items-center space-x-2">
                                     <Github className="h-5 w-5" />
                                     <a href={socialLinks.github} target="_blank" rel="noopener noreferrer" className="text-sm hover:underline">
-                                        GitHub
+                                        {t('GitHub')}
                                     </a>
                                 </div>
                             )}
@@ -125,7 +131,7 @@ export default function Profile({ statistics, badges, socialLinks, hackerEarthDa
                                 <div className="flex items-center space-x-2">
                                     <UserIcon className="h-5 w-5 text-green-600" />
                                     <a href={socialLinks.portfolio} target="_blank" rel="noopener noreferrer" className="text-sm hover:underline">
-                                        Portfolio
+                                        {t('Portfolio')}
                                     </a>
                                 </div>
                             )}
@@ -136,12 +142,12 @@ export default function Profile({ statistics, badges, socialLinks, hackerEarthDa
                         <div className="space-y-2">
                             <Link href={route('profile.edit')} className="w-full">
                                 <Button variant="outline" size="sm" className="w-full">
-                                    Edit Profile
+                                    {t('Edit Profile')}
                                 </Button>
                             </Link>
                             <Link href={route('settings.personal-info')} className="w-full">
                                 <Button variant="outline" size="sm" className="w-full">
-                                    Edit Personal Info
+                                    {t('Edit Personal Info')}
                                 </Button>
                             </Link>
                         </div>
@@ -153,8 +159,8 @@ export default function Profile({ statistics, badges, socialLinks, hackerEarthDa
                     {/* Statistics section */}
                     <Card>
                         <CardHeader>
-                            <CardTitle>Statistics</CardTitle>
-                            <CardDescription>Your coding journey in numbers</CardDescription>
+                            <CardTitle>{t('Statistics')}</CardTitle>
+                            <CardDescription>{t('Your coding journey in numbers')}</CardDescription>
                         </CardHeader>
                         <CardContent>
                             <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -169,19 +175,21 @@ export default function Profile({ statistics, badges, socialLinks, hackerEarthDa
                                     </div>
                                 ))}
                             </dl>
-                            <p className="text-muted-foreground mt-4 text-xs">Last active: {statistics.last_active}</p>
+                            <p className="text-muted-foreground mt-4 text-xs">
+                                {t('Last active:')} {statistics.last_active ? timeAgo(statistics.last_active) : t('Never')}
+                            </p>
                         </CardContent>
                     </Card>
 
                     {/* Badges section */}
                     <Card>
                         <CardHeader>
-                            <CardTitle>Badges</CardTitle>
-                            <CardDescription>Your achievements and recognition</CardDescription>
+                            <CardTitle>{t('Badges')}</CardTitle>
+                            <CardDescription>{t('Your achievements and recognition')}</CardDescription>
                         </CardHeader>
                         <CardContent>
                             {badges.length === 0 ? (
-                                <p className="text-muted-foreground py-6 text-center">There are no badges yet.</p>
+                                <p className="text-muted-foreground py-6 text-center">{t('There are no badges yet.')}</p>
                             ) : (
                                 <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3">
                                     {badges.map((badge) => (
@@ -194,11 +202,13 @@ export default function Profile({ statistics, badges, socialLinks, hackerEarthDa
                                                 aria-hidden
                                                 className="flex h-12 w-12 items-center justify-center rounded-full text-lg"
                                             >
-                                                {badge.earned ? badge.title.charAt(0) : <Lock className="!size-5" />}
+                                                {badge.earned ? t(badge.title).charAt(0) : <Lock className="!size-5" />}
                                             </Badge>
-                                            <span className="font-medium">{badge.title}</span>
-                                            <p className="text-muted-foreground text-xs">{badge.goal}</p>
-                                            <p className="text-xs">{badge.earned ? 'Earned' : `${badge.progress} of ${badge.threshold}`}</p>
+                                            <span className="font-medium">{t(badge.title)}</span>
+                                            <p className="text-muted-foreground text-xs">{badge.goal && t(badge.goal)}</p>
+                                            <p className="text-xs">
+                                                {badge.earned ? t('Earned') : t('{n} of {total}', { n: badge.progress, total: badge.threshold ?? 0 })}
+                                            </p>
                                         </li>
                                     ))}
                                 </ul>

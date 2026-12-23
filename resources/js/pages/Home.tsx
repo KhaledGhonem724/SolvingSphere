@@ -1,0 +1,188 @@
+import { AnnouncementList, type Announcement } from '@/components/announcement-list';
+import DifficultyBadge from '@/components/arena/difficulty-badge';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import AppLayout from '@/layouts/app-layout';
+import { formatDays, formatWeekday, t, timeAgo } from '@/lib/i18n';
+import { cn } from '@/lib/utils';
+import { Head, Link, usePage } from '@inertiajs/react';
+import { Check, Flame } from 'lucide-react';
+import { type ReactNode } from 'react';
+
+interface HomeProps {
+    unfinished: Array<{ title: string; url: string; type: 'problem' | 'arena'; tried_at: string }>;
+    daily: { problem_handle: string; title: string; difficulty: string | null; tags: string[]; solved: boolean } | null;
+    week: Array<{ date: string; count: number }>;
+    stats: { solved_problems: number; arena_solved: number; technical_score: number; current_streak: number };
+    groupNews: Array<{ type: 'sheet' | 'topic' | 'blog'; title: string; group: string; url: string; created_at: string }>;
+    announcements: Announcement[];
+}
+
+const SHARED = {
+    sheet: 'New sheet in {group}',
+    topic: 'New topic in {group}',
+    blog: 'New blog in {group}',
+};
+
+function Section({ title, children, className }: { title: string; children: ReactNode; className?: string }) {
+    return (
+        <Card className={cn('gap-3', className)}>
+            <CardHeader>
+                <CardTitle>
+                    <h2>{title}</h2>
+                </CardTitle>
+            </CardHeader>
+            <CardContent>{children}</CardContent>
+        </Card>
+    );
+}
+
+function Row({ href, title, note }: { href: string; title: string; note: string }) {
+    return (
+        <li>
+            <Link href={href} className="hover:bg-accent -mx-2 block rounded-md px-2 py-2">
+                <span className="block truncate text-sm font-medium">
+                    <bdi>{title}</bdi>
+                </span>
+                <span className="text-muted-foreground text-xs">{note}</span>
+            </Link>
+        </li>
+    );
+}
+
+export default function Home({ unfinished, daily, week, stats, groupNews, announcements }: HomeProps) {
+    const { user } = usePage().props.auth;
+    const numbers = [
+        ['Problems solved', stats.solved_problems],
+        ['Arena problems solved', stats.arena_solved],
+        ['Technical score', stats.technical_score],
+    ] as const;
+
+    return (
+        <AppLayout breadcrumbs={[{ title: t('Home'), href: '/dashboard' }]}>
+            <Head title={t('Home')} />
+            <div className="grid gap-4 p-4 lg:grid-cols-3">
+                <div className="flex flex-wrap items-end justify-between gap-4 lg:col-span-3">
+                    <h1 className="text-2xl font-bold">{t('Hello, {name}', { name: user.name })}</h1>
+                    <dl className="flex gap-6">
+                        {numbers.map(([label, value]) => (
+                            <div key={label} className="flex flex-col-reverse">
+                                <dt className="text-muted-foreground text-xs">{t(label)}</dt>
+                                <dd className="text-xl font-semibold">{value}</dd>
+                            </div>
+                        ))}
+                    </dl>
+                </div>
+
+                <div className="grid content-start gap-4 lg:col-span-2">
+                    <Section title={t('Continue where you left off')}>
+                        {unfinished.length === 0 ? (
+                            <div className="flex flex-wrap items-center justify-between gap-3">
+                                <p className="text-muted-foreground text-sm">{t('Nothing is waiting for you. Pick a new problem.')}</p>
+                                <Button asChild size="sm">
+                                    <Link href="/problems?state=todo">{t('Browse problems')}</Link>
+                                </Button>
+                            </div>
+                        ) : (
+                            <ul className="grid gap-x-6 sm:grid-cols-2">
+                                {unfinished.map((item) => (
+                                    <Row
+                                        key={item.url}
+                                        href={item.url}
+                                        title={item.title}
+                                        note={`${item.type === 'arena' ? t('Prompt Arena') : t('Problem')} · ${timeAgo(item.tried_at)}`}
+                                    />
+                                ))}
+                            </ul>
+                        )}
+                    </Section>
+
+                    {daily && (
+                        <Section title={t('Problem of the day')}>
+                            <div className="flex flex-wrap items-center justify-between gap-3">
+                                <div className="min-w-0 space-y-2">
+                                    <p className="text-lg font-semibold">
+                                        <bdi>{daily.title}</bdi>
+                                    </p>
+                                    <div className="flex flex-wrap items-center gap-2">
+                                        {daily.difficulty && <DifficultyBadge difficulty={daily.difficulty} />}
+                                        {daily.tags.map((tag) => (
+                                            <Badge key={tag} variant="secondary">
+                                                {tag}
+                                            </Badge>
+                                        ))}
+                                    </div>
+                                </div>
+                                <div className="flex items-center gap-3">
+                                    {daily.solved && (
+                                        <span className="flex items-center gap-1 text-sm text-green-700 dark:text-green-400">
+                                            <Check className="size-4" /> {t('Solved')}
+                                        </span>
+                                    )}
+                                    <Button asChild variant={daily.solved ? 'outline' : 'default'}>
+                                        <Link href={`/problems/${daily.problem_handle}`}>{daily.solved ? t('Open') : t('Solve it')}</Link>
+                                    </Button>
+                                </div>
+                            </div>
+                        </Section>
+                    )}
+
+                    {announcements.length > 0 && (
+                        <section className="grid gap-3">
+                            <h2 className="font-semibold">{t('Announcements')}</h2>
+                            <AnnouncementList announcements={announcements} />
+                        </section>
+                    )}
+                </div>
+
+                <div className="grid content-start gap-4">
+                    <Section title={t('Your streak')}>
+                        <p className="flex items-center gap-2 text-2xl font-bold">
+                            <Flame className="size-6 text-orange-500" aria-hidden />
+                            {formatDays(stats.current_streak)}
+                        </p>
+                        <p className="text-muted-foreground mt-3 mb-2 text-xs">{t('Tries in the last 7 days')}</p>
+                        <ol className="grid grid-cols-7 gap-1 text-center">
+                            {week.map((day) => (
+                                <li key={day.date}>
+                                    <span
+                                        className={cn(
+                                            'flex h-8 items-center justify-center rounded-md text-xs font-medium',
+                                            day.count > 0 ? 'bg-green-600 text-white dark:bg-green-700' : 'bg-muted text-muted-foreground',
+                                        )}
+                                    >
+                                        {day.count}
+                                    </span>
+                                    <span className="text-muted-foreground text-[10px]">{formatWeekday(day.date)}</span>
+                                </li>
+                            ))}
+                        </ol>
+                    </Section>
+
+                    <Section title={t('From your groups')}>
+                        {groupNews.length === 0 ? (
+                            <p className="text-muted-foreground text-sm">
+                                {t('Nothing shared yet.')}{' '}
+                                <Link href="/groups" className="underline">
+                                    {t('Find a group')}
+                                </Link>
+                            </p>
+                        ) : (
+                            <ul>
+                                {groupNews.map((news) => (
+                                    <Row
+                                        key={`${news.type}-${news.url}-${news.title}`}
+                                        href={news.url}
+                                        title={news.title}
+                                        note={`${t(SHARED[news.type], { group: news.group })} · ${timeAgo(news.created_at)}`}
+                                    />
+                                ))}
+                            </ul>
+                        )}
+                    </Section>
+                </div>
+            </div>
+        </AppLayout>
+    );
+}

@@ -3,6 +3,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import AppLayout from '@/layouts/app-layout';
+import { t } from '@/lib/i18n';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import { type FormEvent, useState } from 'react';
 
@@ -63,7 +64,7 @@ export default function GroupShow({ group, me, canSee, members, pending, items, 
         router.patch(`${url}/members/${person.user_handle}`, { action }, keepScroll);
 
     const removeMember = (person: Person) => {
-        if (person.status !== 'active' || confirm(`Remove ${person.name} from the group?`)) {
+        if (person.status !== 'active' || confirm(t('Remove {name} from the group?', { name: person.name }))) {
             router.delete(`${url}/members/${person.user_handle}`, keepScroll);
         }
     };
@@ -71,7 +72,7 @@ export default function GroupShow({ group, me, canSee, members, pending, items, 
     return (
         <AppLayout
             breadcrumbs={[
-                { title: 'Groups', href: '/groups' },
+                { title: t('Groups'), href: '/groups' },
                 { title: group.name, href: url },
             ]}
         >
@@ -81,10 +82,10 @@ export default function GroupShow({ group, me, canSee, members, pending, items, 
                     <div className="min-w-0">
                         <h1 dir="auto" className="flex flex-wrap items-center gap-2 text-2xl font-bold break-words">
                             {group.name}
-                            {group.status === 'hidden' && <Badge variant="destructive">Hidden by staff</Badge>}
+                            {group.status === 'hidden' && <Badge variant="destructive">{t('Hidden by staff')}</Badge>}
                         </h1>
                         <p className="text-muted-foreground mt-1 text-sm">
-                            By {group.owner_id} · {group.members_count} {group.members_count === 1 ? 'member' : 'members'}
+                            {t('By {name}', { name: group.owner_id })} · {t('Members: {n}', { n: group.members_count })}
                         </p>
                         {group.description && (
                             <p dir="auto" className="mt-3 max-w-prose text-sm break-words whitespace-pre-wrap">
@@ -95,38 +96,38 @@ export default function GroupShow({ group, me, canSee, members, pending, items, 
                     <div className="flex flex-wrap gap-2">
                         {(me.status === null || me.status === 'invited') && (group.membership !== 'invite' || me.status) && (
                             <Button onClick={() => router.post(`${url}/join`, {}, keepScroll)}>
-                                {me.status === 'invited' ? 'Accept invitation' : group.membership === 'open' ? 'Join' : 'Ask to join'}
+                                {me.status === 'invited' ? t('Accept invitation') : group.membership === 'open' ? t('Join') : t('Ask to join')}
                             </Button>
                         )}
                         {me.status && !me.isOwner && (
                             <Button
                                 variant="outline"
-                                onClick={() => (me.status !== 'active' || confirm('Leave this group?')) && router.delete(`${url}/leave`)}
+                                onClick={() => (me.status !== 'active' || confirm(t('Leave this group?'))) && router.delete(`${url}/leave`)}
                             >
-                                {{ active: 'Leave', requested: 'Cancel request', invited: 'Decline' }[me.status]}
+                                {t({ active: 'Leave', requested: 'Cancel request', invited: 'Decline' }[me.status])}
                             </Button>
                         )}
                         {me.isOwner && (
                             <>
                                 <Button asChild variant="outline">
-                                    <Link href={`${url}/edit`}>Edit</Link>
+                                    <Link href={`${url}/edit`}>{t('Edit')}</Link>
                                 </Button>
                                 <Button
                                     variant="destructive"
-                                    onClick={() => confirm('Delete this group? This cannot be undone.') && router.delete(url)}
+                                    onClick={() => confirm(t('Delete this group? This cannot be undone.')) && router.delete(url)}
                                 >
-                                    Delete
+                                    {t('Delete')}
                                 </Button>
                             </>
                         )}
                         {me.isStaff && (
                             <Button variant="outline" onClick={() => router.patch(`${url}/toggle-status`, {}, keepScroll)}>
-                                {group.status === 'visible' ? 'Hide (staff)' : 'Show again (staff)'}
+                                {group.status === 'visible' ? t('Hide (staff)') : t('Show again (staff)')}
                             </Button>
                         )}
                         {!me.isOwner && (
                             <Button asChild variant="ghost">
-                                <Link href={`/reports/create?type=group&id=${group.id}`}>Report</Link>
+                                <Link href={`/reports/create?type=group&id=${group.id}`}>{t('Report')}</Link>
                             </Button>
                         )}
                     </div>
@@ -134,24 +135,24 @@ export default function GroupShow({ group, me, canSee, members, pending, items, 
 
                 {!canSee ? (
                     <p className="text-muted-foreground rounded-lg border p-6 text-center text-sm">
-                        Members and shared content appear after you join.
+                        {t('Members and shared content appear after you join.')}
                     </p>
                 ) : (
                     <div className="grid items-start gap-6 lg:grid-cols-3">
                         <Card className="lg:col-span-2">
                             <CardHeader>
-                                <CardTitle>Shared with the group</CardTitle>
+                                <CardTitle>{t('Shared with the group')}</CardTitle>
                             </CardHeader>
                             <CardContent className="space-y-5">
                                 {items.length === 0 ? (
-                                    <p className="text-muted-foreground text-sm">Nothing has been shared yet.</p>
+                                    <p className="text-muted-foreground text-sm">{t('Nothing has been shared yet.')}</p>
                                 ) : (
                                     <ul className="divide-y">
                                         {items.map((item) => (
                                             <li key={`${item.type}-${item.id}`} className="flex items-center justify-between gap-3 py-2 text-sm">
                                                 <span className="min-w-0">
-                                                    <Badge variant="secondary" className="mr-2">
-                                                        {typeLabels[item.type]}
+                                                    <Badge variant="secondary" className="me-2">
+                                                        {t(typeLabels[item.type])}
                                                     </Badge>
                                                     <Link href={item.url} className="break-words hover:underline">
                                                         {item.title}
@@ -162,10 +163,10 @@ export default function GroupShow({ group, me, canSee, members, pending, items, 
                                                     <Button
                                                         variant="ghost"
                                                         size="sm"
-                                                        aria-label={`Remove ${item.title}`}
+                                                        aria-label={`${t('Remove')} ${item.title}`}
                                                         onClick={() => router.delete(`${url}/items/${item.type}/${item.id}`, keepScroll)}
                                                     >
-                                                        Remove
+                                                        {t('Remove')}
                                                     </Button>
                                                 )}
                                             </li>
@@ -175,20 +176,22 @@ export default function GroupShow({ group, me, canSee, members, pending, items, 
                                 {shareable.length > 0 && (
                                     <form onSubmit={share} className="flex flex-wrap items-end gap-3 border-t pt-4">
                                         <SelectField
-                                            label="Share something of yours"
+                                            label={t('Share something of yours')}
                                             className="min-w-56 flex-1"
                                             value={chosen}
                                             onChange={setChosen}
-                                            empty="Choose a sheet, topic or blog"
+                                            empty={t('Choose a sheet, topic or blog')}
                                             options={shareable.map((item) => ({
                                                 value: `${item.type}:${item.id}`,
-                                                label: `${typeLabels[item.type]}: ${item.title}`,
+                                                label: `${t(typeLabels[item.type])}: ${item.title}`,
                                             }))}
                                         />
                                         <Button type="submit" disabled={!chosen}>
-                                            Share
+                                            {t('Share')}
                                         </Button>
-                                        <p className="text-muted-foreground w-full text-xs">Members can open a private sheet or topic you share.</p>
+                                        <p className="text-muted-foreground w-full text-xs">
+                                            {t('Members can open a private sheet or topic you share.')}
+                                        </p>
                                     </form>
                                 )}
                             </CardContent>
@@ -196,7 +199,7 @@ export default function GroupShow({ group, me, canSee, members, pending, items, 
 
                         <Card>
                             <CardHeader>
-                                <CardTitle>Members</CardTitle>
+                                <CardTitle>{t('Members')}</CardTitle>
                             </CardHeader>
                             <CardContent className="space-y-5 text-sm">
                                 <PersonList
@@ -212,12 +215,12 @@ export default function GroupShow({ group, me, canSee, members, pending, items, 
                                                         size="sm"
                                                         onClick={() => setMember(person, person.role === 'admin' ? 'demote' : 'promote')}
                                                     >
-                                                        {person.role === 'admin' ? 'Make member' : 'Make admin'}
+                                                        {person.role === 'admin' ? t('Make member') : t('Make admin')}
                                                     </Button>
                                                 )}
                                                 {me.isAdmin && (me.isOwner || person.role === 'member') && (
                                                     <Button variant="ghost" size="sm" onClick={() => removeMember(person)}>
-                                                        Remove
+                                                        {t('Remove')}
                                                     </Button>
                                                 )}
                                             </>
@@ -228,7 +231,7 @@ export default function GroupShow({ group, me, canSee, members, pending, items, 
                                     <>
                                         {pending.length > 0 && (
                                             <section className="border-t pt-4">
-                                                <h3 className="mb-2 font-medium">Waiting</h3>
+                                                <h3 className="mb-2 font-medium">{t('Waiting')}</h3>
                                                 <PersonList
                                                     people={pending}
                                                     ownerId={group.owner_id}
@@ -236,11 +239,11 @@ export default function GroupShow({ group, me, canSee, members, pending, items, 
                                                         <>
                                                             {person.status === 'requested' && (
                                                                 <Button size="sm" onClick={() => setMember(person, 'approve')}>
-                                                                    Accept
+                                                                    {t('Accept')}
                                                                 </Button>
                                                             )}
                                                             <Button variant="ghost" size="sm" onClick={() => removeMember(person)}>
-                                                                {person.status === 'requested' ? 'Refuse' : 'Cancel'}
+                                                                {person.status === 'requested' ? t('Refuse') : t('Cancel')}
                                                             </Button>
                                                         </>
                                                     )}
@@ -249,7 +252,7 @@ export default function GroupShow({ group, me, canSee, members, pending, items, 
                                         )}
                                         <form onSubmit={sendInvite} className="space-y-3 border-t pt-4">
                                             <InputField
-                                                label="Invite by user handle"
+                                                label={t('Invite by user handle')}
                                                 value={invite.data.user_handle}
                                                 onChange={(e) => invite.setData('user_handle', e.target.value)}
                                                 error={invite.errors.user_handle}
@@ -257,7 +260,7 @@ export default function GroupShow({ group, me, canSee, members, pending, items, 
                                                 required
                                             />
                                             <Button type="submit" size="sm" disabled={invite.processing}>
-                                                Invite
+                                                {t('Invite')}
                                             </Button>
                                         </form>
                                     </>
@@ -279,11 +282,11 @@ function PersonList({ people, ownerId, actions }: { people: Person[]; ownerId: s
                     <span className="min-w-0 break-words">
                         {person.name} <span className="text-muted-foreground">@{person.user_handle}</span>{' '}
                         {person.user_handle === ownerId ? (
-                            <Badge>Owner</Badge>
+                            <Badge>{t('Owner')}</Badge>
                         ) : person.status !== 'active' ? (
-                            <Badge variant="outline">{person.status === 'invited' ? 'Invited' : 'Asked to join'}</Badge>
+                            <Badge variant="outline">{person.status === 'invited' ? t('Invited') : t('Asked to join')}</Badge>
                         ) : (
-                            person.role === 'admin' && <Badge variant="secondary">Admin</Badge>
+                            person.role === 'admin' && <Badge variant="secondary">{t('Admin')}</Badge>
                         )}
                     </span>
                     <span className="flex gap-1">{actions(person)}</span>

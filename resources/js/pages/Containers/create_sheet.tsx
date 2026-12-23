@@ -5,6 +5,7 @@ import InputError from '@/components/input-error';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { t } from '@/lib/i18n';
 
 export default function CreateSheet() {
   const { data, setData, post, processing, errors } = useForm({
@@ -19,22 +20,22 @@ export default function CreateSheet() {
   };
 
   return (
-    <AppLayout breadcrumbs={[{ title: 'Create Sheet', href: '/sheet/create' }]}>
-      <Head title="Create Sheet" />
+    <AppLayout breadcrumbs={[{ title: t('Create Sheet'), href: '/sheet/create' }]}>
+      <Head title={t('Create Sheet')} />
       <form onSubmit={handleSubmit} className="p-4 space-y-4">
         <Card>
           <CardHeader>
-            <CardTitle>Create New Sheet</CardTitle>
+            <CardTitle>{t('Create New Sheet')}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
             <Input
-              placeholder="Title"
+              placeholder={t('Title')}
               value={data.title}
               onChange={e => setData('title', e.target.value)}
             />
             <InputError message={errors.title} />
             <Input
-              placeholder="Description"
+              placeholder={t('Description')}
               value={data.description}
               onChange={e => setData('description', e.target.value)}
             />
@@ -44,12 +45,12 @@ export default function CreateSheet() {
               onChange={e => setData('visibility', e.target.value)}
               className="w-full rounded-md border border-black bg-white text-black dark:bg-black dark:text-white dark:border-white p-2 focus:outline-none"
             >
-              <option value="public">Public</option>
-              <option value="private">Private</option>
+              <option value="public">{t('Public')}</option>
+              <option value="private">{t('Private')}</option>
             </select>
 
             <Button type="submit" disabled={processing} className="mt-4">
-              Create Sheet
+              {t('Create Sheet')}
             </Button>
           </CardContent>
         </Card>

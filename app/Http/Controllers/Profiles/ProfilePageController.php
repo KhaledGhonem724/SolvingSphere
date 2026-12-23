@@ -29,7 +29,7 @@ class ProfilePageController extends Controller
         return Inertia::render('profile', [
             'statistics' => $stats + [
                 'current_streak' => (int) $user->current_streak,
-                'last_active' => $user->previous_active_at ? formatLastActive($user->previous_active_at) : 'Never',
+                'last_active' => $user->previous_active_at,
             ],
             'badges' => $badges,
             'socialLinks' => [

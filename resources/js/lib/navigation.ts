@@ -1,0 +1,31 @@
+import { type NavGroup } from '@/types';
+import { BookOpen, Code, FileText, Home, ListChecks, ListTree, Route, Swords, User, Users } from 'lucide-react';
+
+/** The sidebar, also offered by the search box. */
+export const navGroups: NavGroup[] = [
+    { title: '', items: [{ title: 'Home', href: '/dashboard', icon: Home }] },
+    {
+        title: 'Solve',
+        items: [
+            { title: 'Problems', href: '/problems', icon: Code },
+            { title: 'Prompt Arena', href: '/arena', icon: Swords },
+            { title: 'Submissions', href: '/submissions', icon: ListChecks },
+        ],
+    },
+    {
+        title: 'Learn',
+        items: [
+            { title: 'Roadmaps', href: '/roadmaps', icon: ListTree },
+            { title: 'Topics', href: '/topics', icon: Route },
+            { title: 'Sheets', href: '/sheet', icon: FileText },
+        ],
+    },
+    {
+        title: 'Community',
+        items: [
+            { title: 'Groups', href: '/groups', icon: Users },
+            { title: 'Blogs', href: '/blogs', icon: BookOpen },
+        ],
+    },
+    { title: 'You', items: [{ title: 'Profile', href: '/profile', icon: User }] },
+];

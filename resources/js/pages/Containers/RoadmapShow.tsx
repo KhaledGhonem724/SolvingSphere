@@ -3,13 +3,14 @@ import AppLayout from '@/layouts/app-layout';
 import { type Roadmap } from '@/types';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { t } from '@/lib/i18n';
 
 export default function RoadmapShow({ roadmap }: { roadmap: Roadmap }) {
   const { delete: destroy } = useForm();
   const user = usePage().props.auth?.user;
 
   const handleDeleteTopic = (topicId: number) => {
-    if (confirm('Are you sure you want to remove this topic from the roadmap?')) {
+    if (confirm(t('Are you sure you want to remove this topic from the roadmap?'))) {
       destroy(route('roadmaps.remove_topic', {
         roadmap: roadmap.id,
         topicId,
@@ -20,7 +21,7 @@ export default function RoadmapShow({ roadmap }: { roadmap: Roadmap }) {
   };
 
   const handleDeleteRoadmap = () => {
-    if (confirm('Are you sure you want to delete this entire roadmap?')) {
+    if (confirm(t('Are you sure you want to delete this entire roadmap?'))) {
       destroy(route('roadmaps.destroy', roadmap.id));
     }
   };
@@ -30,7 +31,7 @@ export default function RoadmapShow({ roadmap }: { roadmap: Roadmap }) {
   return (
     <AppLayout
       breadcrumbs={[
-        { title: 'Roadmaps', href: '/roadmaps' },
+        { title: t('Roadmaps'), href: '/roadmaps' },
         { title: roadmap.title, href: `/roadmaps/${roadmap.id}` },
       ]}
     >
@@ -42,10 +43,10 @@ export default function RoadmapShow({ roadmap }: { roadmap: Roadmap }) {
           {isOwner && (
             <div className="flex gap-2">
               <Link href={route('roadmaps.add_topic_view', { roadmap: roadmap.id })}>
-                <Button>Edit Topics</Button>
+                <Button>{t('Edit Topics')}</Button>
               </Link>
               <Button variant="destructive" onClick={handleDeleteRoadmap}>
-                Delete Roadmap
+                {t('Delete Roadmap')}
               </Button>
             </div>
           )}
@@ -55,7 +56,7 @@ export default function RoadmapShow({ roadmap }: { roadmap: Roadmap }) {
 
         {roadmap.visibility === 'private' && roadmap.share_token && (
           <div className="text-sm text-gray-500">
-            Private Link:{' '}
+            {t('Private Link:')}{' '}
             <span className="break-all">
               {`${window.location.origin}/roadmaps/shared/${roadmap.share_token}`}
             </span>
@@ -64,7 +65,7 @@ export default function RoadmapShow({ roadmap }: { roadmap: Roadmap }) {
 
         <Card>
           <CardHeader>
-            <CardTitle>Topics in this Roadmap</CardTitle>
+            <CardTitle>{t('Topics in this Roadmap')}</CardTitle>
           </CardHeader>
           <CardContent>
             {roadmap.topics.length > 0 ? (
@@ -75,7 +76,7 @@ export default function RoadmapShow({ roadmap }: { roadmap: Roadmap }) {
                       <CardTitle>{topic.title}</CardTitle>
                     </CardHeader>
                     <CardContent>
-                      <p>{topic.problems_count} problems</p>
+                      <p>{t('Problems: {n}', { n: topic.problems_count })}</p>
                       <p className="text-sm text-gray-600">{topic.description}</p>
 
                       {topic.visibility === 'public' ? (
@@ -84,10 +85,10 @@ export default function RoadmapShow({ roadmap }: { roadmap: Roadmap }) {
                             href={route('topics.show', topic.id)}
                             className="text-blue-500 hover:underline mt-2 inline-block"
                           >
-                            View Topic
+                            {t('View Topic')}
                           </Link>
                           <div className="text-sm text-gray-500 mt-1">
-                            Link:{' '}
+                            {t('Link:')}{' '}
                             <span className="break-all">
                               {`${window.location.origin}/topics/${topic.id}`}
                             </span>
@@ -99,10 +100,10 @@ export default function RoadmapShow({ roadmap }: { roadmap: Roadmap }) {
                             href={route('topics.shared', { token: topic.share_token })}
                             className="text-blue-500 hover:underline mt-2 inline-block"
                           >
-                            View Topic
+                            {t('View Topic')}
                           </Link>
                           <div className="text-sm text-gray-500 mt-1">
-                            Private Link:{' '}
+                            {t('Private Link:')}{' '}
                             <span className="break-all">
                               {`${window.location.origin}/topics/shared/${topic.share_token}`}
                             </span>
@@ -110,7 +111,7 @@ export default function RoadmapShow({ roadmap }: { roadmap: Roadmap }) {
                         </>
                       ) : (
                         <div className="text-sm text-red-500 mt-2">
-                          Private link not available
+                          {t('Private link not available')}
                         </div>
                       )}
 
@@ -121,7 +122,7 @@ export default function RoadmapShow({ roadmap }: { roadmap: Roadmap }) {
                           className="mt-2"
                           onClick={() => handleDeleteTopic(topic.id)}
                         >
-                          Remove from Roadmap
+                          {t('Remove from Roadmap')}
                         </Button>
                       )}
                     </CardContent>
@@ -129,7 +130,7 @@ export default function RoadmapShow({ roadmap }: { roadmap: Roadmap }) {
                 ))}
               </div>
             ) : (
-              <p className="text-gray-500">No topics added yet.</p>
+              <p className="text-gray-500">{t('No topics added yet.')}</p>
             )}
           </CardContent>
         </Card>

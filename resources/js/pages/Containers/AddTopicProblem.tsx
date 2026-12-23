@@ -5,6 +5,7 @@ import ProblemHandleInput from '@/components/problem-handle-input';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { t } from '@/lib/i18n';
 
 interface PageProps extends SharedData {
   topic: {
@@ -43,13 +44,13 @@ export default function AddTopicProblem() {
   };
 
   return (
-    <AppLayout breadcrumbs={[{ title: 'Add Problems', href: `/topics/${topic.id}/add-problem` }]}>
-      <Head title={`Add Problems to ${topic.title}`} />
+    <AppLayout breadcrumbs={[{ title: t('Add Problems'), href: `/topics/${topic.id}/add-problem` }]}>
+      <Head title={t('Add problems to {name}', { name: topic.title })} />
 
       <form onSubmit={handleSubmit} className="p-4 space-y-4">
         <Card>
           <CardHeader>
-            <CardTitle>Add Problems to "{topic.title}"</CardTitle>
+            <CardTitle>{t('Add problems to {name}', { name: topic.title })}</CardTitle>
           </CardHeader>
 
           <CardContent className="space-y-4">
@@ -59,13 +60,13 @@ export default function AddTopicProblem() {
                 <Input
                   value={item.external_link}
                   onChange={(e) => handleChange(index, 'external_link', e.target.value)}
-                  placeholder="Optional external link"
+                  placeholder={t('Optional external link')}
                   className="w-full"
                 />
                 <div className="md:col-span-2">
                   {data.problems.length > 1 && (
                     <Button type="button" onClick={() => removeField(index)} variant="destructive">
-                      Remove
+                      {t('Remove')}
                     </Button>
                   )}
                 </div>
@@ -73,7 +74,7 @@ export default function AddTopicProblem() {
             ))}
 
             <Button type="button" onClick={addField} variant="secondary">
-              Add Another Problem
+              {t('Add Another Problem')}
             </Button>
 
             {errors.problems && (
@@ -81,7 +82,7 @@ export default function AddTopicProblem() {
             )}
 
             <Button type="submit" disabled={processing}>
-              Submit
+              {t('Submit')}
             </Button>
           </CardContent>
         </Card>

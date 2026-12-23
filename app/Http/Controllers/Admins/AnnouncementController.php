@@ -3,10 +3,12 @@
 namespace App\Http\Controllers\Admins;
 
 use App\Http\Controllers\Controller;
+use App\Jobs\NotifyAboutAnnouncement;
 use App\Models\Announcement;
 use App\Models\Authority;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -23,7 +25,8 @@ class AnnouncementController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
-        Announcement::create($this->validated($request) + ['user_id' => $request->user()->user_handle]);
+        $announcement = Announcement::create($this->validated($request) + ['user_id' => $request->user()->user_handle]);
+        NotifyAboutAnnouncement::dispatch($announcement);
 
         return back()->with('success', 'Announcement published.');
     }
@@ -37,6 +40,7 @@ class AnnouncementController extends Controller
 
     public function destroy(Announcement $announcement): RedirectResponse
     {
+        DatabaseNotification::where('type', 'announcement')->where('data->announcement_id', $announcement->id)->delete();
         $announcement->delete();
 
         return back()->with('success', 'Announcement deleted.');

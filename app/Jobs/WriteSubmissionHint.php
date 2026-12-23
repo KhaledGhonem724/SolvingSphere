@@ -6,6 +6,7 @@ use App\Models\Submission;
 use App\Services\HintWriter;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
@@ -33,6 +34,9 @@ class WriteSubmissionHint implements ShouldQueue
         Log::error('AI hint failed', ['submission' => $this->submission->id, 'error' => $e?->getMessage()]);
 
         // Clearing the time gives the hint back to the user's daily allowance
-        $this->submission->update(['hint_status' => 'error', 'hint_requested_at' => null]);
+        $this->submission->update([
+            'hint_status' => $e instanceof ConnectionException ? 'offline' : 'error',
+            'hint_requested_at' => null,
+        ]);
     }
 }

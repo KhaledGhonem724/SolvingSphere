@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admins;
 
 use App\Http\Controllers\Controller;
 use App\Models\Badge;
+use App\Models\User;
 use App\Services\UserStats;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -49,7 +50,7 @@ class BadgeController extends Controller
     public function give(Request $request, Badge $badge): RedirectResponse
     {
         $handle = $request->validate(['user_handle' => 'required|string|exists:users,user_handle'])['user_handle'];
-        $badge->users()->syncWithoutDetaching([$handle]);
+        $badge->giveTo(User::findOrFail($handle));
 
         return back()->with('success', "Badge given to {$handle}.");
     }
