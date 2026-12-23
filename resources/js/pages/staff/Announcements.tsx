@@ -5,6 +5,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import StaffLayout from '@/layouts/staff-layout';
+import { formatDateTime, t } from '@/lib/i18n';
 import { type Paginated } from '@/types';
 import { router, useForm } from '@inertiajs/react';
 import { type FormEvent, useState } from 'react';
@@ -48,15 +49,15 @@ export default function StaffAnnouncements({ announcements, authorities }: Annou
     };
 
     return (
-        <StaffLayout title="Announcements">
+        <StaffLayout title={t('Announcements')}>
             <Card>
                 <CardHeader>
-                    <CardTitle>{editing ? 'Edit announcement' : 'New announcement'}</CardTitle>
+                    <CardTitle>{editing ? t('Edit announcement') : t('New announcement')}</CardTitle>
                 </CardHeader>
                 <CardContent>
                     <form onSubmit={submit} className="grid gap-4 md:grid-cols-2">
                         <InputField
-                            label="Title"
+                            label={t('Title')}
                             className="md:col-span-2"
                             value={data.title}
                             onChange={(e) => setData('title', e.target.value)}
@@ -64,7 +65,7 @@ export default function StaffAnnouncements({ announcements, authorities }: Annou
                             required
                         />
                         <TextareaField
-                            label="Text"
+                            label={t('Text')}
                             className="md:col-span-2"
                             value={data.content}
                             onChange={(e) => setData('content', e.target.value)}
@@ -72,32 +73,32 @@ export default function StaffAnnouncements({ announcements, authorities }: Annou
                             required
                         />
                         <SelectField
-                            label="Who sees it"
+                            label={t('Who sees it')}
                             value={data.audience}
                             onChange={(value) => setData('audience', value)}
                             options={[
-                                { value: 'everyone', label: 'All users, on their home page' },
-                                { value: 'admins', label: 'Admins only' },
+                                { value: 'everyone', label: t('All users, on their home page') },
+                                { value: 'admins', label: t('Admins only') },
                             ]}
                             error={errors.audience}
                         />
                         {data.audience === 'admins' && (
                             <SelectField
-                                label="Only admins who can"
+                                label={t('Only admins who can')}
                                 value={data.authority_id}
                                 onChange={(value) => setData('authority_id', value)}
-                                empty="All admins"
+                                empty={t('All admins')}
                                 options={authorities.map((authority) => ({ value: authority.id, label: readable(authority.name) }))}
                                 error={errors.authority_id}
                             />
                         )}
                         <div className="flex gap-2 md:col-span-2">
                             <Button type="submit" disabled={processing}>
-                                {editing ? 'Save changes' : 'Publish'}
+                                {editing ? t('Save changes') : t('Publish')}
                             </Button>
                             {editing && (
                                 <Button type="button" variant="outline" onClick={stop}>
-                                    Cancel
+                                    {t('Cancel')}
                                 </Button>
                             )}
                         </div>
@@ -105,7 +106,7 @@ export default function StaffAnnouncements({ announcements, authorities }: Annou
                 </CardContent>
             </Card>
 
-            {announcements.data.length === 0 && <p className="text-muted-foreground text-sm">Nothing has been announced yet.</p>}
+            {announcements.data.length === 0 && <p className="text-muted-foreground text-sm">{t('Nothing has been announced yet.')}</p>}
             <ul className="grid gap-3">
                 {announcements.data.map((item) => (
                     <li key={item.id} className="rounded-lg border p-4 text-sm">
@@ -115,29 +116,29 @@ export default function StaffAnnouncements({ announcements, authorities }: Annou
                                     {item.title}
                                 </h2>
                                 <p className="text-muted-foreground text-xs">
-                                    {item.author.name} · {new Date(item.created_at).toLocaleString()}
+                                    {item.author.name} · {formatDateTime(item.created_at)}
                                 </p>
                             </div>
                             <div className="flex items-center gap-1">
                                 <Badge variant="secondary">
                                     {item.audience === 'everyone'
-                                        ? 'Everyone'
+                                        ? t('Everyone')
                                         : item.authority
-                                          ? `Admins: ${readable(item.authority.name)}`
-                                          : 'All admins'}
+                                          ? t('Admins: {name}', { name: readable(item.authority.name) })
+                                          : t('All admins')}
                                 </Badge>
                                 <Button variant="ghost" size="sm" onClick={() => edit(item)}>
-                                    Edit
+                                    {t('Edit')}
                                 </Button>
                                 <Button
                                     variant="ghost"
                                     size="sm"
                                     onClick={() =>
-                                        confirm('Delete this announcement?') &&
+                                        confirm(t('Delete this announcement?')) &&
                                         router.delete(`/staff/announcements/${item.id}`, { preserveScroll: true, onSuccess: stop })
                                     }
                                 >
-                                    Delete
+                                    {t('Delete')}
                                 </Button>
                             </div>
                         </div>

@@ -17,6 +17,23 @@ class Tag extends Model
 
     protected $fillable = ['name'];
 
+    /** Different spellings of one tag, in lower case, and the name to use. */
+    private const ALIASES = [
+        'breadth-first search' => 'Breadth First Search',
+        'depth-first search' => 'Depth First Search',
+        'greedy algorithm' => 'Greedy Algorithms',
+        'hashmap' => 'Hash Maps',
+        'set' => 'Sets',
+    ];
+
+    /** Finds a tag whatever its capital letters or spelling, or creates it. */
+    public static function named(string $name): self
+    {
+        $name = self::ALIASES[strtolower(trim($name))] ?? trim($name);
+
+        return self::whereRaw('LOWER(name) = ?', [strtolower($name)])->first() ?? self::create(['name' => $name]);
+    }
+
     public function problems(): BelongsToMany { 
         return $this->belongsToMany(Problem::class, 'problem_tag', 'tag_id', 'problem_id'); 
     }

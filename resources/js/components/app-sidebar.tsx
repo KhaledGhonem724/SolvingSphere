@@ -8,7 +8,7 @@ import { ShieldCheck } from 'lucide-react';
 import AppLogoIcon from './app-logo-icon';
 import SLogoIcon from './charS-logo-icon';
 
-const adminGroup = { title: 'Staff', items: [{ title: 'Admin', href: '/staff', icon: ShieldCheck }] };
+const adminGroup = { title: 'Staff', items: [{ title: 'Admin pages', href: '/staff', icon: ShieldCheck }] };
 
 export function AppSidebar() {
     const { state, isMobile } = useSidebar();

@@ -3,6 +3,7 @@ import { Pagination } from '@/components/pagination';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import StaffLayout, { DataTable } from '@/layouts/staff-layout';
+import { formatDate, t } from '@/lib/i18n';
 import { type Paginated } from '@/types';
 import { Link, router } from '@inertiajs/react';
 import { type FormEvent, useState } from 'react';
@@ -33,36 +34,42 @@ export default function StaffReports({ reports, filters, statuses, types }: Repo
     };
 
     return (
-        <StaffLayout title="Reports">
+        <StaffLayout title={t('Reports')}>
             <form onSubmit={submit} className="grid items-end gap-3 sm:grid-cols-4">
                 <SelectField
-                    label="Status"
+                    label={t('Status')}
                     value={form.status}
                     onChange={(status) => setForm({ ...form, status })}
-                    empty="All"
+                    empty={t('All')}
                     options={toOptions(statuses)}
                 />
-                <SelectField label="Type" value={form.type} onChange={(type) => setForm({ ...form, type })} empty="All" options={toOptions(types)} />
-                <InputField label="Reporter handle" value={form.user} onChange={(e) => setForm({ ...form, user: e.target.value })} />
+                <SelectField
+                    label={t('Type')}
+                    value={form.type}
+                    onChange={(type) => setForm({ ...form, type })}
+                    empty={t('All')}
+                    options={toOptions(types)}
+                />
+                <InputField label={t('Reporter handle')} value={form.user} onChange={(e) => setForm({ ...form, user: e.target.value })} />
                 <Button type="submit" variant="outline">
-                    Filter
+                    {t('Filter')}
                 </Button>
             </form>
-            <DataTable columns={['Report', 'Type', 'From', 'About', 'Status', 'Date']} empty="No reports match.">
+            <DataTable columns={[t('Report'), t('Type'), t('From'), t('About'), t('Status'), t('Date')]} empty={t('No reports match.')}>
                 {reports.data.map((report) => (
                     <tr key={report.id}>
                         <td>
                             <Link href={`/staff/reports/${report.id}`} className="font-medium hover:underline">
-                                Report #{report.id}
+                                {t('Report #{id}', { id: report.id })}
                             </Link>
                         </td>
                         <td>{readable(report.type)}</td>
                         <td>{report.user_id}</td>
-                        <td>{report.about?.label ?? 'The site'}</td>
+                        <td>{report.about?.label ?? t('The site')}</td>
                         <td>
                             <Badge variant={report.status === 'new' ? 'default' : 'secondary'}>{readable(report.status)}</Badge>
                         </td>
-                        <td>{new Date(report.created_at).toLocaleDateString()}</td>
+                        <td>{formatDate(report.created_at)}</td>
                     </tr>
                 ))}
             </DataTable>

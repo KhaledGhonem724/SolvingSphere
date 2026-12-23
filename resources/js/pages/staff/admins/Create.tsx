@@ -1,15 +1,16 @@
 import { InputField, SelectField } from '@/components/field';
 import { Button } from '@/components/ui/button';
 import StaffLayout from '@/layouts/staff-layout';
+import { t } from '@/lib/i18n';
 import { useForm } from '@inertiajs/react';
 import { type FormEvent } from 'react';
 
 const fields = [
-    { name: 'user_handle', label: 'User handle', type: 'text' },
-    { name: 'name', label: 'Name', type: 'text' },
-    { name: 'email', label: 'Email', type: 'email' },
-    { name: 'password', label: 'Password', type: 'password' },
-    { name: 'password_confirmation', label: 'Repeat the password', type: 'password' },
+    { name: 'user_handle', label: t('User handle'), type: 'text' },
+    { name: 'name', label: t('Name'), type: 'text' },
+    { name: 'email', label: t('Email'), type: 'email' },
+    { name: 'password', label: t('Password'), type: 'password' },
+    { name: 'password_confirmation', label: t('Repeat the password'), type: 'password' },
 ] as const;
 
 export default function CreateAdmin({ roles }: { roles: { id: number; name: string }[] }) {
@@ -28,7 +29,7 @@ export default function CreateAdmin({ roles }: { roles: { id: number; name: stri
     };
 
     return (
-        <StaffLayout title="New admin account" parent={{ title: 'Admins', href: '/staff/admins' }}>
+        <StaffLayout title={t('New admin account')} parent={{ title: t('Admins'), href: '/staff/admins' }}>
             <form onSubmit={submit} className="grid max-w-xl gap-4">
                 {fields.map((field) => (
                     <InputField
@@ -43,16 +44,16 @@ export default function CreateAdmin({ roles }: { roles: { id: number; name: stri
                     />
                 ))}
                 <SelectField
-                    label="Role"
+                    label={t('Role')}
                     value={data.role_id}
                     onChange={(value) => setData('role_id', value)}
-                    empty="Choose a role"
-                    options={roles.map((role) => ({ value: role.id, label: role.name }))}
+                    empty={t('Choose a role')}
+                    options={roles.map((role) => ({ value: role.id, label: t(role.name) }))}
                     error={errors.role_id}
                     required
                 />
                 <Button type="submit" disabled={processing} className="justify-self-start">
-                    Create admin
+                    {t('Create admin')}
                 </Button>
             </form>
         </StaffLayout>

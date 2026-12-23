@@ -6,12 +6,13 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import AppLayout from '@/layouts/app-layout';
 import { formatDays, formatWeekday, t, timeAgo } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
-import { Head, Link, usePage } from '@inertiajs/react';
-import { Check, Flame } from 'lucide-react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
+import { Check, Flame, X } from 'lucide-react';
 import { type ReactNode } from 'react';
 
 interface HomeProps {
     unfinished: Array<{ title: string; url: string; type: 'problem' | 'arena'; tried_at: string }>;
+    reviews: Array<{ problem_handle: string; title: string; difficulty: string | null }>;
     daily: { problem_handle: string; title: string; difficulty: string | null; tags: string[]; solved: boolean } | null;
     week: Array<{ date: string; count: number }>;
     stats: { solved_problems: number; arena_solved: number; technical_score: number; current_streak: number };
@@ -51,7 +52,7 @@ function Row({ href, title, note }: { href: string; title: string; note: string 
     );
 }
 
-export default function Home({ unfinished, daily, week, stats, groupNews, announcements }: HomeProps) {
+export default function Home({ unfinished, reviews, daily, week, stats, groupNews, announcements }: HomeProps) {
     const { user } = usePage().props.auth;
     const numbers = [
         ['Problems solved', stats.solved_problems],
@@ -76,6 +77,34 @@ export default function Home({ unfinished, daily, week, stats, groupNews, announ
                 </div>
 
                 <div className="grid content-start gap-4 lg:col-span-2">
+                    {reviews.length > 0 && (
+                        <Section title={t('Review today')}>
+                            <p className="text-muted-foreground mb-2 text-sm">{t('You solved these before. Solve them again without looking.')}</p>
+                            <ul className="divide-y">
+                                {reviews.map((problem) => (
+                                    <li key={problem.problem_handle} className="flex items-center gap-2 py-2">
+                                        <Link
+                                            href={`/problems/${problem.problem_handle}`}
+                                            className="min-w-0 flex-1 truncate text-sm font-medium hover:underline"
+                                        >
+                                            <bdi>{problem.title}</bdi>
+                                        </Link>
+                                        {problem.difficulty && <DifficultyBadge difficulty={problem.difficulty} />}
+                                        <Button
+                                            variant="ghost"
+                                            size="icon"
+                                            title={t('Stop reviewing')}
+                                            aria-label={`${t('Stop reviewing')}: ${problem.title}`}
+                                            onClick={() => router.delete(`/reviews/${problem.problem_handle}`, { preserveScroll: true })}
+                                        >
+                                            <X />
+                                        </Button>
+                                    </li>
+                                ))}
+                            </ul>
+                        </Section>
+                    )}
+
                     <Section title={t('Continue where you left off')}>
                         {unfinished.length === 0 ? (
                             <div className="flex flex-wrap items-center justify-between gap-3">

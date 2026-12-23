@@ -1,6 +1,7 @@
 import { InputField, SelectField, TextareaField, toOptions } from '@/components/field';
 import { Button } from '@/components/ui/button';
 import StaffLayout from '@/layouts/staff-layout';
+import { t } from '@/lib/i18n';
 import { useForm } from '@inertiajs/react';
 import { type FormEvent } from 'react';
 import { adminOptions, authorityOptions, type Task, type TaskOptions } from './Index';
@@ -30,49 +31,49 @@ export default function TaskForm({ task, report, statuses, types, authorities, a
 
     return (
         <StaffLayout
-            title={task ? `Edit task #${task.id}` : report ? `New task from report #${report.id}` : 'New task'}
-            parent={{ title: 'Tasks', href: '/staff/tasks' }}
+            title={task ? t('Edit task #{id}', { id: task.id }) : report ? t('New task from report #{id}', { id: report.id }) : t('New task')}
+            parent={{ title: t('Tasks'), href: '/staff/tasks' }}
         >
             <form onSubmit={submit} className="grid max-w-3xl gap-4 md:grid-cols-2">
                 {report && (
                     <blockquote dir="auto" className="rounded-lg border p-4 text-sm break-words whitespace-pre-wrap md:col-span-2">
-                        {report.message || 'The report has no message.'}
+                        {report.message || t('The report has no message.')}
                     </blockquote>
                 )}
                 <InputField
-                    label="Title"
+                    label={t('Title')}
                     className="md:col-span-2"
                     value={data.title}
                     onChange={(e) => setData('title', e.target.value)}
                     error={errors.title}
                 />
                 <SelectField
-                    label="Type"
+                    label={t('Type')}
                     value={data.type}
                     onChange={(value) => setData('type', value)}
                     options={toOptions(types)}
                     error={errors.type}
                 />
                 <SelectField
-                    label="Authority needed"
+                    label={t('Authority needed')}
                     value={data.authority_id}
                     onChange={(value) => setData('authority_id', value)}
-                    empty="Choose an authority"
+                    empty={t('Choose an authority')}
                     options={authorityOptions(authorities)}
                     error={errors.authority_id}
                     required
                 />
                 <SelectField
-                    label="Assignee"
+                    label={t('Assignee')}
                     value={data.assignee_id}
                     onChange={(value) => setData('assignee_id', value)}
-                    empty="Nobody: an admin with this authority can take it"
+                    empty={t('Nobody: an admin with this authority can take it')}
                     options={adminOptions(admins)}
                     error={errors.assignee_id}
                 />
                 {task && (
                     <SelectField
-                        label="Status"
+                        label={t('Status')}
                         value={data.status}
                         onChange={(value) => setData('status', value)}
                         options={toOptions(statuses)}
@@ -80,14 +81,14 @@ export default function TaskForm({ task, report, statuses, types, authorities, a
                     />
                 )}
                 <TextareaField
-                    label="Manager note"
+                    label={t('Manager note')}
                     className="md:col-span-2"
                     value={data.manager_note}
                     onChange={(e) => setData('manager_note', e.target.value)}
                     error={errors.manager_note}
                 />
                 <Button type="submit" disabled={processing} className="justify-self-start">
-                    {task ? 'Save changes' : 'Create task'}
+                    {task ? t('Save changes') : t('Create task')}
                 </Button>
             </form>
         </StaffLayout>

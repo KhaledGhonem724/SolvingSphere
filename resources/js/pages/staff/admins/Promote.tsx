@@ -2,6 +2,7 @@ import { Pagination } from '@/components/pagination';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import StaffLayout, { DataTable } from '@/layouts/staff-layout';
+import { t } from '@/lib/i18n';
 import { type Paginated } from '@/types';
 import { router } from '@inertiajs/react';
 import { type FormEvent, useState } from 'react';
@@ -23,21 +24,21 @@ export default function PromoteUser({ users, roles, search }: PromoteProps) {
     };
 
     return (
-        <StaffLayout title="Promote a user" parent={{ title: 'Admins', href: '/staff/admins' }}>
+        <StaffLayout title={t('Promote a user')} parent={{ title: t('Admins'), href: '/staff/admins' }}>
             <form onSubmit={submit} role="search" className="flex gap-3">
                 <Input
                     type="search"
-                    aria-label="Search users"
-                    placeholder="Search by name or handle"
+                    aria-label={t('Search users')}
+                    placeholder={t('Search by name or handle')}
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
                     className="max-w-sm"
                 />
                 <Button type="submit" variant="outline">
-                    Search
+                    {t('Search')}
                 </Button>
             </form>
-            <DataTable columns={['Name', 'Handle', 'Email', 'Role']} empty="No users match.">
+            <DataTable columns={[t('Name'), t('Handle'), t('Email'), t('Role')]} empty={t('No users match.')}>
                 {users.data.map((user) => (
                     <tr key={user.user_handle}>
                         <td className="font-medium">{user.name}</td>
@@ -46,15 +47,15 @@ export default function PromoteUser({ users, roles, search }: PromoteProps) {
                         <td>
                             <div className="flex gap-2">
                                 <select
-                                    aria-label={`Role for ${user.name}`}
+                                    aria-label={t('Role for {name}', { name: user.name })}
                                     className="border-input bg-background h-8 rounded-md border px-2 text-sm"
                                     value={chosen[user.user_handle] ?? ''}
                                     onChange={(e) => setChosen({ ...chosen, [user.user_handle]: e.target.value })}
                                 >
-                                    <option value="">Choose a role</option>
+                                    <option value="">{t('Choose a role')}</option>
                                     {roles.map((role) => (
                                         <option key={role.id} value={role.id}>
-                                            {role.name}
+                                            {t(role.name)}
                                         </option>
                                     ))}
                                 </select>
@@ -63,7 +64,7 @@ export default function PromoteUser({ users, roles, search }: PromoteProps) {
                                     disabled={!chosen[user.user_handle]}
                                     onClick={() => router.post(`/staff/admins/promote/${user.user_handle}`, { role_id: chosen[user.user_handle] })}
                                 >
-                                    Promote
+                                    {t('Promote')}
                                 </Button>
                             </div>
                         </td>

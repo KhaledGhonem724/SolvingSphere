@@ -7,9 +7,9 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import AppLayout from '@/layouts/app-layout';
-import { t, timeAgo } from '@/lib/i18n';
+import { formatDay, t, timeAgo } from '@/lib/i18n';
 import { topicTags } from '@/lib/problems';
-import { Head, Link, useForm, usePage } from '@inertiajs/react';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import { ExternalLink, Send } from 'lucide-react';
 import { type FormEvent } from 'react';
 
@@ -32,10 +32,13 @@ interface ShowProblemProps {
     samples: Array<{ input: string; output: string }>;
     userSubmission: (JudgedSubmission & { code: string; language: string }) | null;
     mySubmissions: Array<{ id: number; status: string; result: string; created_at: string }>;
+    /** Null until the user has solved the problem. No date when it is not going to be reviewed. */
+    review: { due_on: string | null; is_due: boolean } | null;
 }
 
-export default function ShowProblem({ problem, samples, userSubmission, mySubmissions }: ShowProblemProps) {
-    const { user } = usePage().props.auth;
+export default function ShowProblem({ problem, samples, userSubmission, mySubmissions, review }: ShowProblemProps) {
+    const { user, authorities } = usePage().props.auth;
+    const canEdit = authorities.includes('manage_problems');
     const url = `/problems/${problem.problem_handle}`;
 
     return (
@@ -53,13 +56,14 @@ export default function ShowProblem({ problem, samples, userSubmission, mySubmis
                             <bdi>{problem.title}</bdi>
                         </h1>
                         <div className="flex flex-wrap items-center gap-2">
-                            {problem.difficulty && <DifficultyBadge difficulty={problem.difficulty} />}
+                            {problem.difficulty && !canEdit && <DifficultyBadge difficulty={problem.difficulty} />}
                             {topicTags(problem).map((tag) => (
                                 <Badge key={tag.id} variant="secondary">
                                     {tag.name}
                                 </Badge>
                             ))}
                         </div>
+                        {canEdit && <DifficultyPicker {...problem} />}
                         <div className="text-muted-foreground flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
                             <a
                                 href={problem.link}
@@ -141,8 +145,13 @@ export default function ShowProblem({ problem, samples, userSubmission, mySubmis
                         </Card>
                     )}
                     {user && samples.length > 0 && (
-                        <Solve key={problem.id} {...{ url, samples, userSubmission }} draftKey={`${user.user_handle}:${problem.problem_handle}`} />
+                        <Solve
+                            key={problem.id}
+                            {...{ url, samples, userSubmission, review }}
+                            draftKey={`${user.user_handle}:${problem.problem_handle}`}
+                        />
                     )}
+                    {review && <Review review={review} url={`/reviews/${problem.problem_handle}`} />}
                     {mySubmissions.length > 0 && (
                         <Card className="gap-2">
                             <CardHeader>
@@ -159,17 +168,18 @@ export default function ShowProblem({ problem, samples, userSubmission, mySubmis
     );
 }
 
-type SolveProps = Pick<ShowProblemProps, 'samples' | 'userSubmission'> & { url: string; draftKey: string };
+type SolveProps = Pick<ShowProblemProps, 'samples' | 'userSubmission' | 'review'> & { url: string; draftKey: string };
 
-function Solve({ url, samples, userSubmission, draftKey }: SolveProps) {
+function Solve({ url, samples, userSubmission, review, draftKey }: SolveProps) {
     const storageKey = `draft:${draftKey}`;
     const { data, setData, post, processing, errors } = useForm({
-        code: localStorage.getItem(storageKey) ?? userSubmission?.code ?? '',
+        // The old answer would spoil a review
+        code: localStorage.getItem(storageKey) ?? (review?.is_due ? '' : (userSubmission?.code ?? '')),
         language: 'python',
     });
     // Not a form field, but the server can complain about it
     const problemError = (errors as Record<string, string>).problem_handle;
-    useJudgeUpdates(userSubmission, ['userSubmission', 'mySubmissions']);
+    useJudgeUpdates(userSubmission, ['userSubmission', 'mySubmissions', 'review']);
 
     const write = (code: string) => {
         setData('code', code);
@@ -223,6 +233,53 @@ function Solve({ url, samples, userSubmission, draftKey }: SolveProps) {
                 </Card>
             )}
         </>
+    );
+}
+
+function Review({ review, url }: { review: NonNullable<ShowProblemProps['review']>; url: string }) {
+    const text = review.is_due
+        ? t('This problem is due for review. Solve it again without looking.')
+        : review.due_on
+          ? t('You will review this problem on {date}.', { date: formatDay(review.due_on) })
+          : t('This problem is not in your reviews.');
+
+    return (
+        <Card>
+            <CardContent className="flex flex-wrap items-center justify-between gap-3">
+                <p className="text-sm">{text}</p>
+                <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => router.visit(url, { method: review.due_on ? 'delete' : 'post', preserveScroll: true, preserveState: true })}
+                >
+                    {review.due_on ? t('Stop reviewing') : t('Review it later')}
+                </Button>
+            </CardContent>
+        </Card>
+    );
+}
+
+function DifficultyPicker({ problem_handle, difficulty }: { problem_handle: string; difficulty: string | null }) {
+    return (
+        <label className="flex items-center gap-2 text-sm">
+            {t('Difficulty')}
+            <select
+                className="border-input bg-background h-8 rounded-md border px-2 text-sm"
+                value={difficulty ?? ''}
+                onChange={(e) =>
+                    router.patch(
+                        `/staff/problems/${problem_handle}/difficulty`,
+                        { difficulty: e.target.value || null },
+                        { preserveScroll: true, preserveState: true },
+                    )
+                }
+            >
+                <option value="">{t('Unknown')}</option>
+                <option value="easy">{t('Easy')}</option>
+                <option value="medium">{t('Medium')}</option>
+                <option value="hard">{t('Hard')}</option>
+            </select>
+        </label>
     );
 }
 

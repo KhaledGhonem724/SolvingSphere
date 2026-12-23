@@ -3,6 +3,7 @@ import { Head, usePage } from '@inertiajs/react';
 import { Check, Flame, Github, Layers, Linkedin, Lock, Swords, Trophy, User as UserIcon, Users } from 'lucide-react';
 
 import HackerEarthConnection from '@/components/HackerEarthConnection';
+import { type Skill, SkillMap } from '@/components/skill-map';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -36,6 +37,7 @@ interface ProfileProps {
         earned: boolean;
         progress: number;
     }>;
+    skills: Skill[];
     socialLinks: {
         linkedin?: string;
         github?: string;
@@ -52,7 +54,7 @@ interface ProfileProps {
     } | null;
 }
 
-export default function Profile({ statistics, badges, socialLinks, hackerEarthData }: ProfileProps) {
+export default function Profile({ statistics, badges, skills, socialLinks, hackerEarthData }: ProfileProps) {
     const user = usePage().props.auth.user;
     const tiles = [
         { label: t('Solved Problems'), value: statistics.solved_problems, note: t('Passed the sample tests'), icon: Check, color: 'text-green-500' },
@@ -178,6 +180,16 @@ export default function Profile({ statistics, badges, socialLinks, hackerEarthDa
                             <p className="text-muted-foreground mt-4 text-xs">
                                 {t('Last active:')} {statistics.last_active ? timeAgo(statistics.last_active) : t('Never')}
                             </p>
+                        </CardContent>
+                    </Card>
+
+                    <Card>
+                        <CardHeader>
+                            <CardTitle>{t('Skill map')}</CardTitle>
+                            <CardDescription>{t('Solved problems in each skill, out of the problems on the site')}</CardDescription>
+                        </CardHeader>
+                        <CardContent>
+                            <SkillMap skills={skills} />
                         </CardContent>
                     </Card>
 

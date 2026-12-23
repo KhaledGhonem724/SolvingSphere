@@ -31,7 +31,7 @@ export function TextareaField({ label, error, className, ...props }: FieldProps 
     const id = useId();
     return (
         <Field {...{ label, error, className, id }}>
-            <Textarea id={id} aria-invalid={!!error} {...(props as object)} />
+            <Textarea id={id} dir="auto" aria-invalid={!!error} {...(props as object)} />
         </Field>
     );
 }
@@ -67,7 +67,7 @@ export function SelectField({ label, error, className, options, empty, onChange,
     );
 }
 
-/** 'manage_tasks' → 'Manage tasks' */
-export const readable = (value: string) => value.charAt(0).toUpperCase() + value.slice(1).replaceAll('_', ' ');
+/** 'manage_tasks' → 'Manage tasks', in the visitor's language */
+export const readable = (value: string) => t(value.charAt(0).toUpperCase() + value.slice(1).replaceAll('_', ' '));
 
-export const toOptions = (values: string[]): Option[] => values.map((value) => ({ value, label: t(readable(value)) }));
+export const toOptions = (values: string[]): Option[] => values.map((value) => ({ value, label: readable(value) }));

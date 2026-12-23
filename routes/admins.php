@@ -9,6 +9,7 @@ use App\Http\Controllers\Admins\StaffHomeController;
 use App\Http\Controllers\Admins\StatisticsController;
 use App\Http\Controllers\Admins\TaskController;
 use App\Http\Controllers\Blogs\BlogController;
+use App\Http\Controllers\Problems\ProblemController;
 use Illuminate\Support\Facades\Route;
 
 // Any user can send a report
@@ -51,6 +52,9 @@ Route::prefix('staff')->name('staff.')->middleware('auth')->group(function () {
     });
 
     Route::get('statistics', StatisticsController::class)->middleware('can_authority:manage_statistics')->name('statistics');
+
+    Route::patch('problems/{problem}/difficulty', [ProblemController::class, 'setDifficulty'])
+        ->middleware('can_authority:manage_problems')->name('problems.difficulty');
 
     Route::middleware('can_authority:manage_blogs')->group(function () {
         Route::get('blogs/manage', [BlogController::class, 'manage'])->name('blogs.manage');

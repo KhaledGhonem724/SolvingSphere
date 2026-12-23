@@ -2,6 +2,7 @@ import { readable } from '@/components/field';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import StaffLayout, { DataTable } from '@/layouts/staff-layout';
+import { t } from '@/lib/i18n';
 import { Link, router } from '@inertiajs/react';
 
 interface Role {
@@ -15,19 +16,19 @@ interface Role {
 export default function Roles({ roles }: { roles: Role[] }) {
     return (
         <StaffLayout
-            title="Roles"
+            title={t('Roles')}
             actions={
                 <Button asChild>
-                    <Link href="/staff/roles/create">New role</Link>
+                    <Link href="/staff/roles/create">{t('New role')}</Link>
                 </Button>
             }
         >
-            <DataTable columns={['Role', 'Can', 'Admins', 'Actions']} empty="There are no roles yet.">
+            <DataTable columns={[t('Role'), t('Can'), t('Admins'), t('Actions')]} empty={t('There are no roles yet.')}>
                 {roles.map((role) => (
                     <tr key={role.id}>
                         <td>
-                            <p className="font-medium">{role.name}</p>
-                            <p className="text-muted-foreground text-xs">{role.description}</p>
+                            <p className="font-medium">{t(role.name)}</p>
+                            <p className="text-muted-foreground text-xs">{role.description && t(role.description)}</p>
                         </td>
                         <td>
                             <div className="flex flex-wrap gap-1">
@@ -41,15 +42,17 @@ export default function Roles({ roles }: { roles: Role[] }) {
                         <td>{role.users_count}</td>
                         <td className="whitespace-nowrap">
                             <Button asChild variant="ghost" size="sm">
-                                <Link href={`/staff/roles/${role.id}/edit`}>Edit</Link>
+                                <Link href={`/staff/roles/${role.id}/edit`}>{t('Edit')}</Link>
                             </Button>
                             {role.users_count === 0 && (
                                 <Button
                                     variant="ghost"
                                     size="sm"
-                                    onClick={() => confirm(`Delete the role "${role.name}"?`) && router.delete(`/staff/roles/${role.id}`)}
+                                    onClick={() =>
+                                        confirm(t('Delete the role "{name}"?', { name: t(role.name) })) && router.delete(`/staff/roles/${role.id}`)
+                                    }
                                 >
-                                    Delete
+                                    {t('Delete')}
                                 </Button>
                             )}
                         </td>

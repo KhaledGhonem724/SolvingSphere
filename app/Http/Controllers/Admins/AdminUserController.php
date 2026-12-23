@@ -73,7 +73,7 @@ class AdminUserController extends Controller
 
         $user->update($data + ['status' => 'admin']);
 
-        return to_route('staff.admins.index')->with('success', "User '{$user->user_handle}' promoted successfully.");
+        return to_route('staff.admins.index')->with('success', 'The user is an admin now.');
     }
 
     private function roles()

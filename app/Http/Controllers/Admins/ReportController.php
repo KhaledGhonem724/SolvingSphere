@@ -93,7 +93,7 @@ class ReportController extends Controller
     {
         Report::findOrFail($id)->update(['status' => $status]);
 
-        return back()->with('success', "Report marked as {$status->value}.");
+        return back()->with('success', 'Report updated.');
     }
 
     private function row(Report $report): array

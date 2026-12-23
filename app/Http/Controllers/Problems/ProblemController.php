@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 
 use App\Services\HackerEarthImporter;
@@ -13,6 +14,7 @@ use App\Support\HtmlSanitizer;
 use App\Support\Like;
 
 use App\Models\Problem;
+use App\Models\ProblemReview;
 use App\Models\Tag;
 use App\Models\Submission;
 
@@ -32,6 +34,8 @@ class ProblemController extends Controller
 
         if (in_array($request->difficulty, Problem::DIFFICULTIES, true)) {
             $problems->where('difficulty', $request->difficulty);
+        } elseif ($request->difficulty === 'unknown') {
+            $problems->whereNull('difficulty');
         }
 
         if ($request->filled('tags')) {
@@ -153,9 +157,17 @@ class ProblemController extends Controller
         }
 
         $problem = Problem::create($imported['problem']);
-        $problem->tags()->sync(array_map(fn ($name) => Tag::firstOrCreate(['name' => $name])->id, $imported['tags']));
+        $problem->tags()->sync(array_unique(array_map(fn ($name) => Tag::named($name)->id, $imported['tags'])));
 
         return redirect()->route('problems.show', $handle)->with('success', 'Problem created successfully.');
+    }
+
+    /** For staff, when the source does not say how hard a problem is or says it wrong. */
+    public function setDifficulty(Request $request, Problem $problem)
+    {
+        $problem->update($request->validate(['difficulty' => ['present', 'nullable', Rule::in(Problem::DIFFICULTIES)]]));
+
+        return back()->with('success', 'Difficulty saved.');
     }
 
     public function show(Problem $problem, HtmlSanitizer $sanitizer)
@@ -184,6 +196,9 @@ class ProblemController extends Controller
             ? Submission::where('owner_id', $user->user_handle)->where('problem_id', $problem->id)->latest('id')->limit(10)->get()
             : collect();
         $last = $mine->first();
+        $solved = $user && Submission::where('owner_id', $user->user_handle)->where('problem_id', $problem->id)
+            ->where('status', 'done')->where('result', 'succeeded')->exists();
+        $review = $solved ? ProblemReview::firstWhere(['user_id' => $user->user_handle, 'problem_id' => $problem->id]) : null;
 
         return Inertia::render('problems/Show', [
             'problem' => $problem,
@@ -191,6 +206,8 @@ class ProblemController extends Controller
             'userSubmission' => $last ? $last->only([
                 'id', 'status', 'result', 'oj_response', 'judge_results', 'language', 'code', 'hint_status',
             ]) + ['hint' => $last->ai_response] : null,
+            // Null until the user has solved the problem
+            'review' => $solved ? ['due_on' => $review?->due_on?->toDateString(), 'is_due' => (bool) $review?->isDue()] : null,
             'mySubmissions' => $mine->map->only(['id', 'status', 'result', 'created_at']),
         ]);
     }

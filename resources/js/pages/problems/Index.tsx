@@ -96,7 +96,7 @@ export default function ProblemsIndex({ problems, allTags, websites, filters: ap
                             <SelectField
                                 label={t('Difficulty')}
                                 empty={t('All')}
-                                options={options(LEVELS)}
+                                options={[...options(LEVELS), { value: 'unknown', label: t('Unknown') }]}
                                 value={filters.difficulty}
                                 onChange={(difficulty) => change({ difficulty })}
                             />

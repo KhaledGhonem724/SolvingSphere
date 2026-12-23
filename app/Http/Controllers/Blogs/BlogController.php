@@ -130,7 +130,7 @@ class BlogController extends Controller
 
         // Create or get tags
         $tagIds = $tagsArray->map(function ($name) {
-            return Tag::firstOrCreate(['name' => $name])->id;
+            return Tag::named($name)->id;
         });
 
         // Attach tags to the blog
@@ -223,7 +223,7 @@ class BlogController extends Controller
 
         // Create or get tags
         $tagIds = $tagsArray->map(function ($name) {
-            return Tag::firstOrCreate(['name' => $name])->id;
+            return Tag::named($name)->id;
         });
 
         // Sync tags to the blog

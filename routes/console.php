@@ -1,11 +1,14 @@
 <?php
 
+use App\Models\Problem;
 use App\Models\Role;
 use App\Models\User;
+use App\Services\HackerEarthImporter;
 use Database\Seeders\BadgeSeeder;
 use Database\Seeders\RoleAndAuthoritySeeder;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Sleep;
 use Illuminate\Validation\Rules\Password;
 
 Artisan::command('app:make-admin {user_handle}', function (string $user_handle) {
@@ -48,3 +51,31 @@ Artisan::command('app:set-password {user_handle}', function (string $user_handle
     $user->update(['password' => $password]);
     $this->info("The password of {$user_handle} was changed.");
 })->purpose('Set a new password for a user from this computer');
+
+
+Artisan::command('app:fetch-difficulties', function (HackerEarthImporter $importer) {
+    $problems = Problem::where('website', 'HackerEarth')->whereNull('difficulty')->orderBy('id')->get(['id', 'title', 'link', 'difficulty']);
+    $found = 0;
+
+    foreach ($problems as $index => $problem) {
+        if ($index > 0) {
+            Sleep::for(1500)->milliseconds(); // One slow visitor, not a crawler
+        }
+
+        try {
+            $difficulty = $importer->fetch($problem->link)['problem']['difficulty'];
+        } catch (Exception $e) {
+            $this->warn("{$problem->title}: could not be read");
+
+            continue;
+        }
+
+        $this->line("{$problem->title}: ".($difficulty ?? 'not given'));
+        if ($difficulty) {
+            $problem->update(['difficulty' => $difficulty]);
+            $found++;
+        }
+    }
+
+    $this->info("{$found} of {$problems->count()} problems now have a difficulty.");
+})->purpose('Ask HackerEarth for the difficulty of the problems that have none');

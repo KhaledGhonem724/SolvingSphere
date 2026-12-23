@@ -3,6 +3,7 @@ import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import StaffLayout from '@/layouts/staff-layout';
+import { t } from '@/lib/i18n';
 import { useForm } from '@inertiajs/react';
 import { type FormEvent } from 'react';
 
@@ -28,17 +29,20 @@ export default function RoleForm({ role, authorities }: FormProps) {
         setData('authorities', checked ? [...data.authorities, id] : data.authorities.filter((other) => other !== id));
 
     return (
-        <StaffLayout title={role ? `Edit role: ${role.name}` : 'New role'} parent={{ title: 'Roles', href: '/staff/roles' }}>
+        <StaffLayout
+            title={role ? t('Edit role: {name}', { name: t(role.name) }) : t('New role')}
+            parent={{ title: t('Roles'), href: '/staff/roles' }}
+        >
             <form onSubmit={submit} className="grid max-w-3xl gap-5">
-                <InputField label="Name" value={data.name} onChange={(e) => setData('name', e.target.value)} error={errors.name} required />
+                <InputField label={t('Name')} value={data.name} onChange={(e) => setData('name', e.target.value)} error={errors.name} required />
                 <TextareaField
-                    label="Description"
+                    label={t('Description')}
                     value={data.description}
                     onChange={(e) => setData('description', e.target.value)}
                     error={errors.description}
                 />
                 <fieldset className="grid gap-3 sm:grid-cols-2">
-                    <legend className="mb-3 text-sm font-medium">Admins with this role can</legend>
+                    <legend className="mb-3 text-sm font-medium">{t('Admins with this role can')}</legend>
                     {authorities.map((authority) => (
                         <label key={authority.id} className="flex items-start gap-2 text-sm">
                             <Checkbox
@@ -48,14 +52,14 @@ export default function RoleForm({ role, authorities }: FormProps) {
                             />
                             <span>
                                 {readable(authority.name)}
-                                <span className="text-muted-foreground block text-xs">{authority.description}</span>
+                                <span className="text-muted-foreground block text-xs">{authority.description && t(authority.description)}</span>
                             </span>
                         </label>
                     ))}
                     <InputError message={errors.authorities} />
                 </fieldset>
                 <Button type="submit" disabled={processing} className="justify-self-start">
-                    {role ? 'Save changes' : 'Create role'}
+                    {role ? t('Save changes') : t('Create role')}
                 </Button>
             </form>
         </StaffLayout>

@@ -3,6 +3,7 @@ import { Pagination } from '@/components/pagination';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import StaffLayout, { DataTable } from '@/layouts/staff-layout';
+import { formatDate, t } from '@/lib/i18n';
 import { type Paginated } from '@/types';
 import { Link, router, usePage } from '@inertiajs/react';
 
@@ -54,11 +55,11 @@ export default function StaffTasks({ tasks, filters, authority, statuses, types,
 
     return (
         <StaffLayout
-            title={authority ? `Tasks: ${readable(authority)}` : 'Tasks'}
+            title={authority ? t('Tasks: {name}', { name: readable(authority) }) : t('Tasks')}
             actions={
                 isManager && (
                     <Button asChild>
-                        <Link href="/staff/tasks/create">New task</Link>
+                        <Link href="/staff/tasks/create">{t('New task')}</Link>
                     </Button>
                 )
             }
@@ -66,50 +67,50 @@ export default function StaffTasks({ tasks, filters, authority, statuses, types,
             {!authority && (
                 <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                     <SelectField
-                        label="Status"
+                        label={t('Status')}
                         value={filters.status ?? ''}
                         onChange={(status) => filter({ status })}
-                        empty="All"
+                        empty={t('All')}
                         options={toOptions(statuses)}
                     />
                     <SelectField
-                        label="Type"
+                        label={t('Type')}
                         value={filters.type ?? ''}
                         onChange={(type) => filter({ type })}
-                        empty="All"
+                        empty={t('All')}
                         options={toOptions(types)}
                     />
                     <SelectField
-                        label="Assignee"
+                        label={t('Assignee')}
                         value={filters.assignee_id ?? ''}
                         onChange={(assignee_id) => filter({ assignee_id })}
-                        empty="All"
+                        empty={t('All')}
                         options={adminOptions(admins)}
                     />
                     <SelectField
-                        label="Authority"
+                        label={t('Authority')}
                         value={filters.authority_id ?? ''}
                         onChange={(authority_id) => filter({ authority_id })}
-                        empty="All"
+                        empty={t('All')}
                         options={authorityOptions(authorities)}
                     />
                 </div>
             )}
-            <DataTable columns={['Task', 'Type', 'Authority', 'Assignee', 'Status', 'Created']} empty="No tasks match.">
+            <DataTable columns={[t('Task'), t('Type'), t('Authority'), t('Assignee'), t('Status'), t('Created')]} empty={t('No tasks match.')}>
                 {tasks.data.map((task) => (
                     <tr key={task.id}>
                         <td>
                             <Link href={`/staff/tasks/${task.id}`} className="font-medium hover:underline">
-                                {task.title || `Task #${task.id}`}
+                                {task.title || t('Task #{id}', { id: task.id })}
                             </Link>
                         </td>
                         <td>{readable(task.type)}</td>
                         <td>{task.authority && readable(task.authority.name)}</td>
-                        <td>{task.assignee?.name ?? 'Nobody'}</td>
+                        <td>{task.assignee?.name ?? t('Nobody')}</td>
                         <td>
                             <Badge variant="secondary">{readable(task.status)}</Badge>
                         </td>
-                        <td>{new Date(task.created_at).toLocaleDateString()}</td>
+                        <td>{formatDate(task.created_at)}</td>
                     </tr>
                 ))}
             </DataTable>

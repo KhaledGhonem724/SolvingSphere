@@ -31,7 +31,7 @@ export default function CreateReport({ reportableType, reportableId, types }: Cr
                 <div>
                     <h1 className="text-2xl font-bold">{t('Send a report')}</h1>
                     <p className="text-muted-foreground mt-1 text-sm">
-                        {reportableType ? `${t('About')}: ${t(readable(reportableType))} #${reportableId}. ` : ''}
+                        {reportableType ? `${t('About')}: ${readable(reportableType)} #${reportableId}. ` : ''}
                         {t('The staff will review it.')}
                     </p>
                 </div>

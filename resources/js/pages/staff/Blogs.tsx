@@ -2,6 +2,7 @@ import { Pagination } from '@/components/pagination';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import StaffLayout, { DataTable } from '@/layouts/staff-layout';
+import { formatDate, t } from '@/lib/i18n';
 import { type Paginated } from '@/types';
 import { Link, router } from '@inertiajs/react';
 
@@ -15,8 +16,8 @@ interface Blog {
 
 export default function StaffBlogs({ blogs }: { blogs: Paginated<Blog> }) {
     return (
-        <StaffLayout title="Blogs">
-            <DataTable columns={['Title', 'Author', 'Date', 'Status', 'Actions']} empty="There are no blogs yet.">
+        <StaffLayout title={t('Blogs')}>
+            <DataTable columns={[t('Title'), t('Author'), t('Date'), t('Status'), t('Actions')]} empty={t('There are no blogs yet.')}>
                 {blogs.data.map((blog) => (
                     <tr key={blog.id}>
                         <td>
@@ -25,10 +26,10 @@ export default function StaffBlogs({ blogs }: { blogs: Paginated<Blog> }) {
                             </Link>
                         </td>
                         <td>{blog.owner_id}</td>
-                        <td>{new Date(blog.created_at).toLocaleDateString()}</td>
+                        <td>{formatDate(blog.created_at)}</td>
                         <td>
                             <Badge variant={blog.status === 'visible' ? 'secondary' : 'destructive'}>
-                                {blog.status === 'visible' ? 'Visible' : 'Hidden'}
+                                {blog.status === 'visible' ? t('Visible') : t('Not shown')}
                             </Badge>
                         </td>
                         <td>
@@ -37,7 +38,7 @@ export default function StaffBlogs({ blogs }: { blogs: Paginated<Blog> }) {
                                 size="sm"
                                 onClick={() => router.patch(`/staff/blogs/${blog.id}/toggle-status`, {}, { preserveScroll: true })}
                             >
-                                {blog.status === 'visible' ? 'Hide' : 'Show again'}
+                                {blog.status === 'visible' ? t('Hide') : t('Show again')}
                             </Button>
                         </td>
                     </tr>

@@ -52,6 +52,6 @@ class BadgeController extends Controller
         $handle = $request->validate(['user_handle' => 'required|string|exists:users,user_handle'])['user_handle'];
         $badge->giveTo(User::findOrFail($handle));
 
-        return back()->with('success', "Badge given to {$handle}.");
+        return back()->with('success', 'Badge given.');
     }
 }

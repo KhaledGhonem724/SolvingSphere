@@ -1,6 +1,7 @@
 import { AnnouncementList, type Announcement } from '@/components/announcement-list';
 import { readable } from '@/components/field';
 import StaffLayout, { DataTable } from '@/layouts/staff-layout';
+import { formatDate, t } from '@/lib/i18n';
 import { Link } from '@inertiajs/react';
 
 interface Task {
@@ -17,33 +18,33 @@ export default function StaffHome({ announcements, myTasks, openTasks }: { annou
             <tr key={task.id}>
                 <td>
                     <Link href={`/staff/tasks/${task.id}`} className="font-medium hover:underline">
-                        {task.title || `Task #${task.id}`}
+                        {task.title || t('Task #{id}', { id: task.id })}
                     </Link>
                 </td>
                 <td>{readable(task.type)}</td>
                 <td>{task.authority && readable(task.authority.name)}</td>
-                <td>{new Date(task.created_at).toLocaleDateString()}</td>
+                <td>{formatDate(task.created_at)}</td>
             </tr>
         ));
-    const columns = ['Task', 'Type', 'Authority', 'Created'];
+    const columns = [t('Task'), t('Type'), t('Authority'), t('Created')];
 
     return (
-        <StaffLayout title="Overview">
+        <StaffLayout title={t('Overview')}>
             <section className="space-y-3">
-                <h2 className="text-lg font-semibold">My tasks</h2>
-                <DataTable columns={columns} empty="You have no open tasks.">
+                <h2 className="text-lg font-semibold">{t('My tasks')}</h2>
+                <DataTable columns={columns} empty={t('You have no open tasks.')}>
                     {rows(myTasks)}
                 </DataTable>
             </section>
             <section className="space-y-3">
-                <h2 className="text-lg font-semibold">Tasks you can take</h2>
-                <DataTable columns={columns} empty="No task is waiting for someone with your authorities.">
+                <h2 className="text-lg font-semibold">{t('Tasks you can take')}</h2>
+                <DataTable columns={columns} empty={t('No task is waiting for someone with your authorities.')}>
                     {rows(openTasks)}
                 </DataTable>
             </section>
             {announcements.length > 0 && (
                 <section className="space-y-3">
-                    <h2 className="text-lg font-semibold">Announcements for admins</h2>
+                    <h2 className="text-lg font-semibold">{t('Announcements for admins')}</h2>
                     <AnnouncementList announcements={announcements} />
                 </section>
             )}

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Profiles;
 
 use App\Http\Controllers\Controller;
 use App\Models\Badge;
+use App\Services\SkillMap;
 use App\Services\UserStats;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -11,7 +12,7 @@ use Inertia\Response;
 
 class ProfilePageController extends Controller
 {
-    public function __invoke(Request $request, UserStats $userStats): Response
+    public function __invoke(Request $request, UserStats $userStats, SkillMap $skills): Response
     {
         $user = $request->user();
         $stats = $userStats->for($user);
@@ -31,6 +32,7 @@ class ProfilePageController extends Controller
                 'current_streak' => (int) $user->current_streak,
                 'last_active' => $user->previous_active_at,
             ],
+            'skills' => $skills->for($user),
             'badges' => $badges,
             'socialLinks' => [
                 'linkedin' => $user->linkedin_url,

@@ -1,9 +1,8 @@
+import { formatDay, t } from '@/lib/i18n';
 interface Day {
     date: string;
     count: number;
 }
-
-const label = (date: string) => new Date(`${date}T00:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
 
 /** One bar per day, with a tooltip on hover or focus and the same numbers in a table. */
 export function DailyBars({ title, days }: { title: string; days: Day[] }) {
@@ -14,14 +13,14 @@ export function DailyBars({ title, days }: { title: string; days: Day[] }) {
         <figure>
             <figcaption className="text-muted-foreground mb-6 text-sm">{title}</figcaption>
             {max === 0 ? (
-                <p className="text-muted-foreground flex h-32 items-center justify-center border-b text-sm">Nothing in these days.</p>
+                <p className="text-muted-foreground flex h-32 items-center justify-center border-b text-sm">{t('Nothing in these days.')}</p>
             ) : (
                 <div className="flex h-32 items-end gap-0.5 border-b">
                     {days.map((day, index) => (
                         <div
                             key={day.date}
                             tabIndex={0}
-                            aria-label={`${label(day.date)}: ${day.count}`}
+                            aria-label={`${formatDay(day.date)}: ${day.count}`}
                             className="group relative flex h-full flex-1 items-end justify-center outline-none"
                         >
                             <div
@@ -41,29 +40,33 @@ export function DailyBars({ title, days }: { title: string; days: Day[] }) {
                                     index < 2 ? 'start-0' : index > days.length - 3 ? 'end-0' : ''
                                 }`}
                             >
-                                {label(day.date)}: <strong>{day.count}</strong>
+                                {formatDay(day.date)}: <strong>{day.count}</strong>
                             </span>
                         </div>
                     ))}
                 </div>
             )}
             <div className="text-muted-foreground mt-1 flex justify-between text-xs">
-                <span>{label(days[0].date)}</span>
-                <span>{label(days[days.length - 1].date)}</span>
+                <span>{formatDay(days[0].date)}</span>
+                <span>{formatDay(days[days.length - 1].date)}</span>
             </div>
             <details className="mt-3 text-sm">
-                <summary className="text-muted-foreground cursor-pointer">Show as a table</summary>
+                <summary className="text-muted-foreground cursor-pointer">{t('Show as a table')}</summary>
                 <table className="mt-2 w-full max-w-xs">
                     <thead>
                         <tr className="text-start">
-                            <th scope="col">Day</th>
-                            <th scope="col">Count</th>
+                            <th scope="col" className="text-start">
+                                {t('Day')}
+                            </th>
+                            <th scope="col" className="text-start">
+                                {t('Count')}
+                            </th>
                         </tr>
                     </thead>
                     <tbody>
                         {days.map((day) => (
                             <tr key={day.date} className="border-t">
-                                <td className="py-1">{label(day.date)}</td>
+                                <td className="py-1">{formatDay(day.date)}</td>
                                 <td>{day.count}</td>
                             </tr>
                         ))}

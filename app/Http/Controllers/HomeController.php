@@ -6,6 +6,7 @@ use App\Enums\VisibilityStatus;
 use App\Models\Announcement;
 use App\Models\Group;
 use App\Models\Problem;
+use App\Models\ProblemReview;
 use App\Models\PromptAttempt;
 use App\Models\Submission;
 use App\Models\User;
@@ -25,6 +26,7 @@ class HomeController extends Controller
 
         return Inertia::render('Home', [
             'unfinished' => $this->unfinished($user),
+            'reviews' => $this->reviews($user),
             'daily' => $this->daily($user),
             'week' => $this->week($user),
             'stats' => $stats->for($user) + ['current_streak' => (int) $user->current_streak],
@@ -51,6 +53,17 @@ class HomeController extends Controller
             ->map(fn ($row) => ['title' => $row->problem->title, 'url' => "/arena/{$row->problem->slug}", 'type' => 'arena', 'tried_at' => Carbon::parse($row->tried_at)]);
 
         return $problems->toBase()->merge($arena)->sortByDesc('tried_at')->take(4)->values();
+    }
+
+    /** Solved problems to solve again today, a few each day. */
+    private function reviews(User $user): Collection
+    {
+        $mine = fn () => ProblemReview::where('user_id', $user->user_handle);
+        $left = ProblemReview::PER_DAY - $mine()->whereDate('reviewed_on', today())->count();
+
+        return $left < 1 ? collect() : $mine()->due()->with('problem:id,problem_handle,title,difficulty')
+            ->orderBy('due_on')->orderBy('id')->limit($left)->get()
+            ->map(fn (ProblemReview $review) => $review->problem->only(['problem_handle', 'title', 'difficulty']));
     }
 
     /** The same problem for everyone, all day. */

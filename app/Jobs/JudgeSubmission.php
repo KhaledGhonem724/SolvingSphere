@@ -2,6 +2,7 @@
 
 namespace App\Jobs;
 
+use App\Models\ProblemReview;
 use App\Models\Submission;
 use App\Services\Arena\PythonSandbox;
 use App\Services\Arena\Scorer;
@@ -41,9 +42,14 @@ class JudgeSubmission implements ShouldQueue
 
         $failed = array_values(array_filter($results, fn ($result) => ! $result['passed']))[0] ?? null;
 
+        $solved = $results !== [] && $failed === null;
+
+        // Before the result is shown, so the page gets both. A problem here must not fail the judging.
+        rescue(fn () => ProblemReview::record($this->submission, $solved));
+
         $this->submission->update([
             'status' => 'done',
-            'result' => $results !== [] && $failed === null ? 'succeeded' : 'failed',
+            'result' => $solved ? 'succeeded' : 'failed',
             'oj_response' => match (true) {
                 $failed === null => 'Passed the sample tests',
                 $failed['error'] === null => 'Wrong answer',

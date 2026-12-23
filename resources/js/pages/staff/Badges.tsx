@@ -2,6 +2,7 @@ import { InputField, SelectField } from '@/components/field';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import StaffLayout, { DataTable } from '@/layouts/staff-layout';
+import { t } from '@/lib/i18n';
 import { router, useForm } from '@inertiajs/react';
 import { type FormEvent } from 'react';
 
@@ -29,24 +30,24 @@ export default function StaffBadges({ badges, metrics }: { badges: Badge[]; metr
     };
 
     return (
-        <StaffLayout title="Badges">
-            <DataTable columns={['Badge', 'Goal', 'Given', 'Users', 'Actions']} empty="There are no badges yet.">
+        <StaffLayout title={t('Badges')}>
+            <DataTable columns={[t('Badge'), t('Goal'), t('Given'), t('Users'), t('Actions')]} empty={t('There are no badges yet.')}>
                 {badges.map((item) => (
                     <tr key={item.id}>
-                        <td className="font-medium">{item.title}</td>
-                        <td>{item.goal}</td>
-                        <td>{item.metric ? `${metrics[item.metric]}: ${item.threshold}` : 'By staff'}</td>
+                        <td className="font-medium">{t(item.title)}</td>
+                        <td>{item.goal && t(item.goal)}</td>
+                        <td>{item.metric ? `${t(metrics[item.metric])}: ${item.threshold}` : t('By staff')}</td>
                         <td>{item.users_count}</td>
                         <td>
                             <Button
                                 variant="ghost"
                                 size="sm"
                                 onClick={() =>
-                                    confirm(`Delete "${item.title}"? ${item.users_count} users will lose it.`) &&
+                                    confirm(t('Delete "{name}"? Users who will lose it: {n}.', { name: t(item.title), n: item.users_count })) &&
                                     router.delete(`/staff/badges/${item.id}`, { preserveScroll: true })
                                 }
                             >
-                                Delete
+                                {t('Delete')}
                             </Button>
                         </td>
                     </tr>
@@ -56,12 +57,12 @@ export default function StaffBadges({ badges, metrics }: { badges: Badge[]; metr
             <div className="grid items-start gap-6 lg:grid-cols-2">
                 <Card>
                     <CardHeader>
-                        <CardTitle>New badge</CardTitle>
+                        <CardTitle>{t('New badge')}</CardTitle>
                     </CardHeader>
                     <CardContent>
                         <form onSubmit={create} className="grid gap-4">
                             <InputField
-                                label="Title"
+                                label={t('Title')}
                                 value={badge.data.title}
                                 onChange={(e) => badge.setData('title', e.target.value)}
                                 error={badge.errors.title}
@@ -69,23 +70,23 @@ export default function StaffBadges({ badges, metrics }: { badges: Badge[]; metr
                                 required
                             />
                             <InputField
-                                label="What to do to get it"
+                                label={t('What to do to get it')}
                                 value={badge.data.goal}
                                 onChange={(e) => badge.setData('goal', e.target.value)}
                                 error={badge.errors.goal}
                                 required
                             />
                             <SelectField
-                                label="Given automatically for"
+                                label={t('Given automatically for')}
                                 value={badge.data.metric}
                                 onChange={(value) => badge.setData('metric', value)}
-                                empty="Nothing: staff give it by hand"
-                                options={Object.entries(metrics).map(([value, label]) => ({ value, label }))}
+                                empty={t('Nothing: staff give it by hand')}
+                                options={Object.entries(metrics).map(([value, label]) => ({ value, label: t(label) }))}
                                 error={badge.errors.metric}
                             />
                             {badge.data.metric && (
                                 <InputField
-                                    label="Number to reach"
+                                    label={t('Number to reach')}
                                     type="number"
                                     min={1}
                                     value={badge.data.threshold}
@@ -95,7 +96,7 @@ export default function StaffBadges({ badges, metrics }: { badges: Badge[]; metr
                                 />
                             )}
                             <Button type="submit" disabled={badge.processing} className="justify-self-start">
-                                Create badge
+                                {t('Create badge')}
                             </Button>
                         </form>
                     </CardContent>
@@ -103,19 +104,19 @@ export default function StaffBadges({ badges, metrics }: { badges: Badge[]; metr
 
                 <Card>
                     <CardHeader>
-                        <CardTitle>Give a badge</CardTitle>
+                        <CardTitle>{t('Give a badge')}</CardTitle>
                     </CardHeader>
                     <CardContent>
                         <form onSubmit={give} className="grid gap-4">
                             <SelectField
-                                label="Badge"
+                                label={t('Badge')}
                                 value={gift.data.badge}
                                 onChange={(value) => gift.setData('badge', value)}
-                                empty="Choose a badge"
-                                options={badges.map((item) => ({ value: item.id, label: item.title }))}
+                                empty={t('Choose a badge')}
+                                options={badges.map((item) => ({ value: item.id, label: t(item.title) }))}
                             />
                             <InputField
-                                label="User handle"
+                                label={t('User handle')}
                                 value={gift.data.user_handle}
                                 onChange={(e) => gift.setData('user_handle', e.target.value)}
                                 error={gift.errors.user_handle}
@@ -123,7 +124,7 @@ export default function StaffBadges({ badges, metrics }: { badges: Badge[]; metr
                                 required
                             />
                             <Button type="submit" disabled={gift.processing || !gift.data.badge} className="justify-self-start">
-                                Give badge
+                                {t('Give badge')}
                             </Button>
                         </form>
                     </CardContent>
