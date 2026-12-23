@@ -14,7 +14,7 @@ beforeEach(fn () => $this->actingAs(User::factory()->create()));
 function problemPage(array $extra = []): string
 {
     $data = json_encode(['x' => 1, 'problem_data' => array_replace([
-        'title' => 'Add "two" {numbers}', 'description' => 'SECRET STATEMENT', 'tags' => 'Easy,,Math,Easy,easy,Approved,Open',
+        'title' => 'Add "two" {numbers}', 'description' => '<p>Add \(a\) &lt; 5.</p><script>alert(1)</script>', 'sample_explanation' => '<p>-</p>', 'tags' => 'Easy,,Math,Easy,easy,Approved,Open',
         'time_limit' => 1, 'memory_limit' => 256, 'extra' => ['sample_input' => "1 2\r\n", 'sample_output' => "3\r\n", 'event' => ['a' => '}']],
     ], $extra), 'after' => ['problem_data' => null]]);
 
@@ -24,25 +24,29 @@ function problemPage(array $extra = []): string
     )).'</html>';
 }
 
-test('importing keeps the facts and samples but not the statement', function () {
+test('importing brings the text, the facts and the samples', function () {
     Http::fake(['*' => Http::response(problemPage())]);
 
     $this->post('/problems/create', ['problem-url' => PROBLEM_URL.'?ref=x#top'])->assertRedirect('/problems/add-two-ab12');
 
     $problem = Problem::sole();
     expect($problem->only(['title', 'link', 'timelimit', 'memorylimit', 'statement']))->toBe([
-        'title' => 'Add "two" {numbers}', 'link' => PROBLEM_URL, 'timelimit' => '1 Sec', 'memorylimit' => '256 MB', 'statement' => '',
+        'title' => 'Add "two" {numbers}', 'link' => PROBLEM_URL, 'timelimit' => '1 Sec', 'memorylimit' => '256 MB', 'statement' => '<p>Add \(a\) &lt; 5.</p>',
     ])
+        ->and($problem->notes)->toBeNull()
         ->and($problem->sampleTests())->toBe([['input' => "1 2\r\n", 'output' => "3\r\n"]])
         ->and($problem->tags->pluck('name')->sort()->values()->all())->toBe(['Easy', 'Math']);
-    $this->get('/problems/add-two-ab12')->assertOk()->assertDontSee('SECRET STATEMENT');
+    $this->get('/problems/add-two-ab12')->assertOk();
 });
 
-test('a sample stored elsewhere on the page is not mistaken for text', function () {
-    Http::fake(['*' => Http::response(problemPage(['extra' => ['sample_input' => '$61', 'sample_output' => '3']]))]);
+test('long texts are stored elsewhere on the page', function () {
+    $text = '<p>Sum é, 1:T3,x</p>';
+    $part = '<script>self.__next_f.push([1,'.json_encode('61:T'.dechex(strlen($text)).','.$text.'62:"next"').'])</script></html>';
+    Http::fake(['*' => Http::response(str_replace('</html>', $part, problemPage(['description' => '$61', 'extra' => ['sample_input' => '$6f', 'sample_output' => '3']])))]);
     $this->post('/problems/create', ['problem-url' => PROBLEM_URL]);
 
-    expect(Problem::sole()->sampleTests())->toBe([]);
+    // The second one is not on the page
+    expect(Problem::sole())->statement->toBe($text)->sampleTests()->toBe([]);
 });
 
 test('only HackerEarth problem links are fetched', function (string $url) {
@@ -73,10 +77,13 @@ test('a failed import returns a form error and stores nothing', function (Closur
     'unreachable' => [fn () => throw new ConnectionException('refused')],
 ]);
 
-test('importing the same problem twice returns a form error', function () {
-    Http::fake();
-    Problem::factory()->create(['problem_handle' => 'add-two-ab12']);
+test('the link of a problem that is already here opens it, and brings its text when it has none', function () {
+    Http::fake(['*' => Http::response(problemPage())]);
+    $problem = Problem::factory()->create(['problem_handle' => 'add-two-ab12', 'website' => 'HackerEarth', 'link' => PROBLEM_URL, 'statement' => '', 'title' => 'Ours']);
 
-    $this->post('/problems/create', ['problem-url' => PROBLEM_URL])->assertSessionHasErrors('problem-url');
-    Http::assertNothingSent();
+    $this->post('/problems/create', ['problem-url' => PROBLEM_URL])->assertRedirect('/problems/add-two-ab12');
+    $this->post('/problems/create', ['problem-url' => PROBLEM_URL])->assertRedirect('/problems/add-two-ab12');
+
+    Http::assertSentCount(1);
+    expect(Problem::sole())->title->toBe('Ours')->statement->toContain('Add')->and($problem->tags()->count())->toBe(0);
 });

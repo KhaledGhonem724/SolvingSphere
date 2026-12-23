@@ -333,6 +333,39 @@ html.dark {
     }
 }
 
+/* Problems from other sites. Their formulas can come as black drawings, and long ones must not widen the page. */
+.statement {
+    :is(p, ul, ol, pre, table, blockquote, h1, h2, h3, h4) + :is(p, ul, ol, pre, table, blockquote, div) {
+        margin-top: 0.6em;
+    }
+    pre {
+        white-space: pre;
+        overflow-wrap: normal;
+    }
+    img[src^='data:'] {
+        display: inline;
+        vertical-align: middle;
+
+        .dark & {
+            filter: invert(1);
+        }
+    }
+    img:not([src^='data:']) {
+        background: #fff;
+        border-radius: 0.25rem;
+    }
+    .katex {
+        direction: ltr;
+        unicode-bidi: isolate;
+        overflow-wrap: normal;
+    }
+    .katex-display {
+        overflow-x: auto;
+        overflow-y: hidden;
+        padding-block: 0.25em;
+    }
+}
+
 /* The tag box (Tagify) takes the colours of the theme. Its own file loads later, so these names are stronger. */
 tags.tagify,
 div.tagify__dropdown {

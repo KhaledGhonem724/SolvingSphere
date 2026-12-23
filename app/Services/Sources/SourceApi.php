@@ -41,11 +41,17 @@ class SourceApi
         return $this->get('hackerearth', self::HACKEREARTH.$path, $query, 1);
     }
 
-    private function get(string $site, string $url, array $query, int $pause = 2): Response
+    /** The page of one problem, as a visitor sees it. */
+    public function page(string $website, string $link): Response
     {
-        return Cache::lock("source-api:{$site}", 90)->block(60, function () use ($url, $query, $pause) {
+        return $this->get("page:{$website}", $link, $website === 'Codeforces' ? ['locale' => 'en'] : [], 1, 'text/html');
+    }
+
+    private function get(string $site, string $url, array $query, int $pause = 2, string $type = 'application/json'): Response
+    {
+        return Cache::lock("source-api:{$site}", 90)->block(60, function () use ($url, $query, $pause, $type) {
             try {
-                return Http::connectTimeout(10)->timeout(45)->withoutRedirecting()->acceptJson()->get($url, $query);
+                return Http::connectTimeout(10)->timeout(45)->withoutRedirecting()->accept($type)->get($url, $query);
             } finally {
                 // Codeforces allows one request in two seconds, AtCoder Problems one in a second
                 Sleep::for($pause)->seconds();

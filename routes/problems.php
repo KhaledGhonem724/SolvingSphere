@@ -30,6 +30,7 @@ Route::prefix('problems')->group(function () {
     Route::post('/create', [ProblemController::class, 'store'])->middleware(['auth', 'throttle:10,1'])->name('problems.store');              // handle form submission
     Route::get('/create', fn () => to_route('sources.index'))->middleware('auth')->name('problems.create');
     Route::get('/{problem}', [ProblemController::class, 'show'])->name('problems.show');        // show problem details
+    Route::post('/{problem}/text', [ProblemController::class, 'complete'])->middleware(['auth', 'throttle:10,1'])->name('problems.text');
     // not used yet
     Route::get('/{problem}/submissions', [SubmissionController::class, 'index_by_problem'])->middleware('auth')->name('problem.submissions');
     Route::post('/{problem}/submissions/create', [SubmissionController::class, 'store'])->middleware(['auth', 'throttle:20,1'])->name('submissions.store');

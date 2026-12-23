@@ -555,9 +555,7 @@ const ar = {
     'Comment added successfully': 'تم نشر التعليق.',
     'Comment updated successfully.': 'تم تعديل التعليق.',
     'Comment deleted successfully.': 'تم حذف التعليق.',
-    'Problem created successfully.': 'تمت إضافة المسألة.',
-    'Problem already exists in the database.': 'هذه المسألة موجودة بالفعل.',
-    'Could not read this problem from HackerEarth. Check the link and try again.': 'تعذّرت قراءة المسألة من HackerEarth. راجع الرابط وحاول مرة أخرى.',
+    'Could not read this problem from its site. Check the link and try again.': 'تعذّرت قراءة المسألة من موقعها. راجع الرابط وحاول مرة أخرى.',
     'Problem removed from sheet.': 'تمت إزالة المسألة من الشيت.',
     'Problem removed from topic.': 'تمت إزالة المسألة من الموضوع.',
     'Sheet created successfully.': 'تم إنشاء الشيت.',
@@ -1034,8 +1032,8 @@ const ar = {
     'Link your account and your solved problems are marked for you': 'اربط حسابك لتظهر علامة على المسائل التي حللتها',
     'Other sites': 'مواقع أخرى',
     'Problems on other sites': 'مسائل على مواقع أخرى',
-    'Find a problem and add it here to put it in your sheets. You read it and solve it on its own site.':
-        'ابحث عن مسألة وأضفها هنا لتضعها في الشيتات. تُقرأ المسألة وتُحل على موقعها.',
+    'Find a problem and add it. When its site allows it, the text, samples and limits come with it, so you can read it and solve it here.':
+        'ابحث عن مسألة وأضفها. إذا سمح موقعها، يأتي معها نصها وأمثلتها وحدودها، فتُقرأ وتُحل هنا.',
     Tag: 'الوسم',
     'Not solved': 'غير محلولة',
     'The list of this site is not here yet.': 'لم تُحمَّل قائمة هذا الموقع بعد.',
@@ -1046,7 +1044,19 @@ const ar = {
     'Add a problem by its link': 'إضافة مسألة برابطها',
     'Add the problem': 'إضافة المسألة',
     'Works with {sites}.': 'يعمل مع {sites}.',
-    'Nothing is copied from LeetCode and HackerRank, only the link is saved.': 'لا يُنسخ شيء من LeetCode وHackerRank، ويُحفظ الرابط فقط.',
+    'AtCoder, HackerEarth and HackerRank give the whole problem. LeetCode, and often Codeforces, do not let programs read their pages, so only the link is saved.':
+        'تأتي المسألة كاملة من AtCoder وHackerEarth وHackerRank. أما LeetCode، وCodeforces في أغلب الأحيان، فلا يسمحان للبرامج بقراءة صفحاتهما، فيُحفظ الرابط فقط.',
+    'Bringing the problem…': 'جارٍ إحضار المسألة…',
+    'Bring the whole problem here': 'إحضار المسألة كاملة هنا',
+    'The problem is complete now.': 'المسألة كاملة الآن.',
+    'The problem was added with its link only, because its site did not let us read the text.':
+        'أُضيفت المسألة برابطها فقط، لأن موقعها لم يسمح لنا بقراءة النص.',
+    'The other site did not let us read the problem. Try again later.': 'لم يسمح لنا الموقع الآخر بقراءة المسألة. حاول لاحقًا.',
+    'On {site}': 'على {site}',
+    '{site} has more tests than the samples. If you solve it there, mark the problem here.':
+        'لدى {site} اختبارات أكثر من الأمثلة. بعد حلها هناك، ضع علامة على المسألة هنا.',
+    'When several answers are right, only the one in the sample is accepted here.':
+        'إذا كان للمسألة أكثر من إجابة صحيحة، فلا تُقبل هنا إلا إجابة المثال.',
     'Your accounts on other sites': 'حساباتك على المواقع الأخرى',
     'Read again': 'تحديث',
     'Link the account': 'ربط الحساب',
@@ -1073,7 +1083,6 @@ const ar = {
     'Rated contests': 'المسابقات المحسوبة',
     'Place by solved problems': 'الترتيب بعدد المسائل',
     'Problem added.': 'أُضيفت المسألة.',
-    'This problem is not in our list of that site yet.': 'هذه المسألة ليست في قائمة ذلك الموقع عندنا بعد.',
     'Enter the link of a problem on one of these sites.': 'اكتب رابط مسألة على أحد هذه المواقع.',
     'This is not a user name of that site.': 'هذا ليس اسم مستخدم صالحًا على ذلك الموقع.',
     'Account removed.': 'أُزيل الحساب.',

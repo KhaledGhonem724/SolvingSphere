@@ -66,6 +66,7 @@
         "codemirror": "^6.0.2",
         "concurrently": "^9.0.1",
         "globals": "^15.14.0",
+        "katex": "^0.19.1",
         "laravel-vite-plugin": "^1.0",
         "lucide-react": "^0.475.0",
         "pusher-js": "^8.6.0",

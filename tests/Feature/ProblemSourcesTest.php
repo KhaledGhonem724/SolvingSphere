@@ -412,10 +412,10 @@ test('a solution can be taken to the page where its site accepts it', function (
     ['LeetCode', 'https://leetcode.com/problems/two-sum/', 'https://leetcode.com/problems/two-sum/'],
 ]);
 
-test('a HackerEarth problem that cannot be read is not added', function () {
+test('a HackerEarth problem that cannot be read is added without its text', function () {
     Http::fake(['*' => Http::response('gone', 500)]);
     $external = external('mex-1', ['website' => 'HackerEarth', 'link' => 'https://www.hackerearth.com/practice/algorithms/searching/linear/practice-problems/algorithm/mex-1/']);
 
-    $this->from('/sources')->post("/sources/{$external->id}/add")->assertRedirect('/sources')->assertSessionHas('error');
-    expect(Problem::count())->toBe(0);
+    $this->from('/sources')->post("/sources/{$external->id}/add")->assertRedirect('/problems/mex-1')->assertSessionHas('error');
+    expect(Problem::sole())->statement->toBe('')->canBeJudged()->toBeFalse();
 });

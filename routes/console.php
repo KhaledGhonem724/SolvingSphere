@@ -82,6 +82,21 @@ Artisan::command('app:fetch-difficulties', function (HackerEarthImporter $import
     $this->info("{$found} of {$problems->count()} problems now have a difficulty.");
 })->purpose('Ask HackerEarth for the difficulty of the problems that have none');
 
+Artisan::command('app:fetch-statements', function (ProblemCatalog $catalog) {
+    $problems = Problem::orderBy('id')->get()->filter(ProblemCatalog::canComplete(...))->values();
+    $found = 0;
+
+    foreach ($problems as $index => $problem) {
+        if ($index > 0) {
+            Sleep::for(1500)->milliseconds(); // One slow visitor, not a crawler
+        }
+        $found += $done = $catalog->complete($problem);
+        $this->line("{$problem->title}: ".($done ? 'complete' : 'could not be read'));
+    }
+
+    $this->info("{$found} of {$problems->count()} problems now have their text here.");
+})->purpose('Bring the text of the problems from other sites that were added without it');
+
 Artisan::command('app:refresh-sources {website?}', function (ProblemCatalog $catalog, ?string $website = null) {
     $failed = 0;
     foreach ($website ? array_intersect(ProblemCatalog::SEARCHABLE, [$website]) : ProblemCatalog::SEARCHABLE as $website) {

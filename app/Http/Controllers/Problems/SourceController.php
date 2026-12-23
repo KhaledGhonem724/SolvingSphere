@@ -10,12 +10,9 @@ use App\Models\ExternalSolve;
 use App\Models\Problem;
 use App\Services\Sources\ProblemCatalog;
 use App\Support\Like;
-use Illuminate\Http\Client\HttpClientException;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
-use RuntimeException;
 
 /** Problems on other sites: search them, add them here, and mark the solved ones. */
 class SourceController extends Controller
@@ -63,13 +60,9 @@ class SourceController extends Controller
     /** Adds a problem that was found in the search. */
     public function store(ExternalProblem $external, ProblemCatalog $catalog)
     {
-        try {
-            return to_route('problems.show', $catalog->add($external))->with('success', 'Problem added.');
-        } catch (RuntimeException|HttpClientException $e) {
-            Log::warning('Problem import failed', ['url' => $external->link, 'error' => $e->getMessage()]);
+        $problem = $catalog->add($external);
 
-            return back()->with('error', 'The other site did not answer. Try again later.');
-        }
+        return to_route('problems.show', $problem)->with(...ProblemController::added($problem));
     }
 
     public function solve(Request $request, ExternalProblem $external)

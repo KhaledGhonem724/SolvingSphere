@@ -8,10 +8,7 @@ use Illuminate\Support\Facades\Http;
 use Psr\Http\Message\UriInterface;
 use RuntimeException;
 
-/**
- * Reads the facts of a public HackerEarth problem: title, tags, limits and sample tests.
- * The statement and explanations are their content, so they are not copied; the site links to them.
- */
+/** Reads a public HackerEarth problem: its text, tags, limits and sample tests. */
 class HackerEarthImporter
 {
     private const URL = '~^https://(?:www\.)?hackerearth\.com/(?:practice/[\w/-]+/practice-problems|problem)/(?:algorithm|approximate)/([\w-]+)/?$~';
@@ -46,9 +43,7 @@ class HackerEarthImporter
 
         $input = $data['extra']['sample_input'] ?? null;
         $output = $data['extra']['sample_output'] ?? null;
-        // Long values are replaced by a reference such as "$61" to another part of the page
-        $isText = fn ($value) => is_string($value) && ! preg_match('/^\$[0-9a-f]+$/', $value);
-        $samples = $isText($input) && $isText($output) && trim($output) !== '' ? [compact('input', 'output')] : [];
+        $samples = is_string($input) && is_string($output) && trim($output) !== '' ? [compact('input', 'output')] : [];
 
         return [
             'problem' => [
@@ -59,7 +54,9 @@ class HackerEarthImporter
                 'timelimit' => ($data['time_limit'] ?? '?').' Sec',
                 'memorylimit' => ($data['memory_limit'] ?? '?').' MB',
                 'difficulty' => self::difficulty($data),
-                'statement' => '',
+                'statement' => (string) ($data['description'] ?? ''),
+                // Many have only a dash there
+                'notes' => mb_strlen(strip_tags($data['sample_explanation'] ?? '')) > 2 ? $data['sample_explanation'] : null,
                 'testcases' => json_encode($samples, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE),
             ],
             'tags' => self::tags($data['tags'] ?? ''),
@@ -101,6 +98,14 @@ class HackerEarthImporter
         if (! is_array($data) || ! is_string($data['title'] ?? null)) {
             throw new RuntimeException('No problem data found on the page.');
         }
+
+        // Long values are replaced by a reference such as "$61" to another part of the page: "61:T", the length in bytes, a comma, the text
+        array_walk_recursive($data, function (&$value) use ($payload) {
+            if (is_string($value) && preg_match('/^\$([0-9a-f]+)$/D', $value, $id)) {
+                $value = preg_match("/(?<![0-9a-f]){$id[1]}:T([0-9a-f]+),/", $payload, $part, PREG_OFFSET_CAPTURE)
+                    ? substr($payload, $part[0][1] + strlen($part[0][0]), hexdec($part[1][0])) : null;
+            }
+        });
 
         return $data;
     }

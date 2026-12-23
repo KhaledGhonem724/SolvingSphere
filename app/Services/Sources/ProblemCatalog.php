@@ -6,12 +6,16 @@ use App\Models\ExternalProblem;
 use App\Models\Problem;
 use App\Models\Tag;
 use App\Services\HackerEarthImporter;
+use Exception;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
+use InvalidArgumentException;
 use RuntimeException;
 
-/** Names and links of problems on other sites. Their statements and tests are not ours, so they are never copied. */
+/** The lists of problems on other sites. One gets its text and samples when somebody adds it here. */
 class ProblemCatalog
 {
     /** Sites whose list of problems can be searched here. */
@@ -20,13 +24,16 @@ class ProblemCatalog
     /** The practice sections of HackerEarth that hold programming problems. */
     private const HACKEREARTH_TRACKS = ['basic-programming', 'data-structures', 'algorithms', 'math'];
 
-    /** Sites that do not offer their list, so a problem is known only from a link that a user pastes. Nothing is read from them. */
+    /** Sites that do not offer their list, so a problem is known only from a link that a user pastes. */
     private const LINK_ONLY = [
         'LeetCode' => ['~^https://(?:www\.)?leetcode\.com/problems/([a-z0-9-]{1,150})(?:/[\w/-]*)?$~D', 'https://leetcode.com/problems/%s/'],
         'HackerRank' => ['~^https://(?:www\.)?hackerrank\.com/(?:contests/[\w-]+/)?challenges/([a-z0-9-]{1,150})(?:/[\w/-]*)?$~D', 'https://www.hackerrank.com/challenges/%s/problem'],
     ];
 
-    public function __construct(private SourceApi $api, private HackerEarthImporter $importer) {}
+    /** What the page of a problem adds to it. */
+    private const TEXT = ['statement', 'notes', 'testcases', 'timelimit', 'memorylimit'];
+
+    public function __construct(private SourceApi $api, private StatementReader $reader) {}
 
     /** Reads the whole list of a site again. Returns how many problems it has. */
     public function refresh(string $website): int
@@ -74,6 +81,9 @@ class ProblemCatalog
         if (preg_match('~^https://atcoder\.jp/contests/[\w-]+/tasks/(\w{1,100})/?$~D', $url, $match)) {
             return ['AtCoder', $match[1]];
         }
+        if ($handle = HackerEarthImporter::handle($url)) {
+            return ['HackerEarth', $handle];
+        }
         foreach (self::LINK_ONLY as $website => [$pattern]) {
             if (preg_match($pattern, $url, $match)) {
                 return [$website, $match[1]];
@@ -84,7 +94,7 @@ class ProblemCatalog
     }
 
     /** Null when the site has a list, and this problem is not in it. */
-    public function find(string $website, string $code): ?ExternalProblem
+    private function find(string $website, string $code): ?ExternalProblem
     {
         $known = ExternalProblem::firstWhere(['website' => $website, 'code' => $code]);
 
@@ -94,26 +104,59 @@ class ProblemCatalog
         ]) : null);
     }
 
-    /** Gives it a page here, so it can go into sheets and topics. */
-    public function add(ExternalProblem $external): Problem
+    /** The problem that a link points to, with its text when its site gives it. Null when there is no such problem. */
+    public function fromLink(string $url): ?Problem
     {
-        if ($external->website === 'HackerEarth' && ! $external->problem) {
-            return $this->import($external);
+        [$website, $code] = self::parse($url) ?? throw new InvalidArgumentException('Not the link of a problem.');
+
+        // Added before we had the list of its site
+        if ($website === 'HackerEarth' && $known = Problem::firstWhere(['website' => $website, 'problem_handle' => $code])) {
+            $this->complete($known);
+
+            return $known;
+        }
+        $external = $this->find($website, $code);
+
+        return $external ? $this->add($external) : $this->discover($website, $code, $url);
+    }
+
+    /** A problem that is not in our list, when its page exists. */
+    private function discover(string $website, string $code, string $url): ?Problem
+    {
+        $link = match ($website) {
+            'Codeforces' => preg_replace('/^(\d+)(\w+)$/', 'https://codeforces.com/problemset/problem/$1/$2', $code),
+            'AtCoder' => rtrim(strtok($url, '?#'), '/'),
+            'HackerEarth' => rtrim(strtok($url, '?#'), '/').'/',
+        };
+        if (! $page = $this->read($website, $link)) {
+            return null;
         }
 
-        return $external->problem ?? DB::transaction(function () use ($external) {
-            $problem = Problem::createOrFirst(['problem_handle' => Str::lower("{$external->website}-{$external->code}")], [
+        return $this->add(ExternalProblem::createOrFirst(compact('website', 'code'), ['title' => mb_substr($page['title'], 0, 255), 'link' => $link]), $page);
+    }
+
+    /** Gives it a page here with its text and samples. When its site does not answer it is added without them, and complete() can bring them later. */
+    public function add(ExternalProblem $external, ?array $page = null): Problem
+    {
+        if ($external->problem) {
+            $this->complete($external->problem);
+
+            return $external->problem;
+        }
+        $page ??= $this->read($external->website, $external->link) ?? [];
+
+        return DB::transaction(function () use ($external, $page) {
+            $handle = $external->website === 'HackerEarth' ? $external->code : Str::lower("{$external->website}-{$external->code}");
+            $problem = Problem::createOrFirst(['problem_handle' => $handle], [
                 'link' => $external->link,
                 'website' => $external->website,
-                'title' => $external->title,
-                'timelimit' => '',
-                'memorylimit' => '',
-                'difficulty' => $external->difficulty,
-                'statement' => '',
-                'testcases' => '[]',
-            ]);
+                // A name made from the link is only a guess
+                'title' => isset(self::LINK_ONLY[$external->website]) ? $page['title'] ?? $external->title : $external->title,
+                'difficulty' => $page['difficulty'] ?? $external->difficulty,
+            ] + Arr::only($page, self::TEXT) + ['timelimit' => '', 'memorylimit' => '', 'statement' => '', 'testcases' => '[]']);
             if ($problem->wasRecentlyCreated) {
-                $problem->tags()->sync(array_unique(array_map(fn ($name) => Tag::named($name)->id, $external->tags ?? [])));
+                $names = [...($page['tags'] ?? []), ...($external->tags ?? [])];
+                $problem->tags()->sync(array_unique(array_map(fn ($name) => Tag::named($name)->id, $names)));
             }
             $external->update(['problem_id' => $problem->id]);
 
@@ -121,21 +164,37 @@ class ProblemCatalog
         });
     }
 
-    /** The page of the problem has its samples and limits too, so it can be solved here. */
-    private function import(ExternalProblem $external): Problem
+    /** Whether the text of this problem is missing here and can be read from its site. */
+    public static function canComplete(Problem $problem): bool
     {
-        $page = $this->importer->fetch($external->link);
+        return trim($problem->statement) === '' && in_array($problem->website, StatementReader::SITES, true);
+    }
 
-        return DB::transaction(function () use ($external, $page) {
-            $problem = Problem::createOrFirst(['problem_handle' => $external->code], ['difficulty' => $page['problem']['difficulty'] ?? $external->difficulty] + $page['problem']);
-            if ($problem->wasRecentlyCreated) {
-                $names = [...$page['tags'], ...($external->tags ?? [])];
-                $problem->tags()->sync(array_unique(array_map(fn ($name) => Tag::named($name)->id, $names)));
-            }
-            $external->update(['problem_id' => $problem->id]);
+    /** Brings the text and samples of a problem that was added without them. */
+    public function complete(Problem $problem): bool
+    {
+        if (! self::canComplete($problem) || ! $page = $this->read($problem->website, $problem->link)) {
+            return false;
+        }
 
-            return $problem;
-        });
+        // What we have already is not lost when the page no longer has it
+        $new = array_filter(Arr::only($page, self::TEXT), fn ($value) => ! in_array($value, [null, '', '[]'], true));
+
+        return $problem->update($new + ['difficulty' => $problem->difficulty ?? $page['difficulty']]);
+    }
+
+    private function read(string $website, string $link): ?array
+    {
+        if (! in_array($website, StatementReader::SITES, true)) {
+            return null;
+        }
+        try {
+            return $this->reader->read($website, $link);
+        } catch (Exception $e) {
+            Log::warning('Reading a problem failed', ['link' => $link, 'error' => $e->getMessage()]);
+
+            return null;
+        }
     }
 
     /** Every topic has a list of its own, and a problem can be in several. */

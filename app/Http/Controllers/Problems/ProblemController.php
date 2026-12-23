@@ -5,11 +5,9 @@ namespace App\Http\Controllers\Problems;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 
-use App\Services\HackerEarthImporter;
 use App\Services\Sources\ProblemCatalog;
 use App\Support\HtmlSanitizer;
 use App\Support\Like;
@@ -147,42 +145,32 @@ class ProblemController extends Controller
     }
 
     /** Adds a problem from its link on another site. */
-    public function store(Request $request, HackerEarthImporter $importer, ProblemCatalog $catalog)
+    public function store(Request $request, ProblemCatalog $catalog)
     {
-        $url = $request->validate(['problem-url' => 'required|url'])['problem-url'];
+        $url = $request->validate(['problem-url' => 'required|string|url|max:500'])['problem-url'];
 
-        if ($known = ProblemCatalog::parse($url)) {
-            $external = $catalog->find(...$known);
-
-            return $external
-                ? redirect()->route('problems.show', $catalog->add($external))->with('success', 'Problem added.')
-                : back()->withErrors(['problem-url' => 'This problem is not in our list of that site yet.']);
-        }
-
-        $handle = HackerEarthImporter::handle($url);
-
-        if ($handle === null) {
+        if (! ProblemCatalog::parse($url)) {
             return back()->withErrors(['problem-url' => 'Enter the link of a problem on one of these sites.']);
         }
+        $problem = $catalog->fromLink($url);
 
-        if (Problem::where('problem_handle', $handle)->exists()) {
-            return back()->withErrors(['problem-url' => 'Problem already exists in the database.']);
-        }
+        return $problem
+            ? to_route('problems.show', $problem)->with(...self::added($problem))
+            : back()->withErrors(['problem-url' => 'Could not read this problem from its site. Check the link and try again.']);
+    }
 
-        try {
-            $imported = $importer->fetch($url);
-        } catch (\Exception $e) {
-            Log::warning('Problem import failed', ['url' => $url, 'error' => $e->getMessage()]);
+    /** @return array{string, string} What to tell the user about a problem that was just added */
+    public static function added(Problem $problem): array
+    {
+        return ProblemCatalog::canComplete($problem) ? ['error', 'The problem was added with its link only, because its site did not let us read the text.'] : ['success', 'Problem added.'];
+    }
 
-            return back()->withErrors(['problem-url' => 'Could not read this problem from HackerEarth. Check the link and try again.']);
-        }
-
-        $problem = Problem::create($imported['problem']);
-        $problem->tags()->sync(array_unique(array_map(fn ($name) => Tag::named($name)->id, $imported['tags'])));
-
-        ExternalProblem::where(['website' => 'HackerEarth', 'code' => $handle])->update(['problem_id' => $problem->id]);
-
-        return redirect()->route('problems.show', $handle)->with('success', 'Problem created successfully.');
+    /** Brings the text of a problem that was added without it. */
+    public function complete(Problem $problem, ProblemCatalog $catalog)
+    {
+        return $catalog->complete($problem)
+            ? back()->with('success', 'The problem is complete now.')
+            : back()->with('error', 'The other site did not let us read the problem. Try again later.');
     }
 
     /** For staff, when the source does not say how hard a problem is or says it wrong. */
@@ -208,6 +196,7 @@ class ProblemController extends Controller
             ->withCount('submissions')
             ->firstOrFail();
 
+        $canComplete = ProblemCatalog::canComplete($problem);
         // Rendered as-is by the page, so it must be made safe here. Ours is Markdown, the rest is scraped HTML.
         $problem->statement = $problem->isOwn() ? Markdown::html($problem->statement) : $sanitizer->clean($problem->statement);
         $problem->notes = $sanitizer->clean($problem->notes);
@@ -239,6 +228,7 @@ class ProblemController extends Controller
             'languages' => $problem->languages(),
             'limits' => $problem->isQuiz() ? null : array_map($problem->limits(...), array_combine($problem->languages(), $problem->languages())),
             'own' => $problem->isOwn(),
+            'canComplete' => $canComplete,
             // Read and solved on another site
             'external' => $external ? [
                 'id' => $external->id,

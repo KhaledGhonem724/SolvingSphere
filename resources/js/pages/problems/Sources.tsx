@@ -68,7 +68,9 @@ export default function Sources({ problems, filters: applied, websites, tags, ac
                     <header className="grid gap-1">
                         <h1 className="text-2xl font-bold">{t('Problems on other sites')}</h1>
                         <p className="text-muted-foreground text-sm">
-                            {t('Find a problem and add it here to put it in your sheets. You read it and solve it on its own site.')}
+                            {t(
+                                'Find a problem and add it. When its site allows it, the text, samples and limits come with it, so you can read it and solve it here.',
+                            )}
                         </p>
                     </header>
 
@@ -247,18 +249,20 @@ function AddByLink() {
                         type="url"
                         dir="ltr"
                         required
-                        placeholder="https://leetcode.com/problems/two-sum/"
+                        placeholder="https://atcoder.jp/contests/dp/tasks/dp_a"
                         value={data['problem-url']}
                         error={errors['problem-url']}
                         onChange={(e) => setData('problem-url', e.target.value)}
                     />
                     <Button type="submit" disabled={processing}>
                         <Plus />
-                        {t('Add the problem')}
+                        {processing ? t('Bringing the problem…') : t('Add the problem')}
                     </Button>
                     <p className="text-muted-foreground text-xs leading-5">
                         {t('Works with {sites}.', { sites: 'LeetCode, HackerRank, Codeforces, AtCoder, HackerEarth' })}{' '}
-                        {t('Nothing is copied from LeetCode and HackerRank, only the link is saved.')}
+                        {t(
+                            'AtCoder, HackerEarth and HackerRank give the whole problem. LeetCode, and often Codeforces, do not let programs read their pages, so only the link is saved.',
+                        )}
                     </p>
                 </form>
             </CardContent>

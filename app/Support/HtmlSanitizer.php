@@ -108,7 +108,9 @@ class HtmlSanitizer
     private function allowed(string $name, string $value): bool
     {
         return match ($name) {
-            'href', 'src' => preg_match('#^https?://#i', $value) === 1,
+            // Drawings inside an image cannot run anything
+            'src' => preg_match('#^(?:https?://|data:image/svg\+xml;base64,[a-z0-9+/=]+$)#iD', $value) === 1,
+            'href' => preg_match('#^https?://#i', $value) === 1,
             'alt' => true,
             default => ctype_digit($value),
         };
