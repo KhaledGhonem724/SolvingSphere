@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import AppLayout from '@/layouts/app-layout';
 import { activeFilters } from '@/lib/filters';
 import { t, timeAgo } from '@/lib/i18n';
+import { LANGUAGES } from '@/lib/problems';
 import { type Paginated } from '@/types';
 import { Head, Link, router } from '@inertiajs/react';
 import { Plus } from 'lucide-react';
@@ -24,7 +25,6 @@ interface Submission {
 type Filters = { problem_title: string; user_handle: string; result: string; language: string; my_submissions_only: boolean };
 
 const NONE: Filters = { problem_title: '', user_handle: '', result: '', language: '', my_submissions_only: false };
-const LANGUAGES = { python: 'Python', cpp: 'C++', java: 'Java' };
 
 export default function SubmissionsIndex({ submissions, filters: given }: { submissions: Paginated<Submission>; filters: Filters }) {
     // Laravel turns empty text in the address into null
@@ -89,7 +89,7 @@ export default function SubmissionsIndex({ submissions, filters: given }: { subm
                         <SelectField
                             label={t('Programming language')}
                             empty={t('All')}
-                            options={Object.entries(LANGUAGES).map(([value, label]) => ({ value, label }))}
+                            options={Object.entries(LANGUAGES).map(([value, label]) => ({ value, label: t(label) }))}
                             value={filters.language}
                             onChange={(language) => change({ language })}
                         />
@@ -124,9 +124,7 @@ export default function SubmissionsIndex({ submissions, filters: given }: { subm
                                         <td className="hidden px-3 py-2 sm:table-cell">
                                             <bdi>{submission.owner?.name ?? t('Deleted user')}</bdi>
                                         </td>
-                                        <td className="hidden px-3 py-2 md:table-cell">
-                                            {LANGUAGES[submission.language as keyof typeof LANGUAGES] ?? submission.language}
-                                        </td>
+                                        <td className="hidden px-3 py-2 md:table-cell">{t(LANGUAGES[submission.language] ?? submission.language)}</td>
                                         <td className="text-muted-foreground px-3 py-2 whitespace-nowrap">{timeAgo(submission.created_at)}</td>
                                     </tr>
                                 ))}

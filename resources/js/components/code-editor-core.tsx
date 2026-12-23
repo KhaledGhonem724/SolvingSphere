@@ -1,20 +1,27 @@
 import { indentWithTab } from '@codemirror/commands';
+import { javascript } from '@codemirror/lang-javascript';
 import { python } from '@codemirror/lang-python';
+import { sql, SQLite } from '@codemirror/lang-sql';
 import { indentUnit } from '@codemirror/language';
-import { EditorState } from '@codemirror/state';
+import { EditorState, type Extension } from '@codemirror/state';
 import { oneDark } from '@codemirror/theme-one-dark';
 import { EditorView, keymap } from '@codemirror/view';
 import { basicSetup } from 'codemirror';
 import { useEffect, useRef } from 'react';
+
+const LANGUAGES: Record<string, () => Extension> = { python, javascript, sql: () => sql({ dialect: SQLite }) };
 
 export interface CodeEditorProps {
     value: string;
     onChange?: (value: string) => void;
     readOnly?: boolean;
     label: string;
+    language?: string;
+    /** A lower box, for short code */
+    small?: boolean;
 }
 
-export default function CodeEditorCore({ value, onChange, readOnly = false, label }: CodeEditorProps) {
+export default function CodeEditorCore({ value, onChange, readOnly = false, label, language = 'python', small = false }: CodeEditorProps) {
     const host = useRef<HTMLDivElement>(null);
     const view = useRef<EditorView | null>(null);
     const latest = useRef({ value, onChange });
@@ -27,8 +34,8 @@ export default function CodeEditorCore({ value, onChange, readOnly = false, labe
                 doc: latest.current.value,
                 extensions: [
                     basicSetup,
-                    python(),
-                    indentUnit.of('    '),
+                    LANGUAGES[language]?.() ?? [],
+                    indentUnit.of(' '.repeat(language === 'python' ? 4 : 2)),
                     // Tab indents. Escape then Tab leaves the editor, for keyboard users
                     keymap.of([indentWithTab]),
                     document.documentElement.classList.contains('dark') ? oneDark : [],
@@ -38,7 +45,7 @@ export default function CodeEditorCore({ value, onChange, readOnly = false, labe
                     EditorView.theme({
                         '&': { fontSize: '14px', maxHeight: '32rem' },
                         '.cm-scroller': { overflow: 'auto', fontFamily: 'ui-monospace, Consolas, monospace' },
-                        ...(!readOnly && { '.cm-content, .cm-gutter': { minHeight: '20rem' } }),
+                        ...(!readOnly && { '.cm-content, .cm-gutter': { minHeight: small ? '8rem' : '20rem' } }),
                     }),
                     EditorView.updateListener.of((update) => {
                         if (update.docChanged) latest.current.onChange?.(update.state.doc.toString());
@@ -48,7 +55,7 @@ export default function CodeEditorCore({ value, onChange, readOnly = false, labe
         });
         view.current = editor;
         return () => editor.destroy();
-    }, [readOnly, label]);
+    }, [readOnly, label, language, small]);
 
     // The value can also change from outside, for example when the form is reset
     useEffect(() => {

@@ -11,7 +11,7 @@ export interface JudgedSubmission {
     status: 'queued' | 'running' | 'done' | 'error';
     result: string;
     oj_response: string | null;
-    judge_results: Array<{ passed: boolean; output: string; error: string | null; ms: number | null }> | null;
+    judge_results: Array<{ passed: boolean; output: string; error: string | null; ms: number | null; hidden?: boolean }> | null;
     hint_status: 'queued' | 'running' | 'done' | 'error' | 'offline' | null;
     hint: string | null;
 }
@@ -45,7 +45,15 @@ export function OutcomeBadge({ submission }: { submission: { status: string; res
     return <span className={cn('rounded-full px-2 py-1 text-xs font-semibold whitespace-nowrap', color)}>{t(label)}</span>;
 }
 
-export function SubmissionResult({ submission, samples }: { submission: JudgedSubmission; samples: Array<{ input: string; output: string }> }) {
+interface SubmissionResultProps {
+    submission: JudgedSubmission;
+    samples: Array<{ input: string; output: string }>;
+    /** The problem has a judge of its own on another site */
+    elsewhere: boolean;
+}
+
+export function SubmissionResult({ submission, samples, elsewhere }: SubmissionResultProps) {
+    const hidden = submission.judge_results?.filter((result) => result.hidden) ?? [];
     const passed = submission.status === 'done' && submission.result === 'succeeded';
 
     return (
@@ -54,7 +62,7 @@ export function SubmissionResult({ submission, samples }: { submission: JudgedSu
                 {isBusy(submission.status) ? (
                     <span className="text-muted-foreground flex items-center gap-2">
                         <LoaderCircle className="h-4 w-4 animate-spin" />
-                        {submission.status === 'queued' ? t('Waiting in the queue') : t('Running the sample tests')}
+                        {submission.status === 'queued' ? t('Waiting in the queue') : t('Running the tests')}
                     </span>
                 ) : (
                     <span className={passed ? 'text-green-700 dark:text-green-400' : 'text-red-600 dark:text-red-400'}>
@@ -65,6 +73,7 @@ export function SubmissionResult({ submission, samples }: { submission: JudgedSu
             {submission.judge_results?.map(
                 (result, index) =>
                     !result.passed &&
+                    !result.hidden &&
                     samples[index] && (
                         <div key={index} className="grid gap-3 md:grid-cols-3">
                             <Block label={t('Sample {n} input', { n: index + 1 })}>{samples[index].input}</Block>
@@ -73,7 +82,12 @@ export function SubmissionResult({ submission, samples }: { submission: JudgedSu
                         </div>
                     ),
             )}
-            {passed && submission.judge_results && (
+            {hidden.length > 0 && (
+                <p className="text-sm">
+                    {t('Hidden tests passed: {n} of {total}', { n: hidden.filter((result) => result.passed).length, total: hidden.length })}
+                </p>
+            )}
+            {passed && elsewhere && submission.judge_results && hidden.length === 0 && (
                 <p className="text-muted-foreground text-sm">
                     {t('Only the sample tests were checked. Submit on the original site for an official verdict.')}
                 </p>

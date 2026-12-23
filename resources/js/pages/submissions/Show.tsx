@@ -4,13 +4,14 @@ import { HintBox, type JudgedSubmission, SubmissionResult, useJudgeUpdates } fro
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import AppLayout from '@/layouts/app-layout';
 import { formatDateTime, t } from '@/lib/i18n';
+import { LANGUAGES } from '@/lib/problems';
 import { Head, Link } from '@inertiajs/react';
 
 interface ShowProps {
     submission: JudgedSubmission & { language: string; code: string; original_link: string | null; created_at: string; owner: string };
-    problem: { problem_handle: string; title: string; samples: Array<{ input: string; output: string }> };
+    problem: { problem_handle: string; title: string; samples: Array<{ input: string; output: string }>; quiz: boolean; own: boolean };
     isOwner: boolean;
-    /** Hidden from others while a contest uses the problem */
+    /** Hidden from others while a contest uses the problem, or when it is the answer of a quiz they did not solve */
     locked: boolean;
 }
 
@@ -33,7 +34,8 @@ export default function ShowSubmission({ submission, problem, isOwner, locked }:
                         </Link>
                     </h1>
                     <p className="text-muted-foreground mt-1 text-sm">
-                        {t('By {name}', { name: submission.owner })} · {submission.language} · {formatDateTime(submission.created_at)}
+                        {t('By {name}', { name: submission.owner })} · {t(LANGUAGES[submission.language] ?? submission.language)} ·{' '}
+                        {formatDateTime(submission.created_at)}
                         {submission.original_link && (
                             <>
                                 {' · '}
@@ -50,11 +52,11 @@ export default function ShowSubmission({ submission, problem, isOwner, locked }:
                         <CardTitle className="text-lg">{t('Result')}</CardTitle>
                     </CardHeader>
                     <CardContent>
-                        <SubmissionResult submission={submission} samples={problem.samples} />
+                        <SubmissionResult submission={submission} samples={problem.samples} elsewhere={!problem.own} />
                     </CardContent>
                 </Card>
 
-                {isOwner && (
+                {isOwner && !problem.quiz && (
                     <Card>
                         <CardHeader>
                             <CardTitle className="text-lg">{t('AI hint')}</CardTitle>
@@ -67,15 +69,19 @@ export default function ShowSubmission({ submission, problem, isOwner, locked }:
 
                 <Card>
                     <CardHeader>
-                        <CardTitle className="text-lg">{t('Code')}</CardTitle>
+                        <CardTitle className="text-lg">{problem.quiz ? t('Answer') : t('Code')}</CardTitle>
                     </CardHeader>
                     <CardContent>
                         {locked ? (
-                            <p className="text-muted-foreground text-sm">{t('The code is hidden until the contest of your group ends.')}</p>
-                        ) : submission.language === 'python' ? (
-                            <CodeEditor label={t('Submitted code')} value={submission.code} readOnly />
+                            <p className="text-muted-foreground text-sm">
+                                {problem.quiz
+                                    ? t('Solve this problem first to see the answers of others.')
+                                    : t('The code is hidden until the contest of your group ends.')}
+                            </p>
+                        ) : ['python', 'javascript', 'sql'].includes(submission.language) ? (
+                            <CodeEditor language={submission.language} label={t('Submitted code')} value={submission.code} readOnly />
                         ) : (
-                            <Block label={submission.language}>{submission.code}</Block>
+                            <Block label={t(LANGUAGES[submission.language] ?? submission.language)}>{submission.code}</Block>
                         )}
                     </CardContent>
                 </Card>

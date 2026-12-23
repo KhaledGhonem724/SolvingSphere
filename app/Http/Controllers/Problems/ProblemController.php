@@ -12,6 +12,7 @@ use Inertia\Inertia;
 use App\Services\HackerEarthImporter;
 use App\Support\HtmlSanitizer;
 use App\Support\Like;
+use App\Support\Markdown;
 
 use App\Models\Problem;
 use App\Models\ProblemReview;
@@ -55,6 +56,10 @@ class ProblemController extends Controller
             }
         }
 
+        if (in_array($request->type, Problem::TYPES, true)) {
+            $problems->where('type', $request->type);
+        }
+
         $allTags = Tag::orderBy('name')->get();
         $user = Auth::user();
 
@@ -72,7 +77,7 @@ class ProblemController extends Controller
 
         // The list does not show statements or test cases, so they are not loaded
         $problems = $problems
-            ->select(['id', 'problem_handle', 'title', 'website', 'link', 'difficulty', 'created_at'])
+            ->select(['id', 'problem_handle', 'title', 'website', 'link', 'difficulty', 'type', 'created_at'])
             ->with('tags')->latest()->latest('id')->paginate(20)->withQueryString();
 
         return Inertia::render('problems/Index', [
@@ -84,6 +89,7 @@ class ProblemController extends Controller
                 'website' => $request->string('website'),
                 'difficulty' => $request->string('difficulty'),
                 'state' => $request->string('state'),
+                'type' => $request->string('type'),
                 'tags' => array_map('intval', (array) $request->input('tags', [])),
                 'match_all_tags' => $request->boolean('match_all_tags'),
             ],
@@ -185,8 +191,8 @@ class ProblemController extends Controller
             ->withCount('submissions')
             ->firstOrFail();
 
-        // Scraped HTML is rendered as-is by the page, so it must be made safe here
-        $problem->statement = $sanitizer->clean($problem->statement);
+        // Rendered as-is by the page, so it must be made safe here. Ours is Markdown, the rest is scraped HTML.
+        $problem->statement = $problem->isOwn() ? Markdown::html($problem->statement) : $sanitizer->clean($problem->statement);
         $problem->notes = $sanitizer->clean($problem->notes);
 
 
@@ -203,6 +209,12 @@ class ProblemController extends Controller
         return Inertia::render('problems/Show', [
             'problem' => $problem,
             'samples' => $problem->sampleTests(),
+            'hiddenTests' => count($problem->hiddenTests()),
+            'judgeable' => $problem->canBeJudged(),
+            'languages' => $problem->languages(),
+            'own' => $problem->isOwn(),
+            // It would give the answer away
+            'explanation' => $solved && ($problem->judge['explanation'] ?? '') !== '' ? Markdown::html($problem->judge['explanation']) : null,
             'userSubmission' => $last ? $last->only([
                 'id', 'status', 'result', 'oj_response', 'judge_results', 'language', 'code', 'hint_status',
             ]) + ['hint' => $last->ai_response] : null,

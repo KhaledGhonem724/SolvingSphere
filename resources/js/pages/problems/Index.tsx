@@ -8,10 +8,10 @@ import { Input } from '@/components/ui/input';
 import AppLayout from '@/layouts/app-layout';
 import { activeFilters } from '@/lib/filters';
 import { t } from '@/lib/i18n';
-import { topicTags } from '@/lib/problems';
+import { PROBLEM_TYPES, topicTags } from '@/lib/problems';
 import { type Paginated } from '@/types';
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import { Check, CircleDashed, Plus, Search } from 'lucide-react';
+import { Check, CircleDashed, Pencil, Plus, Search } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 
 interface Problem {
@@ -20,10 +20,11 @@ interface Problem {
     title: string;
     website: string;
     difficulty: string | null;
+    type: string;
     tags: Array<{ id: number; name: string }>;
 }
 
-type Filters = { title: string; website: string; difficulty: string; state: string; tags: number[]; match_all_tags: boolean };
+type Filters = { title: string; website: string; difficulty: string; state: string; type: string; tags: number[]; match_all_tags: boolean };
 
 interface ProblemsIndexProps {
     problems: Paginated<Problem>;
@@ -33,17 +34,17 @@ interface ProblemsIndexProps {
     userSubmissions: Record<string, { result: 'solved' | 'attempted' }>;
 }
 
-const NONE: Filters = { title: '', website: '', difficulty: '', state: '', tags: [], match_all_tags: false };
+const NONE: Filters = { title: '', website: '', difficulty: '', state: '', type: '', tags: [], match_all_tags: false };
 const STATES = { solved: 'Solved', attempted: 'Tried', todo: 'Not tried' };
 const LEVELS = { easy: 'Easy', medium: 'Medium', hard: 'Hard' };
 
 const options = (labels: Record<string, string>) => Object.entries(labels).map(([value, label]) => ({ value, label: t(label) }));
 
 export default function ProblemsIndex({ problems, allTags, websites, filters: applied, userSubmissions }: ProblemsIndexProps) {
-    const { user } = usePage().props.auth;
+    const { user, authorities } = usePage().props.auth;
     const [filters, setFilters] = useState(applied);
     const change = (values: Partial<Filters>) => setFilters((now) => ({ ...now, ...values }));
-    const count = [applied.website, applied.difficulty, applied.state].filter(Boolean).length + applied.tags.length;
+    const count = [applied.website, applied.difficulty, applied.state, applied.type].filter(Boolean).length + applied.tags.length;
 
     const show = (next: Filters) => {
         setFilters(next);
@@ -62,12 +63,22 @@ export default function ProblemsIndex({ problems, allTags, websites, filters: ap
             <div className="flex flex-col gap-4 p-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                     <h1 className="text-2xl font-bold">{t('Problems')}</h1>
-                    <Button asChild variant="outline">
-                        <Link href="/problems/create">
-                            <Plus />
-                            {t('Add a problem')}
-                        </Link>
-                    </Button>
+                    <div className="flex flex-wrap gap-2">
+                        <Button asChild variant="outline">
+                            <Link href="/problems/create">
+                                <Plus />
+                                {t('Add a problem')}
+                            </Link>
+                        </Button>
+                        {authorities.includes('manage_problems') && (
+                            <Button asChild>
+                                <Link href="/staff/problems/create">
+                                    <Pencil />
+                                    {t('Write a problem')}
+                                </Link>
+                            </Button>
+                        )}
+                    </div>
                 </div>
 
                 <form onSubmit={search} role="search" className="flex flex-wrap gap-2">
@@ -93,6 +104,13 @@ export default function ProblemsIndex({ problems, allTags, websites, filters: ap
                                     onChange={(state) => change({ state })}
                                 />
                             )}
+                            <SelectField
+                                label={t('Type')}
+                                empty={t('All')}
+                                options={options(PROBLEM_TYPES)}
+                                value={filters.type}
+                                onChange={(type) => change({ type })}
+                            />
                             <SelectField
                                 label={t('Difficulty')}
                                 empty={t('All')}
@@ -151,6 +169,11 @@ export default function ProblemsIndex({ problems, allTags, websites, filters: ap
                                             <Link href={`/problems/${problem.problem_handle}`} className="hover:underline">
                                                 <bdi>{problem.title}</bdi>
                                             </Link>
+                                            {problem.type !== 'code' && (
+                                                <span className="text-muted-foreground block text-xs font-normal">
+                                                    {t(PROBLEM_TYPES[problem.type])}
+                                                </span>
+                                            )}
                                         </td>
                                         <td className="px-3 py-2 whitespace-nowrap">
                                             {problem.difficulty ? (

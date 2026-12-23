@@ -4,15 +4,14 @@ namespace App\Jobs;
 
 use App\Models\ProblemReview;
 use App\Models\Submission;
-use App\Services\Arena\PythonSandbox;
-use App\Services\Arena\Scorer;
+use App\Services\Arena\Judge;
 use App\Services\UserStats;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
-/** Runs a Python submission on the problem's sample tests, in the isolated sandbox. */
+/** Checks a submission: its answer when it is a quiz, else its code on the tests of the problem, in the isolated sandbox. */
 class JudgeSubmission implements ShouldQueue
 {
     use Queueable;
@@ -23,26 +22,11 @@ class JudgeSubmission implements ShouldQueue
 
     public function __construct(public Submission $submission) {}
 
-    public function handle(PythonSandbox $sandbox, Scorer $scorer): void
+    public function handle(Judge $judge): void
     {
         $this->submission->update(['status' => 'running']);
 
-        $tests = $this->submission->problem->sampleTests();
-        $runs = $sandbox->run($this->submission->code, array_column($tests, 'input'));
-
-        $results = [];
-        foreach ($tests as $i => $test) {
-            $results[] = [
-                'passed' => $runs[$i]['error'] === null && $scorer->matches($runs[$i]['output'], $test['output']),
-                'output' => mb_substr($runs[$i]['output'], 0, 2000),
-                'error' => $runs[$i]['error'],
-                'ms' => $runs[$i]['ms'],
-            ];
-        }
-
-        $failed = array_values(array_filter($results, fn ($result) => ! $result['passed']))[0] ?? null;
-
-        $solved = $results !== [] && $failed === null;
+        [$solved, $message, $results] = $this->submission->problem->isQuiz() ? $this->quiz($judge) : $this->tests($judge);
 
         // Before the result is shown, so the page gets both. A problem here must not fail the judging.
         rescue(fn () => ProblemReview::record($this->submission, $solved));
@@ -50,16 +34,62 @@ class JudgeSubmission implements ShouldQueue
         $this->submission->update([
             'status' => 'done',
             'result' => $solved ? 'succeeded' : 'failed',
-            'oj_response' => match (true) {
-                $failed === null => 'Passed the sample tests',
-                $failed['error'] === null => 'Wrong answer',
-                default => mb_substr($failed['error'], 0, 250),
-            },
+            'oj_response' => $message,
             'judge_results' => $results,
         ]);
 
         // A problem with the badges must not fail the judging
         rescue(fn () => app(UserStats::class)->award($this->submission->owner));
+    }
+
+    /** @return array{bool, string, null} */
+    private function quiz(Judge $judge): array
+    {
+        $problem = $this->submission->problem;
+        $answer = $this->submission->code;
+
+        if ($problem->type === 'output') {
+            $right = $judge->matches($problem, $answer, $problem->judge['answer']);
+        } else {
+            $picked = explode("\n", $answer);
+            $right = array_diff($picked, $problem->judge['answers']) === [] && array_diff($problem->judge['answers'], $picked) === [];
+        }
+
+        return [$right, $right ? 'Right answer' : 'Wrong answer', null];
+    }
+
+    /** @return array{bool, string, list<array>} */
+    private function tests(Judge $judge): array
+    {
+        $problem = $this->submission->problem;
+        $samples = count($problem->sampleTests());
+        $tests = [...$problem->sampleTests(), ...$problem->hiddenTests()];
+        $runs = $judge->run($this->submission->language, $this->submission->code, array_column($tests, 'input'), $problem->details['schema'] ?? '');
+
+        $results = [];
+        $failure = null;
+        foreach ($tests as $i => $test) {
+            ['output' => $output, 'error' => $error, 'ms' => $ms] = $runs[$i];
+            $passed = $error === null && $judge->matches($problem, $output, $test['output']);
+
+            if ($i < $samples) {
+                $results[] = ['passed' => $passed, 'output' => mb_substr($output, 0, 2000), 'error' => $error, 'ms' => $ms];
+                $failure ??= $passed ? null : mb_substr($error ?? 'Wrong answer', 0, 250);
+            } else {
+                // A program can print its input or put it in an error, so none of that is kept
+                $results[] = ['passed' => $passed, 'hidden' => true, 'output' => '', 'error' => null, 'ms' => $ms];
+                $failure ??= match (true) {
+                    $passed => null,
+                    $error === null => 'Wrong answer on a hidden test',
+                    $error === 'Time limit exceeded' => $error,
+                    default => 'The program stops with an error on a hidden test',
+                };
+            }
+        }
+
+        $solved = $results !== [] && $failure === null;
+
+        return [$solved, $failure ?? (count($tests) > $samples ? 'Passed all the tests' : 'Passed the sample tests'), $results];
     }
 
     public function failed(?Throwable $e): void

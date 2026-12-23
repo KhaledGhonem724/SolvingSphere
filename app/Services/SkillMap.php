@@ -20,16 +20,16 @@ class SkillMap
         'Greedy' => ['basics of greedy algorithms', 'greedy', 'greedy algorithms'],
         'Graphs' => ['breadth first search', 'depth first search', 'graph', 'graphs', 'minimum spanning tree', 'shortest path', 'shortest path algorithms', 'topological sort'],
         'Dynamic programming' => ['bit masking', 'dynamic programming', 'dp', 'introduction to dynamic programming 1'],
+        'Databases' => ['databases', 'sql'],
     ];
 
     /** @return list<array{name: string, solved: int, total: int, next: ?string}> skills that have problems here */
     public function for(User $user): array
     {
-        // Only problems with a sample can be solved on this site
         $rows = DB::table('problem_tag')
             ->join('tags', 'tags.id', '=', 'problem_tag.tag_id')
             ->join('problems', 'problems.id', '=', 'problem_tag.problem_id')
-            ->where('problems.testcases', 'like', '[{%')
+            ->whereIn('problems.id', Problem::judgeable()->select('problems.id'))
             ->whereIn(DB::raw('LOWER(tags.name)'), array_merge(...array_values(self::SKILLS)))
             ->get(['problems.id', 'problems.problem_handle', 'problems.difficulty', DB::raw('LOWER(tags.name) as tag')]);
 

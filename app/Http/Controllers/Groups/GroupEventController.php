@@ -132,7 +132,7 @@ class GroupEventController extends Controller
         }
 
         $problems = Problem::whereIn('problem_handle', $data['problems'])->get()->keyBy('problem_handle');
-        $silent = $problems->first(fn (Problem $problem) => $problem->sampleTests() === []);
+        $silent = $problems->first(fn (Problem $problem) => ! $problem->canBeJudged());
         if ($silent) {
             throw ValidationException::withMessages(['problems' => 'One of these problems has no sample tests, so it cannot be judged here.']);
         }

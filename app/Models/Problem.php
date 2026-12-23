@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
@@ -17,7 +18,24 @@ class Problem extends Model
 
     protected $fillable = ['problem_handle', 'link','website', 
                             'title', 'timelimit', 'memorylimit', 
-                            'statement', 'testcases', 'notes', 'difficulty'];
+                            'statement', 'testcases', 'notes', 'difficulty',
+                            'type', 'details', 'judge'];
+
+    /** Written on this site, not brought from another one. */
+    public const OWN_SITE = 'SolvingSphere';
+
+    /** code: write a program. fix: repair one. output: say what it prints. choice: pick answers. sql: write a query. */
+    public const TYPES = ['code', 'fix', 'output', 'choice', 'sql'];
+
+    /** Answered with a few words, and checked at once without running anything. */
+    public const QUIZ_TYPES = ['output', 'choice'];
+
+    protected $attributes = ['type' => 'code'];
+
+    /** Holds the hidden tests and the answers, so it never goes to a page by itself. */
+    protected $hidden = ['judge'];
+
+    protected $casts = ['details' => 'array', 'judge' => 'array'];
 
     public function tags(): BelongsToMany { 
         return $this->belongsToMany(Tag::class, 'problem_tag', 'problem_id', 'tag_id'); 
@@ -54,6 +72,44 @@ class Problem extends Model
         return is_array($tests) && array_is_list($tests)
             ? array_values(array_filter($tests, fn ($test) => is_string($test['input'] ?? null) && is_string($test['output'] ?? null)))
             : [];
+    }
+
+    /** @return list<array{input: string, output: string}> */
+    public function hiddenTests(): array
+    {
+        return $this->judge['tests'] ?? [];
+    }
+
+    public function isQuiz(): bool
+    {
+        return in_array($this->type, self::QUIZ_TYPES, true);
+    }
+
+    public function isOwn(): bool
+    {
+        return $this->website === self::OWN_SITE;
+    }
+
+    public function canBeJudged(): bool
+    {
+        return $this->isQuiz() || $this->sampleTests() !== [];
+    }
+
+    /** The same as canBeJudged(), in the database. */
+    public function scopeJudgeable(Builder $query): void
+    {
+        $query->where(fn ($either) => $either->where('problems.testcases', 'like', '[{%')->orWhereIn('problems.type', self::QUIZ_TYPES));
+    }
+
+    /** @return list<string> Languages an answer may be written in */
+    public function languages(): array
+    {
+        return match ($this->type) {
+            'code' => ['python', 'javascript'],
+            'fix' => [$this->details['language'] ?? 'python'],
+            'sql' => ['sql'],
+            default => ['text'],
+        };
     }
 
     // very inportant to user friendly urls using problems handle 

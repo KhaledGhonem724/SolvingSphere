@@ -21,6 +21,11 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware) {
         $middleware->encryptCookies(except: ['appearance', 'locale', 'sidebar_state']);
 
+        // Spaces at the start and end count in tests, code and answers
+        $middleware->trimStrings(except: [
+            fn ($request) => $request->is('staff/problems', 'staff/problems/*', 'problems/*/submissions/create'),
+        ]);
+
         $middleware->web(append: [
             HandleAppearance::class,
             SetLocale::class,

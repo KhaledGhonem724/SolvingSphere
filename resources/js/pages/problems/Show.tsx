@@ -1,17 +1,17 @@
+import AnswerForm from '@/components/answer-form';
 import { Block } from '@/components/arena/attempt-card';
 import DifficultyBadge from '@/components/arena/difficulty-badge';
 import CodeEditor from '@/components/code-editor';
-import InputError from '@/components/input-error';
+import { Markdown } from '@/components/markdown';
 import { HintBox, type JudgedSubmission, OutcomeBadge, SubmissionResult, useJudgeUpdates } from '@/components/submission-result';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import AppLayout from '@/layouts/app-layout';
 import { formatDay, t, timeAgo } from '@/lib/i18n';
-import { topicTags } from '@/lib/problems';
-import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
-import { ExternalLink, Send } from 'lucide-react';
-import { type FormEvent } from 'react';
+import { isQuiz, PROBLEM_TYPES, topicTags } from '@/lib/problems';
+import { Head, Link, router, usePage } from '@inertiajs/react';
+import { ExternalLink, Pencil } from 'lucide-react';
 
 interface ShowProblemProps {
     problem: {
@@ -21,6 +21,16 @@ interface ShowProblemProps {
         website: string;
         link: string;
         difficulty: string | null;
+        type: string;
+        details: {
+            language?: string;
+            starter?: string;
+            code?: string;
+            options?: string[];
+            several?: boolean;
+            schema?: string;
+            ordered?: boolean;
+        } | null;
         timelimit: string;
         memorylimit: string;
         statement: string;
@@ -30,13 +40,22 @@ interface ShowProblemProps {
         submissions: Array<{ id: number; status: string; result: string; created_at: string; owner: { name: string } }>;
     };
     samples: Array<{ input: string; output: string }>;
+    /** How many there are; what is in them stays on the server */
+    hiddenTests: number;
+    judgeable: boolean;
+    languages: string[];
+    /** Written on this site */
+    own: boolean;
+    /** Null until the user has solved the problem */
+    explanation: string | null;
     userSubmission: (JudgedSubmission & { code: string; language: string }) | null;
     mySubmissions: Array<{ id: number; status: string; result: string; created_at: string }>;
     /** Null until the user has solved the problem. No date when it is not going to be reviewed. */
     review: { due_on: string | null; is_due: boolean } | null;
 }
 
-export default function ShowProblem({ problem, samples, userSubmission, mySubmissions, review }: ShowProblemProps) {
+export default function ShowProblem({ mySubmissions, ...props }: ShowProblemProps) {
+    const { problem, samples, judgeable, own, review } = props;
     const { user, authorities } = usePage().props.auth;
     const canEdit = authorities.includes('manage_problems');
     const url = `/problems/${problem.problem_handle}`;
@@ -50,13 +69,24 @@ export default function ShowProblem({ problem, samples, userSubmission, mySubmis
         >
             <Head title={problem.title} />
             <div className="grid items-start gap-4 p-4 lg:grid-cols-2">
-                <div className="grid min-w-0 gap-4">
+                <div className="grid min-w-0 grid-cols-1 gap-4">
                     <header className="grid gap-3">
-                        <h1 className="text-2xl font-bold">
-                            <bdi>{problem.title}</bdi>
-                        </h1>
+                        <div className="flex flex-wrap items-start justify-between gap-3">
+                            <h1 className="min-w-0 text-2xl font-bold">
+                                <bdi>{problem.title}</bdi>
+                            </h1>
+                            {canEdit && (
+                                <Button asChild variant="outline" size="sm">
+                                    <Link href={`/staff/problems/${problem.problem_handle}/edit`}>
+                                        <Pencil />
+                                        {t('Edit')}
+                                    </Link>
+                                </Button>
+                            )}
+                        </div>
                         <div className="flex flex-wrap items-center gap-2">
                             {problem.difficulty && !canEdit && <DifficultyBadge difficulty={problem.difficulty} />}
+                            {problem.type !== 'code' && <Badge>{t(PROBLEM_TYPES[problem.type])}</Badge>}
                             {topicTags(problem).map((tag) => (
                                 <Badge key={tag.id} variant="secondary">
                                     {tag.name}
@@ -65,20 +95,24 @@ export default function ShowProblem({ problem, samples, userSubmission, mySubmis
                         </div>
                         {canEdit && <DifficultyPicker {...problem} />}
                         <div className="text-muted-foreground flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-                            <a
-                                href={problem.link}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="text-foreground flex items-center gap-1 underline"
-                            >
-                                {t('Open on {site}', { site: problem.website })} <ExternalLink className="size-3.5" />
-                            </a>
-                            <span>
-                                {t('Time limit')}: <bdi>{problem.timelimit}</bdi>
-                            </span>
-                            <span>
-                                {t('Memory limit')}: <bdi>{problem.memorylimit}</bdi>
-                            </span>
+                            {!own && (
+                                <>
+                                    <a
+                                        href={problem.link}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="text-foreground flex items-center gap-1 underline"
+                                    >
+                                        {t('Open on {site}', { site: problem.website })} <ExternalLink className="size-3.5" />
+                                    </a>
+                                    <span>
+                                        {t('Time limit')}: <bdi>{problem.timelimit}</bdi>
+                                    </span>
+                                    <span>
+                                        {t('Memory limit')}: <bdi>{problem.memorylimit}</bdi>
+                                    </span>
+                                </>
+                            )}
                             {user && (
                                 <Link href={`/reports/create?type=problem&id=${problem.id}`} className="hover:underline">
                                     {t('Report')}
@@ -92,7 +126,9 @@ export default function ShowProblem({ problem, samples, userSubmission, mySubmis
                             <CardTitle>{t('The problem')}</CardTitle>
                         </CardHeader>
                         <CardContent className="space-y-4">
-                            {problem.statement ? (
+                            {own ? (
+                                <Markdown html={problem.statement} />
+                            ) : problem.statement ? (
                                 <Html>{problem.statement}</Html>
                             ) : (
                                 <p className="text-sm leading-6">
@@ -101,14 +137,29 @@ export default function ShowProblem({ problem, samples, userSubmission, mySubmis
                                     })}
                                 </p>
                             )}
+                            {problem.details?.code && (
+                                <CodeEditor label={t('Code')} language={problem.details.language} value={problem.details.code} readOnly />
+                            )}
+                            {problem.details?.schema && <Block label={t('Tables')}>{problem.details.schema}</Block>}
+                            {problem.type === 'sql' && (
+                                <p className="text-sm">
+                                    {problem.details?.ordered ? t('The order of the rows matters.') : t('The rows may come in any order.')}
+                                </p>
+                            )}
                             {samples.map((sample, index) => (
                                 <div key={index} className="grid gap-3 md:grid-cols-2">
-                                    <Block label={t('Sample input {n}', { n: index + 1 })}>{sample.input}</Block>
+                                    <Block
+                                        label={
+                                            problem.type === 'sql' ? t('Sample data {n}', { n: index + 1 }) : t('Sample input {n}', { n: index + 1 })
+                                        }
+                                    >
+                                        {sample.input}
+                                    </Block>
                                     <Block label={t('Sample output {n}', { n: index + 1 })}>{sample.output}</Block>
                                 </div>
                             ))}
                             {/* Old problems have their tests as plain text */}
-                            {samples.length === 0 && !['', '[]'].includes(problem.testcases) && (
+                            {!own && samples.length === 0 && !['', '[]'].includes(problem.testcases) && (
                                 <Block label={t('Sample tests')}>{problem.testcases}</Block>
                             )}
                             {problem.notes && (
@@ -128,29 +179,23 @@ export default function ShowProblem({ problem, samples, userSubmission, mySubmis
                     )}
                 </div>
 
-                <div className="grid min-w-0 gap-4 lg:sticky lg:top-4">
+                <div className="grid min-w-0 grid-cols-1 gap-4 lg:sticky lg:top-4">
                     {!user && (
                         <Card>
                             <CardContent className="flex flex-wrap items-center justify-between gap-3">
-                                <p className="text-sm">{t('Log in to write a solution and run it here.')}</p>
+                                <p className="text-sm">{t('Log in to answer this problem here.')}</p>
                                 <Button asChild>
                                     <Link href={`${url}/submissions/create`}>{t('Log in')}</Link>
                                 </Button>
                             </CardContent>
                         </Card>
                     )}
-                    {user && samples.length === 0 && (
+                    {user && !judgeable && (
                         <Card>
                             <CardContent className="text-sm">{t('This problem has no sample tests, so it cannot be judged here.')}</CardContent>
                         </Card>
                     )}
-                    {user && samples.length > 0 && (
-                        <Solve
-                            key={problem.id}
-                            {...{ url, samples, userSubmission, review }}
-                            draftKey={`${user.user_handle}:${problem.problem_handle}`}
-                        />
-                    )}
+                    {user && judgeable && <Solve key={problem.id} {...props} url={url} draftKey={`${user.user_handle}:${problem.problem_handle}`} />}
                     {review && <Review review={review} url={`/reviews/${problem.problem_handle}`} />}
                     {mySubmissions.length > 0 && (
                         <Card className="gap-2">
@@ -168,67 +213,67 @@ export default function ShowProblem({ problem, samples, userSubmission, mySubmis
     );
 }
 
-type SolveProps = Pick<ShowProblemProps, 'samples' | 'userSubmission' | 'review'> & { url: string; draftKey: string };
+type SolveProps = Pick<
+    ShowProblemProps,
+    'problem' | 'samples' | 'hiddenTests' | 'languages' | 'own' | 'userSubmission' | 'review' | 'explanation'
+> & {
+    url: string;
+    draftKey: string;
+};
 
-function Solve({ url, samples, userSubmission, review, draftKey }: SolveProps) {
-    const storageKey = `draft:${draftKey}`;
-    const { data, setData, post, processing, errors } = useForm({
-        // The old answer would spoil a review
-        code: localStorage.getItem(storageKey) ?? (review?.is_due ? '' : (userSubmission?.code ?? '')),
-        language: 'python',
-    });
-    // Not a form field, but the server can complain about it
-    const problemError = (errors as Record<string, string>).problem_handle;
-    useJudgeUpdates(userSubmission, ['userSubmission', 'mySubmissions', 'review']);
-
-    const write = (code: string) => {
-        setData('code', code);
-        try {
-            localStorage.setItem(storageKey, code);
-        } catch {
-            // Storage is full or blocked: the draft is only a convenience
-        }
-    };
-
-    const submit = (e: FormEvent) => {
-        e.preventDefault();
-        post(`${url}/submissions/create`, { preserveScroll: true, onSuccess: () => localStorage.removeItem(storageKey) });
-    };
+function Solve({ problem, url, samples, hiddenTests, languages, own, userSubmission, review, explanation, draftKey }: SolveProps) {
+    const quiz = isQuiz(problem.type);
+    useJudgeUpdates(userSubmission, ['userSubmission', 'mySubmissions', 'review', 'explanation']);
 
     return (
         <>
             <Card className="gap-3">
                 <CardHeader>
-                    <CardTitle>{t('Your solution')}</CardTitle>
-                    <p className="text-muted-foreground text-sm">
-                        {t('Python only, with the standard library. It runs on the samples of this problem.')}
-                    </p>
+                    <CardTitle>{quiz ? t('Your answer') : t('Your solution')}</CardTitle>
+                    {!quiz && (
+                        <p className="text-muted-foreground text-sm">
+                            {hiddenTests > 0
+                                ? t('It runs on the samples and on hidden tests. Hidden tests: {n}.', { n: hiddenTests })
+                                : t('It runs on the samples of this problem.')}
+                        </p>
+                    )}
                 </CardHeader>
                 <CardContent>
-                    <form onSubmit={submit} className="grid gap-3">
-                        <CodeEditor label={t('Your solution')} value={data.code} onChange={write} />
-                        <InputError message={errors.code ?? errors.language ?? problemError} />
-                        <Button type="submit" disabled={processing || !data.code.trim()} className="justify-self-end">
-                            <Send className="rtl:-scale-x-100" />
-                            {processing ? t('Submitting') : t('Submit solution')}
-                        </Button>
-                    </form>
+                    <AnswerForm
+                        url={`${url}/submissions/create`}
+                        type={problem.type}
+                        details={problem.details}
+                        languages={languages}
+                        // The old answer would spoil a review
+                        last={review?.is_due ? null : userSubmission}
+                        draftKey={draftKey}
+                    />
                 </CardContent>
             </Card>
             {userSubmission && (
                 <Card className="gap-3">
                     <CardHeader>
-                        <CardTitle>{t('Result of your last submission')}</CardTitle>
+                        <CardTitle>{quiz ? t('Result of your last answer') : t('Result of your last submission')}</CardTitle>
                     </CardHeader>
                     <CardContent className="space-y-4">
-                        <SubmissionResult submission={userSubmission} samples={samples} />
+                        <SubmissionResult submission={userSubmission} samples={samples} elsewhere={!own} />
                         {/* A right answer needs no hint */}
-                        {(userSubmission.result !== 'succeeded' || userSubmission.hint) && (
+                        {!quiz && (userSubmission.result !== 'succeeded' || userSubmission.hint) && (
                             <div className="space-y-2 border-t pt-4">
                                 <h2 className="text-sm font-semibold">{t('AI hint')}</h2>
                                 <HintBox key={userSubmission.id} submission={userSubmission} />
                             </div>
                         )}
+                    </CardContent>
+                </Card>
+            )}
+            {explanation && !review?.is_due && (
+                <Card className="gap-3">
+                    <CardHeader>
+                        <CardTitle>{t('Explanation')}</CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                        <Markdown html={explanation} />
                     </CardContent>
                 </Card>
             )}

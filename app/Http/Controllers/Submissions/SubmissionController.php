@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Submissions;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Bus;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 
@@ -66,10 +68,10 @@ class SubmissionController extends Controller
         return Inertia::render('submissions/Index', [
             'submissions' => $submissions,
             'filters' => [
-                'problem_title' => $request->get('problem_title', ''),
-                'user_handle' => $request->get('user_handle', ''),
-                'result' => $request->get('result', ''),
-                'language' => $request->get('language', ''),
+                'problem_title' => $request->input('problem_title', ''),
+                'user_handle' => $request->input('user_handle', ''),
+                'result' => $request->input('result', ''),
+                'language' => $request->input('language', ''),
                 'my_submissions_only' => $request->boolean('my_submissions_only'),
             ],
         ]);
@@ -102,7 +104,12 @@ class SubmissionController extends Controller
             return back()->withErrors(['problem_handle' => 'Problem does not exist in the database.']);
         }
 
-        $submission = $this->submit($request, Problem::where('problem_handle', $problem_handle)->firstOrFail());
+        $problem = Problem::where('problem_handle', $problem_handle)->firstOrFail();
+        if ($problem->type !== 'code') {
+            return back()->withErrors(['problem_handle' => 'Answer this problem on its own page.']);
+        }
+
+        $submission = $this->submit($request, $problem);
 
         return to_route('submissions.show', $submission->id);
     }
@@ -118,12 +125,12 @@ class SubmissionController extends Controller
     // Store a new submission; the judge runs it in the background
     private function submit(Request $request, Problem $problem): Submission
     {
-        $validated = $request->validate([
+        $validated = $problem->type === 'choice' ? $this->chosen($request, $problem) : $request->validate([
             'code' => 'required|string|max:65000',
-            'language' => 'required|in:python',
-        ], ['language.in' => 'Only Python can be judged for now.']);
+            'language' => ['required', Rule::in($problem->languages())],
+        ], ['language.in' => 'This problem cannot be solved in this language.']);
 
-        if ($problem->sampleTests() === []) {
+        if (! $problem->canBeJudged()) {
             throw ValidationException::withMessages(['problem_handle' => 'This problem has no sample tests, so it cannot be judged here.']);
         }
 
@@ -133,9 +140,23 @@ class SubmissionController extends Controller
             'oj_response' => '',
         ]);
 
-        JudgeSubmission::dispatch($submission);
+        // A quiz has nothing to run, so its result is on the next page already
+        $problem->isQuiz() ? Bus::dispatchNow(new JudgeSubmission($submission)) : JudgeSubmission::dispatch($submission);
 
         return $submission;
+    }
+
+    /** The picked options, one on each line, so the submission still makes sense after the problem changes. */
+    private function chosen(Request $request, Problem $problem): array
+    {
+        $options = $problem->details['options'];
+        $picked = $request->validate([
+            'answers' => 'required|array|max:'.count($options),
+            'answers.*' => 'integer|distinct|min:0|max:'.(count($options) - 1),
+        ], ['answers.required' => 'Choose an answer.'])['answers'];
+        sort($picked);
+
+        return ['code' => implode("\n", array_map(fn ($i) => $options[$i], $picked)), 'language' => 'text'];
     }
 
     // Show a single submission
@@ -145,7 +166,10 @@ class SubmissionController extends Controller
         $isOwner = $submission->owner_id === Auth::user()->user_handle;
 
         // Nobody copies during a contest
-        $locked = ! $isOwner && GroupEvent::inContest(Auth::user(), $submission->problem_id);
+        $locked = ! $isOwner && (GroupEvent::inContest(Auth::user(), $submission->problem_id)
+            // The answer of a quiz is only for who solved it
+            || ($submission->problem->isQuiz() && ! Submission::where('owner_id', Auth::user()->user_handle)
+                ->where('problem_id', $submission->problem_id)->where('status', 'done')->where('result', 'succeeded')->exists()));
 
         return Inertia::render('submissions/Show', [
             'locked' => $locked,
@@ -156,7 +180,11 @@ class SubmissionController extends Controller
                 'hint_status' => $isOwner ? $submission->hint_status : null,
                 'hint' => $isOwner ? $submission->ai_response : null,
             ],
-            'problem' => $submission->problem->only(['problem_handle', 'title']) + ['samples' => $submission->problem->sampleTests()],
+            'problem' => $submission->problem->only(['problem_handle', 'title']) + [
+                'samples' => $submission->problem->sampleTests(),
+                'quiz' => $submission->problem->isQuiz(),
+                'own' => $submission->problem->isOwn(),
+            ],
             'isOwner' => $isOwner,
         ]);
     }
@@ -165,6 +193,10 @@ class SubmissionController extends Controller
     {
         $submission = Submission::findOrFail($id);
         abort_unless($submission->owner_id === Auth::user()->user_handle, 403);
+
+        if ($submission->problem->isQuiz()) {
+            return back()->withErrors(['hint' => 'There are no AI hints for this kind of problem.']);
+        }
 
         // One hint per submission. A worker that died must not block it forever.
         $waiting = in_array($submission->hint_status, ['queued', 'running'], true)

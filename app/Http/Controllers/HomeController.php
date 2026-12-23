@@ -73,8 +73,7 @@ class HomeController extends Controller
     {
         $today = today()->toDateString();
         $id = Cache::remember("daily-problem:{$today}", now()->endOfDay(), function () use ($today) {
-            // Only problems with a sample can be judged here
-            $ids = Problem::where('testcases', 'like', '[{%')->orderBy('id')->pluck('id');
+            $ids = Problem::judgeable()->orderBy('id')->pluck('id');
 
             return $ids->isEmpty() ? null : $ids[crc32($today) % $ids->count()];
         });

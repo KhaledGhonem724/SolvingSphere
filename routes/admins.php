@@ -3,6 +3,7 @@
 use App\Http\Controllers\Admins\AdminUserController;
 use App\Http\Controllers\Admins\AnnouncementController;
 use App\Http\Controllers\Admins\BadgeController;
+use App\Http\Controllers\Admins\ProblemEditorController;
 use App\Http\Controllers\Admins\ReportController;
 use App\Http\Controllers\Admins\RoleController;
 use App\Http\Controllers\Admins\StaffHomeController;
@@ -53,8 +54,11 @@ Route::prefix('staff')->name('staff.')->middleware('auth')->group(function () {
 
     Route::get('statistics', StatisticsController::class)->middleware('can_authority:manage_statistics')->name('statistics');
 
-    Route::patch('problems/{problem}/difficulty', [ProblemController::class, 'setDifficulty'])
-        ->middleware('can_authority:manage_problems')->name('problems.difficulty');
+    Route::middleware('can_authority:manage_problems')->group(function () {
+        Route::patch('problems/{problem}/difficulty', [ProblemController::class, 'setDifficulty'])->name('problems.difficulty');
+        Route::resource('problems', ProblemEditorController::class)->only(['create', 'store', 'edit', 'update', 'destroy'])
+            ->middlewareFor(['store', 'update'], 'throttle:20,1');
+    });
 
     Route::middleware('can_authority:manage_blogs')->group(function () {
         Route::get('blogs/manage', [BlogController::class, 'manage'])->name('blogs.manage');

@@ -26,6 +26,10 @@ class HintWriter
             "Judge result: {$submission->oj_response}",
         ];
 
+        if ($schema = $submission->problem->details['schema'] ?? null) {
+            $parts[] = "Tables (SQLite):\n".mb_substr($schema, 0, 3000);
+        }
+
         $samples = $submission->problem->sampleTests();
         foreach ($submission->judge_results ?? [] as $i => $result) {
             if (! $result['passed'] && isset($samples[$i])) {
