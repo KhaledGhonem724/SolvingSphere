@@ -60,7 +60,7 @@ abstract class CompiledSandbox extends Sandbox
      * command must not let the code read files, use packages or run anything while it is compiled.
      *
      * @param  array<string, string>  $files
-     * @param  callable(string): array{list<string>, array<string, string>}  $command  Gets the folder, gives the command and its environment
+     * @param  callable(string): array{list<string>, array<string, string>}  $command  Gets the folder, gives the command and its environment. A "+" starts the next command.
      * @param  string  $result  The file that the compiler makes
      * @return string Its content
      */
@@ -68,7 +68,6 @@ abstract class CompiledSandbox extends Sandbox
     {
         $folder = strtr(sys_get_temp_dir(), '\\', '/').'/solvingsphere-'.Str::lower(Str::random(20));
         File::makeDirectory($folder);
-        // Go ignores a program that is right in the folder for temporary files
         File::makeDirectory($temporary = "{$folder}/tmp");
         try {
             foreach ($files as $name => $content) {

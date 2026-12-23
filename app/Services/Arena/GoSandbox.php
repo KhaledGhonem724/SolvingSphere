@@ -8,32 +8,28 @@ class GoSandbox extends CompiledSandbox
 
     protected const RUNNER = 'run-wasi.mjs';
 
-    protected const NEEDS = ['limit.exe', 'go/bin/go.exe'];
+    protected const NEEDS = ['limit.exe', 'go/pkg/tool/windows_amd64/compile.exe', 'go-library/compile.txt', 'go-library/link.txt'];
 
+    /** The linker does. */
     protected const COMPLAINS_IN_ERRORS = true;
 
     protected function prepare(string $code): array
     {
+        $tool = fn (string $name) => $this->tools("go/pkg/tool/windows_amd64/{$name}.exe");
+        $library = fn (string $list) => $this->tools("go-library/{$list}.txt");
+        // Not "go build", which keeps what it makes and can use packages from the internet
         $program = $this->compile(
-            ['main.go' => $code, 'go.mod' => "module solution\n\ngo 1.27\n"],
+            ['main.go' => $code, 'link.txt' => file_get_contents($library('link'))."\npackagefile main=main.a\n"],
             fn (string $folder) => [
-                [$this->tools('go/bin/go.exe'), 'build', '-trimpath', '-buildvcs=false', '-ldflags=-s -w', '-o', 'main.wasm', 'main.go'],
                 [
-                    'GOOS' => 'wasip1', 'GOARCH' => 'wasm', 'GOROOT' => $this->tools('go'),
-                    'GOCACHE' => $this->tools('go-cache'), 'GOPATH' => $this->tools('go-path'),
-                    // No C, no packages from the internet, no other version of Go, no settings of the user
-                    'CGO_ENABLED' => '0', 'GOPROXY' => 'off', 'GOTOOLCHAIN' => 'local', 'GOENV' => 'off', 'GOWORK' => 'off', 'GOTELEMETRY' => 'off', 'GOFLAGS' => '',
+                    $tool('compile'), '-o', 'main.a', '-p', 'main', '-lang=go1.27', '-complete', '-pack', '-trimpath', $folder, '-importcfg', $library('compile'), 'main.go', '+',
+                    $tool('link'), '-o', 'main.wasm', '-importcfg', 'link.txt', '-buildmode=exe', '-s', '-w', 'main.a',
                 ],
+                ['GOOS' => 'wasip1', 'GOARCH' => 'wasm', 'GOROOT' => $this->tools('go')],
             ],
             'main.wasm',
         );
 
         return ['program' => base64_encode($program)];
-    }
-
-    /** Go writes the name of the package above what is wrong. */
-    protected function clean(string $text, string $folder): string
-    {
-        return preg_replace(['/^# .*\R/m', '/^\.[\\\\\/]/m'], '', parent::clean($text, $folder));
     }
 }

@@ -1,13 +1,16 @@
 // limit runs a compiler with a limit on the memory of all its processes together, so that no code can
 // fill the memory of this computer while it is compiled. They all end when this program ends.
 //
-//	limit <megabytes> <program> [arguments]
+//	limit <megabytes> <program> [arguments] [+ <program> [arguments]]...
+//
+// After a "+" comes what to run next, if all went well.
 package main
 
 import (
 	"fmt"
 	"os"
 	"os/exec"
+	"slices"
 	"strconv"
 	"syscall"
 	"unsafe"
@@ -53,12 +56,20 @@ func main() {
 		check(err)
 	}
 
-	command := exec.Command(os.Args[2], os.Args[3:]...)
-	command.Stdout, command.Stderr = os.Stdout, os.Stderr
-	if err := command.Run(); command.ProcessState != nil {
-		os.Exit(command.ProcessState.ExitCode())
-	} else {
-		check(err)
+	for rest := os.Args[2:]; len(rest) > 0; {
+		line := rest
+		if end := slices.Index(rest, "+"); end >= 0 {
+			line, rest = rest[:end], rest[end+1:]
+		} else {
+			rest = nil
+		}
+		command := exec.Command(line[0], line[1:]...)
+		command.Stdout, command.Stderr = os.Stdout, os.Stderr
+		if err := command.Run(); command.ProcessState == nil {
+			check(err)
+		} else if code := command.ProcessState.ExitCode(); code != 0 {
+			os.Exit(code)
+		}
 	}
 }
 

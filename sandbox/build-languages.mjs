@@ -81,19 +81,44 @@ const steps = {
         writeFileSync(join(tools, 'cpp/standard.pch'), header);
     },
 
-    /** Keeps the compilers of the languages below from filling the memory of this computer. */
-    async limit() {
-        const go = join(tools, 'go');
+    /**
+     * limit.exe keeps the compilers that run on this computer from filling its memory. And the library of Go is compiled here once,
+     * so that GoSandbox needs only the compiler and the linker: "go build" would keep all that it makes in a cache that only grows.
+     */
+    async go() {
+        const root = join(tools, 'go');
+        const go = join(root, 'bin/go.exe');
+        const cache = make(join(tools, 'go-cache'));
         const env = {
             ...process.env,
-            GOROOT: go,
-            GOCACHE: join(tools, 'go-cache'),
+            GOROOT: root,
+            GOCACHE: cache,
             GOPATH: join(tools, 'go-path'),
             GOTOOLCHAIN: 'local',
             GOENV: 'off',
-            GO111MODULE: 'off',
+            GOFLAGS: '',
+            CGO_ENABLED: '0',
         };
-        run(join(go, 'bin/go.exe'), ['build', '-ldflags=-s -w', '-o', join(tools, 'limit.exe'), join(here, 'limit/main.go')], { env });
+        run(go, ['build', '-ldflags=-s -w', '-o', join(tools, 'limit.exe'), join(here, 'limit/main.go')], { env });
+
+        const folder = make(join(tools, 'go-library'));
+        const packages = execFileSync(go, ['list', '-export', '-trimpath', '-f', '{{if .Export}}{{.ImportPath}} {{.Export}}{{end}}', 'std'], {
+            env: { ...env, GOOS: 'wasip1', GOARCH: 'wasm' },
+        });
+        const lines = packages
+            .toString()
+            .trim()
+            .split(/\r?\n/)
+            .map((line) => {
+                const [name, file] = [line.slice(0, line.indexOf(' ')), line.slice(line.indexOf(' ') + 1)];
+                const copy = join(folder, `${name.replaceAll('/', '.')}.a`);
+                copyFileSync(file, copy);
+                return `packagefile ${name}=${copy.replaceAll('\\', '/')}`;
+            });
+        writeFileSync(join(folder, 'link.txt'), lines.join('\n'));
+        // What a program may import
+        writeFileSync(join(folder, 'compile.txt'), lines.filter((line) => !/^packagefile ([^=]*\/)?(internal|vendor)[/=]/.test(line)).join('\n'));
+        rmSync(cache, { recursive: true, force: true });
     },
 
     async java() {
