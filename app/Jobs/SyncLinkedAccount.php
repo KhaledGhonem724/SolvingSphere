@@ -3,14 +3,16 @@
 namespace App\Jobs;
 
 use App\Models\LinkedAccount;
+use App\Services\Sources\ProfileReader;
 use App\Services\Sources\SolveSync;
 use App\Services\Sources\UnknownAccount;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
+use Illuminate\Http\Client\HttpClientException;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
-/** Reads what a user solved on another site, after they ask for it. */
+/** Reads what a user solved on another site and their numbers there, after they ask for it. */
 class SyncLinkedAccount implements ShouldQueue
 {
     use Queueable;
@@ -24,24 +26,35 @@ class SyncLinkedAccount implements ShouldQueue
     /** The name is kept too: a change after this was queued has a job of its own. */
     public function __construct(public LinkedAccount $account, public string $handle) {}
 
-    public function handle(SolveSync $sync): void
+    public function handle(SolveSync $sync, ProfileReader $profiles): void
     {
         if ($this->account->handle !== $this->handle) {
             return;
         }
 
         try {
-            $complete = $sync->run($this->account);
+            $lists = in_array($this->account->website, LinkedAccount::LISTS_SOLVED, true);
+            if ($lists && ! $sync->run($this->account)) {
+                $this->account->save();
+                self::dispatch($this->account, $this->handle);
+
+                return;
+            }
+
+            try {
+                $this->account->profile = $profiles->read($this->account);
+            } catch (HttpClientException $e) {
+                // The solved problems were read: that is worth keeping, with the numbers of the last time
+                throw_unless($lists, $e);
+                Log::warning('Reading a profile failed', ['website' => $this->account->website, 'error' => $e->getMessage()]);
+            }
         } catch (UnknownAccount) {
             $this->account->update(['status' => 'failed', 'error' => 'There is no user with this name there.']);
 
             return;
         }
 
-        $this->account->fill($complete ? ['status' => 'done', 'error' => null, 'synced_at' => now()] : [])->save();
-        if (! $complete) {
-            self::dispatch($this->account, $this->handle);
-        }
+        $this->account->update(['status' => 'done', 'error' => null, 'synced_at' => now()]);
     }
 
     public function failed(?Throwable $e): void

@@ -56,7 +56,7 @@ class SourceController extends Controller
             'filters' => $filters,
             'websites' => ProblemCatalog::SEARCHABLE,
             'tags' => fn () => $catalog->tags($website),
-            'accounts' => fn () => $this->accounts($user),
+            'accounts' => fn () => LinkedAccount::overview($user),
         ]);
     }
 
@@ -98,7 +98,7 @@ class SourceController extends Controller
         $account = LinkedAccount::firstOrNew(['user_id' => $request->user()->user_handle, 'website' => $data['website']]);
         if ($account->exists && $account->handle !== $data['handle']) {
             $account->solves()->delete();
-            $account->fill(['cursor' => 0, 'synced_at' => null]);
+            $account->fill(['cursor' => 0, 'synced_at' => null, 'profile' => null]);
         } elseif ($account->status === 'waiting' && $account->updated_at?->gt(now()->subMinutes(10))) {
             return back();
         }
@@ -116,18 +116,5 @@ class SourceController extends Controller
         $account->delete();
 
         return back()->with('success', 'Account removed.');
-    }
-
-    private function accounts(string $user): array
-    {
-        $linked = LinkedAccount::where('user_id', $user)->get()->keyBy('website');
-
-        return array_map(function ($website) use ($linked) {
-            $account = $linked->get($website);
-
-            return ['website' => $website] + ($account
-                ? $account->only(['handle', 'status', 'error', 'synced_at']) + ['solved' => $account->solves()->count()]
-                : ['handle' => null, 'status' => null, 'error' => null, 'synced_at' => null, 'solved' => 0]);
-        }, array_keys(LinkedAccount::HANDLES));
     }
 }

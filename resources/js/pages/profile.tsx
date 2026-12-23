@@ -3,6 +3,7 @@ import { Head, usePage } from '@inertiajs/react';
 import { Check, Flame, Github, Layers, Linkedin, Lock, Swords, Trophy, User as UserIcon, Users } from 'lucide-react';
 
 import HackerEarthConnection from '@/components/HackerEarthConnection';
+import { type Account, LinkedAccounts } from '@/components/linked-accounts';
 import { type Skill, SkillMap } from '@/components/skill-map';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -38,6 +39,7 @@ interface ProfileProps {
         progress: number;
     }>;
     skills: Skill[];
+    accounts: Account[];
     socialLinks: {
         linkedin?: string;
         github?: string;
@@ -54,7 +56,7 @@ interface ProfileProps {
     } | null;
 }
 
-export default function Profile({ statistics, badges, skills, socialLinks, hackerEarthData }: ProfileProps) {
+export default function Profile({ statistics, badges, skills, accounts, socialLinks, hackerEarthData }: ProfileProps) {
     const user = usePage().props.auth.user;
     const tiles = [
         { label: t('Solved Problems'), value: statistics.solved_problems, note: t('Passed the sample tests'), icon: Check, color: 'text-green-500' },
@@ -192,6 +194,8 @@ export default function Profile({ statistics, badges, skills, socialLinks, hacke
                             <SkillMap skills={skills} />
                         </CardContent>
                     </Card>
+
+                    <LinkedAccounts accounts={accounts} wide />
 
                     {/* Badges section */}
                     <Card>

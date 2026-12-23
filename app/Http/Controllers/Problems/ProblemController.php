@@ -224,7 +224,9 @@ class ProblemController extends Controller
         $external = $problem->external;
         $elsewhere = $external && $user ? $external->solves()->where('user_id', $user->user_handle)->first() : null;
 
-        $account = $external && $user ? LinkedAccount::firstWhere(['user_id' => $user->user_handle, 'website' => $external->website]) : null;
+        // Its sync can show that this problem was solved
+        $canSync = in_array($external?->website, LinkedAccount::LISTS_SOLVED, true);
+        $account = $canSync && $user ? LinkedAccount::firstWhere(['user_id' => $user->user_handle, 'website' => $external->website]) : null;
 
         return Inertia::render('problems/Show', [
             'problem' => $problem,
@@ -240,7 +242,7 @@ class ProblemController extends Controller
                 'rating' => $external->rating,
                 'solved' => (bool) $elsewhere,
                 'verified' => (bool) $elsewhere?->verified,
-                'canSync' => isset(LinkedAccount::HANDLES[$external->website]),
+                'canSync' => $canSync,
                 'submitUrl' => $external->submitUrl(),
                 'account' => $account?->only(['handle', 'status']),
             ] : null,

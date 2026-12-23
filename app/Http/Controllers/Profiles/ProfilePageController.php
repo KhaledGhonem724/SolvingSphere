@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Profiles;
 
 use App\Http\Controllers\Controller;
 use App\Models\Badge;
+use App\Models\LinkedAccount;
 use App\Services\SkillMap;
 use App\Services\UserStats;
 use Illuminate\Http\Request;
@@ -34,6 +35,7 @@ class ProfilePageController extends Controller
             ],
             'skills' => $skills->for($user),
             'badges' => $badges,
+            'accounts' => fn () => LinkedAccount::overview($user->user_handle),
             'socialLinks' => [
                 'linkedin' => $user->linkedin_url,
                 'github' => $user->github_url,

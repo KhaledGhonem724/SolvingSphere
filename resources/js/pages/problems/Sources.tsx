@@ -1,5 +1,6 @@
 import DifficultyBadge from '@/components/arena/difficulty-badge';
 import { InputField, SelectField } from '@/components/field';
+import { type Account, LinkedAccounts } from '@/components/linked-accounts';
 import { Pagination } from '@/components/pagination';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -7,12 +8,11 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import AppLayout from '@/layouts/app-layout';
 import { activeFilters } from '@/lib/filters';
-import { t, timeAgo } from '@/lib/i18n';
-import { cn } from '@/lib/utils';
+import { t } from '@/lib/i18n';
 import { type Paginated } from '@/types';
-import { Head, Link, router, useForm, usePoll } from '@inertiajs/react';
-import { Check, ExternalLink, Plus, RefreshCw, Search } from 'lucide-react';
-import { type FormEvent, useEffect, useState } from 'react';
+import { Head, Link, router, useForm } from '@inertiajs/react';
+import { Check, ExternalLink, Plus, Search } from 'lucide-react';
+import { type FormEvent, useState } from 'react';
 
 interface ExternalProblem {
     id: number;
@@ -25,15 +25,6 @@ interface ExternalProblem {
     /** Set when it has a page here */
     handle: string | null;
     solved: boolean;
-}
-
-interface Account {
-    website: string;
-    handle: string | null;
-    status: 'waiting' | 'done' | 'failed' | null;
-    error: string | null;
-    synced_at: string | null;
-    solved: number;
 }
 
 type Filters = { website: string; title: string; difficulty: string; tag: string; state: string };
@@ -180,7 +171,7 @@ export default function Sources({ problems, filters: applied, websites, tags, ac
 
                 <div className="grid min-w-0 grid-cols-1 gap-4">
                     <AddByLink />
-                    <Accounts accounts={accounts} />
+                    <LinkedAccounts accounts={accounts} />
                 </div>
             </div>
         </AppLayout>
@@ -272,87 +263,5 @@ function AddByLink() {
                 </form>
             </CardContent>
         </Card>
-    );
-}
-
-function Accounts({ accounts }: { accounts: Account[] }) {
-    const waiting = accounts.some((account) => account.status === 'waiting');
-    const { start, stop } = usePoll(3000, { only: ['accounts', 'problems'] }, { autoStart: false });
-
-    useEffect(() => {
-        if (waiting) start();
-        return stop;
-        // The functions are new on every render
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [waiting]);
-
-    return (
-        <Card className="gap-3">
-            <CardHeader>
-                <CardTitle>{t('Your accounts')}</CardTitle>
-                <p className="text-muted-foreground text-sm">
-                    {t(
-                        'Write your user name there, and the problems you solved are marked here. No password is needed, and this does not change your score.',
-                    )}
-                </p>
-            </CardHeader>
-            <CardContent className="grid gap-5">
-                {accounts.map((account) => (
-                    <AccountForm key={account.website} account={account} />
-                ))}
-            </CardContent>
-        </Card>
-    );
-}
-
-function AccountForm({ account }: { account: Account }) {
-    const { data, setData, post, processing, errors } = useForm({ website: account.website, handle: account.handle ?? '' });
-    const waiting = account.status === 'waiting';
-    const same = account.handle !== null && data.handle === account.handle;
-
-    const submit = (e: FormEvent) => {
-        e.preventDefault();
-        post('/sources/accounts', { preserveScroll: true, preserveState: true });
-    };
-
-    return (
-        <form onSubmit={submit} className="grid gap-2">
-            <InputField
-                label={t('User name on {site}', { site: account.website })}
-                dir="ltr"
-                required
-                maxLength={50}
-                autoComplete="off"
-                value={data.handle}
-                error={errors.handle}
-                onChange={(e) => setData('handle', e.target.value)}
-            />
-            <div className="flex flex-wrap gap-2">
-                <Button type="submit" size="sm" variant="secondary" disabled={processing || (waiting && same)}>
-                    {same && <RefreshCw className={cn(waiting && 'animate-spin')} />}
-                    {same ? t('Read again') : t('Link the account')}
-                </Button>
-                {account.handle && (
-                    <Button
-                        type="button"
-                        size="sm"
-                        variant="ghost"
-                        onClick={() =>
-                            router.delete(`/sources/accounts/${account.website}`, { preserveScroll: true, onSuccess: () => setData('handle', '') })
-                        }
-                    >
-                        {t('Remove')}
-                    </Button>
-                )}
-            </div>
-            {account.status && (
-                <p role="status" className={cn('text-xs', account.status === 'failed' ? 'text-destructive' : 'text-muted-foreground')}>
-                    {waiting && t('Reading your solved problems…')}
-                    {account.status === 'failed' && account.error && t(account.error)}
-                    {account.status === 'done' && t('Solved problems found: {n}', { n: account.solved })}
-                    {account.status === 'done' && account.synced_at && <> · {timeAgo(account.synced_at)}</>}
-                </p>
-            )}
-        </form>
     );
 }
