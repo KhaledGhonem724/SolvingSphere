@@ -5,10 +5,12 @@ namespace App\Http\Controllers\Kids;
 use App\Http\Controllers\Controller;
 use App\Models\Child;
 use App\Services\KidsLevels;
+use App\Services\KidsRewards;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 
@@ -66,11 +68,42 @@ class KidsController extends Controller
         return to_route('kids.login');
     }
 
-    public function home(KidsLevels $levels)
+    public function home(KidsLevels $levels, KidsRewards $rewards)
     {
         $child = $this->child();
 
-        return Inertia::render('kids/Home', ['child' => $this->shown($child), 'levels' => $levels->map($child)]);
+        return Inertia::render('kids/Home', ['child' => $this->shown($child), 'levels' => $levels->map($child), 'streak' => $rewards->streak($child)]);
+    }
+
+    /** The child's own page */
+    public function me(KidsLevels $levels, KidsRewards $rewards)
+    {
+        $child = $this->child();
+
+        return Inertia::render('kids/Me', [
+            'child' => $this->shown($child),
+            'streak' => $rewards->streak($child),
+            'badges' => $rewards->badges($child),
+            'most' => 3 * count($levels->all()),
+            'avatars' => Child::AVATARS,
+            'hats' => KidsRewards::HATS,
+            'themes' => KidsRewards::THEMES,
+        ]);
+    }
+
+    public function dress(Request $request, KidsRewards $rewards)
+    {
+        $child = $this->child();
+        $earned = $rewards->earned($child);
+        $open = fn (array $things) => Rule::in(array_keys(array_filter($things, fn ($badge) => $badge === null || in_array($badge, $earned, true))));
+
+        $child->update($request->validate([
+            'avatar' => ['sometimes', 'required', Rule::in(Child::AVATARS)],
+            'hat' => ['sometimes', 'nullable', $open(KidsRewards::HATS)],
+            'theme' => ['sometimes', 'required', $open(KidsRewards::THEMES)],
+        ]));
+
+        return back();
     }
 
     public function play(string $level, KidsLevels $levels)
@@ -92,23 +125,28 @@ class KidsController extends Controller
             'next' => $world[$number + 1]['id'] ?? null,
             'stars' => $place['stars'],
             'blocks' => $child->progress()->firstWhere('level', $level)?->blocks,
+            // What the last answer brought
+            'earned' => session('earned', []),
+            'newDay' => session('newDay', false),
         ]);
     }
 
     /** The game runs in the browser and tells its result. Nothing depends on it except the child's own stars. */
-    public function solve(Request $request, string $level, KidsLevels $levels)
+    public function solve(Request $request, string $level, KidsLevels $levels, KidsRewards $rewards)
     {
         $child = $this->child();
         $place = collect($levels->map($child))->firstWhere('id', $level) ?? abort(404);
         abort_unless($place['open'], 403);
         $data = $request->validate(['stars' => 'required|integer|between:1,3', 'blocks' => ['nullable', 'json', 'max:20000']]);
 
+        $before = $rewards->earned($child);
         $child->progress()->updateOrCreate(['level' => $level], [
             'stars' => max($data['stars'], $place['stars']),
             'blocks' => isset($data['blocks']) ? json_decode($data['blocks'], true) : null,
         ]);
+        $newDay = $rewards->playedToday($child);
 
-        return back();
+        return back()->with(['earned' => array_values(array_diff($rewards->earned($child), $before)), 'newDay' => $newDay]);
     }
 
     private function child(): Child
@@ -118,7 +156,10 @@ class KidsController extends Controller
 
     private function shown(Child $child): array
     {
-        return $child->only(['nickname', 'avatar']) + ['stars' => (int) $child->progress()->sum('stars')];
+        return $child->only(['nickname', 'avatar', 'hat', 'theme']) + [
+            'stars' => (int) $child->progress()->sum('stars'),
+            'streak' => app(KidsRewards::class)->streak($child)['current'],
+        ];
     }
 
     /** Arabic keyboards write ٠١٢٣ */

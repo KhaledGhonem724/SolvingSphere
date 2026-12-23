@@ -115,6 +115,11 @@ export default function BlocksCore({ level, saved, lit, onChange }: BlocksProps)
         define(level);
         const dark = document.documentElement.classList.contains('dark');
         const narrow = box.current!.clientWidth < 520;
+        // On touch screens they are as wide as a finger, but children move the blocks and not the bars
+        Blockly.Scrollbar.scrollbarThickness = 8;
+        // A block dropped near another one joins it: small fingers are not exact
+        Blockly.config.snapRadius = 72;
+        Blockly.config.connectingSnapRadius = 96;
         const ws = Blockly.inject(box.current!, {
             rtl: isRtl,
             renderer: 'zelos',
@@ -129,7 +134,7 @@ export default function BlocksCore({ level, saved, lit, onChange }: BlocksProps)
             horizontalLayout: narrow,
             toolboxPosition: narrow ? 'end' : 'start',
             move: { scrollbars: true, drag: true, wheel: true },
-            zoom: { startScale: narrow ? 0.75 : 0.95, controls: false, pinch: true, minScale: 0.5, maxScale: 1.3 },
+            zoom: { startScale: narrow ? 0.9 : 0.95, controls: false, pinch: true, minScale: 0.5, maxScale: 1.3 },
             theme: new Blockly.Theme(
                 `kids-${dark}`,
                 {},

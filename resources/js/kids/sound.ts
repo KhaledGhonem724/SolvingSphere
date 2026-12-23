@@ -10,7 +10,7 @@ export const setSound = (on: boolean) => {
     if (!on) window.speechSynthesis?.cancel();
 };
 
-const TUNES = { step: [440], win: [523, 659, 784, 1047], wrong: [220, 175] };
+const TUNES = { step: [440], win: [523, 659, 784, 1047], wrong: [220, 175], hop: [392, 587], badge: [659, 784, 988, 1319, 1568] };
 
 /** Short tones made by the browser, so there are no sound files. */
 export function play(tune: keyof typeof TUNES) {

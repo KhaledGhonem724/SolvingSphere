@@ -2,6 +2,8 @@
 
 use App\Models\Child;
 use App\Models\User;
+use App\Services\KidsLevels;
+use App\Services\KidsRewards;
 use Illuminate\Support\Facades\Process;
 use Inertia\Testing\AssertableInertia as Page;
 
@@ -144,9 +146,68 @@ test('levels open one after the other and keep the best stars', function () {
     expect($this->child->fresh()->last_played_at)->not->toBeNull();
 });
 
+test('a streak forgives one missed day and ends after two', function () {
+    $play = function (string $day) {
+        $this->travelTo($day.' 12:00');
+        ($this->enter)();
+        $this->post('/kids/play/maze-1', ['stars' => 1])->assertSessionHasNoErrors();
+    };
+    $streak = fn () => app(KidsRewards::class)->streak($this->child);
+    expect($streak())->current->toBe(0)->today->toBeFalse()->week->toHaveCount(7);
+
+    $play('2027-03-01');
+    $play('2027-03-01');
+    expect($streak())->current->toBe(1)->today->toBeTrue();
+    $play('2027-03-02');
+    $play('2027-03-04');
+    expect($streak())->current->toBe(3)->total->toBe(3)
+        ->and(array_column($streak()['week'], 'played'))->toBe([false, false, false, true, true, false, true]);
+
+    $this->travelTo('2027-03-06 23:00');
+    expect($streak())->current->toBe(3)->today->toBeFalse();
+    $this->travelTo('2027-03-07 01:00');
+    expect($streak())->current->toBe(0)->longest->toBe(3);
+    $play('2027-03-07');
+    expect($streak())->current->toBe(1)->longest->toBe(3)
+        ->and(app(KidsRewards::class)->earned($this->child))->toContain('streak-3');
+});
+
+test('solving gives badges once, and tells which are new', function () {
+    ($this->enter)();
+    $this->from('/kids/play/maze-1')->post('/kids/play/maze-1', ['stars' => 3])->assertSessionHas('earned', ['first', 'three'])->assertSessionHas('newDay', true);
+    $this->get('/kids/play/maze-1')->assertInertia(fn (Page $page) => $page->where('earned', ['first', 'three'])->where('newDay', true)->where('child.streak', 1));
+    $this->post('/kids/play/maze-1', ['stars' => 3])->assertSessionHas('earned', [])->assertSessionHas('newDay', false);
+
+    foreach (app(KidsLevels::class)->all() as $level) {
+        $this->child->progress()->updateOrCreate(['level' => $level['id']], ['stars' => 3]);
+    }
+    expect(app(KidsRewards::class)->earned($this->child))->toHaveCount(11)->toContain('all', 'maze', 'draw', 'order', 'repeat', 'if')->not->toContain('streak-3');
+});
+
+test('a child wears only what was opened', function () {
+    ($this->enter)();
+    $this->put('/kids/me', ['hat' => 'crown'])->assertSessionHasErrors('hat');
+    $this->put('/kids/me', ['theme' => 'space'])->assertSessionHasErrors('theme');
+    $this->put('/kids/me', ['avatar' => 'dragon'])->assertSessionHasErrors('avatar');
+    $this->put('/kids/me', ['theme' => 'candy', 'avatar' => 'owl', 'nickname' => 'Other', 'pin' => '000000'])->assertSessionHasNoErrors();
+    $this->child->progress()->create(['level' => 'maze-1', 'stars' => 1]);
+    $this->put('/kids/me', ['hat' => 'cap'])->assertSessionHasNoErrors();
+
+    expect($this->child->fresh())->hat->toBe('cap')->theme->toBe('candy')->avatar->toBe('owl')->nickname->toBe('Star')->pin->toBe($this->child->pin);
+    $this->get('/kids/me')->assertInertia(fn (Page $page) => $page->component('kids/Me')->has('badges', 14)->where('child.hat', 'cap')->missing('child.player_number'));
+    $this->put('/kids/me', ['hat' => null]);
+    expect($this->child->fresh()->hat)->toBeNull();
+});
+
+test('every reward opens with a badge that exists', function () {
+    $badges = array_column(app(KidsRewards::class)->badges($this->child), 'id');
+    expect(array_diff(array_filter([...KidsRewards::HATS, ...KidsRewards::THEMES]), $badges))->toBe([]);
+});
+
 test('a child account goes when its parent does', function () {
     $this->child->progress()->create(['level' => 'maze-1', 'stars' => 2]);
+    app(KidsRewards::class)->playedToday($this->child);
     $this->parent->delete();
 
-    $this->assertDatabaseCount('children', 0)->assertDatabaseCount('child_progress', 0);
+    $this->assertDatabaseCount('children', 0)->assertDatabaseCount('child_progress', 0)->assertDatabaseCount('child_days', 0);
 });

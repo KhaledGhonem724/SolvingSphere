@@ -6,7 +6,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { AVATARS, WORLDS } from '@/kids/avatars';
 import AppLayout from '@/layouts/app-layout';
-import { t, timeAgo } from '@/lib/i18n';
+import { formatDays, t, timeAgo } from '@/lib/i18n';
 import { Head, router, useForm } from '@inertiajs/react';
 import { Pencil, Play, Plus, Star, Trash2 } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
@@ -18,6 +18,8 @@ interface Child {
     player_number: string;
     last_played_at: string | null;
     stars: number;
+    streak: number;
+    badges: number;
     worlds: Array<{ world: keyof typeof WORLDS; solved: number; total: number }>;
 }
 
@@ -73,10 +75,15 @@ export default function Parents({ children, avatars, limit }: ParentsProps) {
                             </li>
                             <li>
                                 {t(
-                                    'We keep only a nickname, a cartoon, the stars, the blocks of the answers and the time of the last game. No name, age, email or photo.',
+                                    'We keep only a nickname, a cartoon and its look, the stars, the blocks of the answers and the days of play. No name, age, email or photo.',
                                 )}
                             </li>
                             <li>{t('Only you see how your child is doing.')}</li>
+                            <li>
+                                {t(
+                                    'Badges and streaks are there for fun: one missed day does not end a streak, badges are never lost, and we send no reminders.',
+                                )}
+                            </li>
                             <li>
                                 {t(
                                     'When a child leaves the games, the browser shows the site as any visitor sees it. For the rest of the internet, use the parental controls of the device.',
@@ -133,6 +140,14 @@ function ChildCard({ child, avatars }: { child: Child; avatars: string[] }) {
                         </li>
                     ))}
                 </ul>
+                <p className="flex flex-wrap gap-x-4 gap-y-1">
+                    <span>
+                        <span aria-hidden>🔥</span> {t('Streak: {days}', { days: formatDays(child.streak) })}
+                    </span>
+                    <span>
+                        <span aria-hidden>🏅</span> {t('Badges')}: {child.badges}
+                    </span>
+                </p>
                 <p className="text-muted-foreground">
                     {child.last_played_at ? t('Last played {time}', { time: timeAgo(child.last_played_at) }) : t('Has not played yet')}
                 </p>

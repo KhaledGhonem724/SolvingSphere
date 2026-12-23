@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Kids;
 use App\Http\Controllers\Controller;
 use App\Models\Child;
 use App\Services\KidsLevels;
+use App\Services\KidsRewards;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -13,14 +14,16 @@ use Inertia\Inertia;
 /** Where parents make and follow the accounts of their children. */
 class ChildController extends Controller
 {
-    public function index(Request $request, KidsLevels $levels)
+    public function index(Request $request, KidsLevels $levels, KidsRewards $rewards)
     {
         return Inertia::render('kids/Parents', [
-            'children' => Child::where('parent_id', $request->user()->user_handle)->orderBy('id')->get()->map(function (Child $child) use ($levels) {
+            'children' => Child::where('parent_id', $request->user()->user_handle)->orderBy('id')->get()->map(function (Child $child) use ($levels, $rewards) {
                 $map = collect($levels->map($child));
 
                 return $child->only(['id', 'nickname', 'avatar', 'player_number', 'last_played_at']) + [
                     'stars' => $map->sum('stars'),
+                    'streak' => $rewards->streak($child)['current'],
+                    'badges' => count($rewards->earned($child)),
                     'worlds' => array_map(fn ($world) => [
                         'world' => $world,
                         'solved' => $map->where('world', $world)->where('stars', '>', 0)->count(),

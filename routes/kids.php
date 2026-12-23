@@ -20,6 +20,8 @@ Route::prefix('kids')->name('kids.')->group(function () {
     Route::post('login', [KidsController::class, 'enter'])->name('enter');
     Route::middleware(EnsureChild::class)->group(function () {
         Route::get('/', [KidsController::class, 'home'])->name('home');
+        Route::get('me', [KidsController::class, 'me'])->name('me');
+        Route::put('me', [KidsController::class, 'dress'])->name('dress');
         Route::post('leave', [KidsController::class, 'leave'])->name('leave');
         Route::get('play/{level}', [KidsController::class, 'play'])->name('play');
         Route::post('play/{level}', [KidsController::class, 'solve'])->name('solve');

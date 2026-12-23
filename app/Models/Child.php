@@ -20,7 +20,7 @@ class Child extends Authenticatable
     /** Children are not remembered on a device after they leave. */
     protected $rememberTokenName = '';
 
-    protected $fillable = ['parent_id', 'player_number', 'pin', 'nickname', 'avatar', 'last_played_at'];
+    protected $fillable = ['parent_id', 'player_number', 'pin', 'nickname', 'avatar', 'hat', 'theme', 'last_played_at'];
 
     protected $hidden = ['pin', 'parent_id'];
 

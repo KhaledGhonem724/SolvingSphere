@@ -8,7 +8,12 @@ export function MazeStage({ level, frame }: { level: Level; frame: MazeFrame }) 
     const map = level.map!;
 
     return (
-        <svg viewBox={`-4 -4 ${map[0].length * CELL + 8} ${map.length * CELL + 8}`} className="max-h-80 w-full" role="img" aria-label={t('The maze')}>
+        <svg
+            viewBox={`-4 -4 ${map[0].length * CELL + 8} ${map.length * CELL + 8}`}
+            className="beside:max-h-[min(20rem,calc(50svh-5rem))] max-h-[24svh] w-full"
+            role="img"
+            aria-label={t('The maze')}
+        >
             {map.flatMap((row, y) =>
                 row.split('').map((cell, x) => (
                     <g key={`${x}-${y}`} transform={`translate(${x * CELL} ${y * CELL})`}>
@@ -55,7 +60,7 @@ export function DrawStage({ level, lines, frame }: { level: Level; lines: Line[]
     return (
         <svg
             viewBox={`${left} ${top} ${Math.max(...xs) + 40 - left} ${Math.max(...ys) + 40 - top}`}
-            className="max-h-80 w-full"
+            className="beside:max-h-[min(20rem,calc(50svh-5rem))] max-h-[24svh] w-full"
             role="img"
             aria-label={t('The drawing')}
         >
@@ -81,12 +86,15 @@ export function OrderStage({ level, given, right }: { level: Level; given: strin
     const steps = new Map(level.steps!.map((step) => [step.id, step]));
 
     return (
-        <ol className="grid gap-2 p-2">
+        <ol className="grid gap-1 sm:gap-2 sm:p-2">
             {level.steps!.map((_, i) => {
                 const step = steps.get(given[i]);
                 const mark = !step || right === null ? '' : i < right ? '✅' : i === right ? '❌' : '';
                 return (
-                    <li key={i} className="flex min-h-12 items-center gap-3 rounded-xl border-2 border-dashed px-3 py-2 text-lg">
+                    <li
+                        key={i}
+                        className="flex min-h-9 items-center gap-3 rounded-xl border-2 border-dashed px-3 text-base sm:min-h-12 sm:py-2 sm:text-lg"
+                    >
                         <span className="text-muted-foreground w-5 text-center font-semibold">{i + 1}</span>
                         {step && (
                             <>
