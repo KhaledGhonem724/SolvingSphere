@@ -60,10 +60,11 @@ class HandleInertiaRequests extends Middleware
                 'warning' => $request->session()->get('warning'),
                 'error' => $request->session()->get('error'),
             ],
-            'ziggy' => fn (): array => [
+            // The browser has the routes from the first page, and they are 20 KB
+            ...($request->inertia() ? [] : ['ziggy' => fn (): array => [
                 ...(new Ziggy)->toArray(),
                 'location' => $request->url(),
-            ],
+            ]]),
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
         ];
     }

@@ -17,7 +17,8 @@ export function NavMain({ groups }: { groups: NavGroup[] }) {
                             return (
                                 <SidebarMenuItem key={item.href}>
                                     <SidebarMenuButton asChild isActive={active} tooltip={{ children: t(item.title) }}>
-                                        <Link href={item.href} aria-current={active ? 'page' : undefined}>
+                                        {/* Asked for while the pointer is on it, and kept only for the click */}
+                                        <Link href={item.href} prefetch cacheFor="3s" aria-current={active ? 'page' : undefined}>
                                             {item.icon && <item.icon />}
                                             <span>{t(item.title)}</span>
                                         </Link>
