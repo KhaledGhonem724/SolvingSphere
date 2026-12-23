@@ -1,5 +1,5 @@
 import { type NavGroup } from '@/types';
-import { BookOpen, Code, FileText, Home, ListChecks, ListTree, MessagesSquare, Route, Swords, User, Users } from 'lucide-react';
+import { BookOpen, Code, FileText, Globe, Home, ListChecks, ListTree, MessagesSquare, Route, Swords, User, Users } from 'lucide-react';
 
 /** The sidebar, also offered by the search box. */
 export const navGroups: NavGroup[] = [
@@ -8,6 +8,7 @@ export const navGroups: NavGroup[] = [
         title: 'Solve',
         items: [
             { title: 'Problems', href: '/problems', icon: Code },
+            { title: 'Other sites', href: '/sources', icon: Globe },
             { title: 'Prompt Arena', href: '/arena', icon: Swords },
             { title: 'Submissions', href: '/submissions', icon: ListChecks },
         ],

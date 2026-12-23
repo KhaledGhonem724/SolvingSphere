@@ -4,9 +4,11 @@ use App\Models\Problem;
 use App\Models\Role;
 use App\Models\User;
 use App\Services\HackerEarthImporter;
+use App\Services\Sources\ProblemCatalog;
 use Database\Seeders\BadgeSeeder;
 use Database\Seeders\RoleAndAuthoritySeeder;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Schedule;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Sleep;
 use Illuminate\Validation\Rules\Password;
@@ -79,3 +81,19 @@ Artisan::command('app:fetch-difficulties', function (HackerEarthImporter $import
 
     $this->info("{$found} of {$problems->count()} problems now have a difficulty.");
 })->purpose('Ask HackerEarth for the difficulty of the problems that have none');
+
+Artisan::command('app:refresh-sources', function (ProblemCatalog $catalog) {
+    $failed = 0;
+    foreach (ProblemCatalog::SEARCHABLE as $website) {
+        try {
+            $this->info("{$website}: {$catalog->refresh($website)} problems.");
+        } catch (Exception $e) {
+            $this->error("{$website} could not be read: {$e->getMessage()}");
+            $failed = 1;
+        }
+    }
+
+    return $failed;
+})->purpose('Read the names and links of the problems on Codeforces and AtCoder');
+
+Schedule::command('app:refresh-sources')->weekly();

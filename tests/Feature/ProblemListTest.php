@@ -37,5 +37,5 @@ test('a missing problem is not found and guests cannot add or submit', function 
     $this->post('/problems/create')->assertRedirect('/login');
     $this->post("/problems/{$handle}/submissions/create")->assertRedirect('/login');
 
-    $this->actingAs(User::factory()->create())->get('/problems/create')->assertOk();
+    $this->actingAs(User::factory()->create())->get('/problems/create')->assertRedirect('/sources');
 });

@@ -32,8 +32,8 @@ class ProblemWriter
         if (! $problem->exists) {
             $problem->fill([
                 'problem_handle' => $this->handle(trim($data['title'])),
-                'website' => Problem::OWN_SITE,
-                'link' => '', 'timelimit' => '', 'memorylimit' => '', 'notes' => '',
+                'website' => $problem->website ?? Problem::OWN_SITE,
+                'link' => $problem->link ?? '', 'timelimit' => '', 'memorylimit' => '', 'notes' => '',
                 'type' => $data['type'],
             ]);
         }

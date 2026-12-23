@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Problem extends Model
 {
@@ -23,6 +24,9 @@ class Problem extends Model
 
     /** Written on this site, not brought from another one. */
     public const OWN_SITE = 'SolvingSphere';
+
+    /** Its problems are free to use (MIT), with our own words and solutions. They are kept and edited like ours. */
+    public const EXERCISM = 'Exercism';
 
     /** code: write a program. fix: repair one. output: say what it prints. choice: pick answers. sql: write a query. */
     public const TYPES = ['code', 'fix', 'output', 'choice', 'sql'];
@@ -60,6 +64,12 @@ class Problem extends Model
         return $this->hasMany(Solution::class, 'problem_id'); 
     }
 
+    /** Where it is on another site, when it is read and solved there. */
+    public function external(): HasOne
+    {
+        return $this->hasOne(ExternalProblem::class);
+    }
+
     /**
      * Sample tests the judge can run. Older problems hold free text instead and have none.
      *
@@ -87,7 +97,7 @@ class Problem extends Model
 
     public function isOwn(): bool
     {
-        return $this->website === self::OWN_SITE;
+        return in_array($this->website, [self::OWN_SITE, self::EXERCISM], true);
     }
 
     public function canBeJudged(): bool

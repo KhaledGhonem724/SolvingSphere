@@ -10,10 +10,13 @@ use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 
 use App\Services\HackerEarthImporter;
+use App\Services\Sources\ProblemCatalog;
 use App\Support\HtmlSanitizer;
 use App\Support\Like;
 use App\Support\Markdown;
 
+use App\Models\LinkedAccount;
+use App\Models\ExternalProblem;
 use App\Models\Problem;
 use App\Models\ProblemReview;
 use App\Models\Tag;
@@ -68,10 +71,12 @@ class ProblemController extends Controller
             $mine = fn ($query) => $query->where('owner_id', $user->user_handle);
             $succeeded = fn ($query) => $mine($query)->where('result', 'succeeded');
 
+            $elsewhere = fn ($query) => $query->where('user_id', $user->user_handle);
+
             match ($request->state) {
-                'solved' => $problems->whereHas('submissions', $succeeded),
+                'solved' => $problems->where(fn ($either) => $either->whereHas('submissions', $succeeded)->orWhereHas('external.solves', $elsewhere)),
                 'attempted' => $problems->whereHas('submissions', $mine)->whereDoesntHave('submissions', $succeeded),
-                'todo' => $problems->whereDoesntHave('submissions', $mine),
+                'todo' => $problems->whereDoesntHave('submissions', $mine)->whereDoesntHave('external.solves', $elsewhere),
             };
         }
 
@@ -108,10 +113,13 @@ class ProblemController extends Controller
             ->get(['problem_id', 'result'])
             ->groupBy('problem_id');
 
+        $elsewhere = ExternalProblem::whereIn('problem_id', $problems->pluck('id'))
+            ->whereHas('solves', fn ($solves) => $solves->where('user_id', $userHandle))->pluck('problem_id')->flip();
+
         return $problems
-            ->filter(fn ($problem) => $results->has($problem->id))
+            ->filter(fn ($problem) => $results->has($problem->id) || $elsewhere->has($problem->id))
             ->mapWithKeys(fn ($problem) => [$problem->problem_handle => [
-                'result' => $results[$problem->id]->contains('result', 'succeeded') ? 'solved' : 'attempted',
+                'result' => $elsewhere->has($problem->id) || $results[$problem->id]->contains('result', 'succeeded') ? 'solved' : 'attempted',
             ]])
             ->all();
     }
@@ -136,18 +144,23 @@ class ProblemController extends Controller
         );
     }
 
-    public function create()
-    {
-        return Inertia::render('problems/Create');
-    }
-
-    public function store(Request $request, HackerEarthImporter $importer)
+    /** Adds a problem from its link on another site. */
+    public function store(Request $request, HackerEarthImporter $importer, ProblemCatalog $catalog)
     {
         $url = $request->validate(['problem-url' => 'required|url'])['problem-url'];
+
+        if ($known = ProblemCatalog::parse($url)) {
+            $external = $catalog->find(...$known);
+
+            return $external
+                ? redirect()->route('problems.show', $catalog->add($external))->with('success', 'Problem added.')
+                : back()->withErrors(['problem-url' => 'This problem is not in our list of that site yet.']);
+        }
+
         $handle = HackerEarthImporter::handle($url);
 
         if ($handle === null) {
-            return back()->withErrors(['problem-url' => 'Enter the link of a HackerEarth programming problem.']);
+            return back()->withErrors(['problem-url' => 'Enter the link of a problem on one of these sites.']);
         }
 
         if (Problem::where('problem_handle', $handle)->exists()) {
@@ -206,6 +219,9 @@ class ProblemController extends Controller
             ->where('status', 'done')->where('result', 'succeeded')->exists();
         $review = $solved ? ProblemReview::firstWhere(['user_id' => $user->user_handle, 'problem_id' => $problem->id]) : null;
 
+        $external = $problem->external;
+        $elsewhere = $external && $user ? $external->solves()->where('user_id', $user->user_handle)->first() : null;
+
         return Inertia::render('problems/Show', [
             'problem' => $problem,
             'samples' => $problem->sampleTests(),
@@ -213,6 +229,14 @@ class ProblemController extends Controller
             'judgeable' => $problem->canBeJudged(),
             'languages' => $problem->languages(),
             'own' => $problem->isOwn(),
+            // Read and solved on another site
+            'external' => $external ? [
+                'id' => $external->id,
+                'rating' => $external->rating,
+                'solved' => (bool) $elsewhere,
+                'verified' => (bool) $elsewhere?->verified,
+                'canSync' => isset(LinkedAccount::HANDLES[$external->website]),
+            ] : null,
             // It would give the answer away
             'explanation' => $solved && ($problem->judge['explanation'] ?? '') !== '' ? Markdown::html($problem->judge['explanation']) : null,
             'userSubmission' => $last ? $last->only([

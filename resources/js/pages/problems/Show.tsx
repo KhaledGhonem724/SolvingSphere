@@ -11,7 +11,7 @@ import AppLayout from '@/layouts/app-layout';
 import { formatDay, t, timeAgo } from '@/lib/i18n';
 import { isQuiz, PROBLEM_TYPES, topicTags } from '@/lib/problems';
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import { ExternalLink, Pencil } from 'lucide-react';
+import { Check, ExternalLink, Pencil } from 'lucide-react';
 
 interface ShowProblemProps {
     problem: {
@@ -46,6 +46,8 @@ interface ShowProblemProps {
     languages: string[];
     /** Written on this site */
     own: boolean;
+    /** Set when it is read and solved on another site, whose list we have or whose link was added */
+    external: { id: number; rating: number | null; solved: boolean; verified: boolean; canSync: boolean } | null;
     /** Null until the user has solved the problem */
     explanation: string | null;
     userSubmission: (JudgedSubmission & { code: string; language: string }) | null;
@@ -55,7 +57,7 @@ interface ShowProblemProps {
 }
 
 export default function ShowProblem({ mySubmissions, ...props }: ShowProblemProps) {
-    const { problem, samples, judgeable, own, review } = props;
+    const { problem, samples, judgeable, own, external, review } = props;
     const { user, authorities } = usePage().props.auth;
     const canEdit = authorities.includes('manage_problems');
     const url = `/problems/${problem.problem_handle}`;
@@ -105,13 +107,27 @@ export default function ShowProblem({ mySubmissions, ...props }: ShowProblemProp
                                     >
                                         {t('Open on {site}', { site: problem.website })} <ExternalLink className="size-3.5" />
                                     </a>
-                                    <span>
-                                        {t('Time limit')}: <bdi>{problem.timelimit}</bdi>
-                                    </span>
-                                    <span>
-                                        {t('Memory limit')}: <bdi>{problem.memorylimit}</bdi>
-                                    </span>
+                                    {problem.timelimit && (
+                                        <span>
+                                            {t('Time limit')}: <bdi>{problem.timelimit}</bdi>
+                                        </span>
+                                    )}
+                                    {problem.memorylimit && (
+                                        <span>
+                                            {t('Memory limit')}: <bdi>{problem.memorylimit}</bdi>
+                                        </span>
+                                    )}
+                                    {external?.rating != null && (
+                                        <span>
+                                            {t('Rating')}: {external.rating}
+                                        </span>
+                                    )}
                                 </>
+                            )}
+                            {own && problem.link && (
+                                <a href={problem.link} target="_blank" rel="noopener noreferrer" className="hover:underline">
+                                    {t('Based on an exercise from {site}, MIT license', { site: problem.website })}
+                                </a>
                             )}
                             {user && (
                                 <Link href={`/reports/create?type=problem&id=${problem.id}`} className="hover:underline">
@@ -132,9 +148,12 @@ export default function ShowProblem({ mySubmissions, ...props }: ShowProblemProp
                                 <Html>{problem.statement}</Html>
                             ) : (
                                 <p className="text-sm leading-6">
-                                    {t('Read the statement on {site} using the link above, then write your solution here to run it on the samples.', {
-                                        site: problem.website,
-                                    })}
+                                    {judgeable
+                                        ? t(
+                                              'Read the statement on {site} using the link above, then write your solution here to run it on the samples.',
+                                              { site: problem.website },
+                                          )
+                                        : t('This problem is read and solved on {site}.', { site: problem.website })}
                                 </p>
                             )}
                             {problem.details?.code && (
@@ -190,7 +209,8 @@ export default function ShowProblem({ mySubmissions, ...props }: ShowProblemProp
                             </CardContent>
                         </Card>
                     )}
-                    {user && !judgeable && (
+                    {user && external && !judgeable && <SolveElsewhere {...external} website={problem.website} link={problem.link} />}
+                    {user && !external && !judgeable && (
                         <Card>
                             <CardContent className="text-sm">{t('This problem has no sample tests, so it cannot be judged here.')}</CardContent>
                         </Card>
@@ -278,6 +298,53 @@ function Solve({ problem, url, samples, hiddenTests, languages, own, userSubmiss
                 </Card>
             )}
         </>
+    );
+}
+
+function SolveElsewhere({
+    id,
+    solved,
+    verified,
+    canSync,
+    website,
+    link,
+}: NonNullable<ShowProblemProps['external']> & { website: string; link: string }) {
+    const mark = () => router.visit(`/sources/${id}/solve`, { method: solved ? 'delete' : 'put', preserveScroll: true });
+
+    return (
+        <Card className="gap-3">
+            <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                    {solved && <Check className="size-5 text-green-600" aria-hidden />}
+                    {solved ? t('You solved this problem') : t('Your solution')}
+                </CardTitle>
+            </CardHeader>
+            <CardContent className="grid gap-3 text-sm">
+                <p>
+                    {verified
+                        ? t('We read this from your account on {site}.', { site: website })
+                        : t('Send your solution on {site}, then mark the problem here. It does not count in your score.', { site: website })}
+                </p>
+                <div className="flex flex-wrap gap-2">
+                    <Button asChild variant={solved ? 'outline' : 'default'}>
+                        <a href={link} target="_blank" rel="noopener noreferrer">
+                            <ExternalLink />
+                            {t('Open on {site}', { site: website })}
+                        </a>
+                    </Button>
+                    {!verified && (
+                        <Button variant="outline" onClick={mark}>
+                            {solved ? t('Remove the mark') : t('I solved it')}
+                        </Button>
+                    )}
+                </div>
+                {canSync && !verified && (
+                    <Link href={`/sources?website=${website}`} className="text-muted-foreground underline">
+                        {t('Link your account and your solved problems are marked for you')}
+                    </Link>
+                )}
+            </CardContent>
+        </Card>
     );
 }
 

@@ -11,7 +11,7 @@ import { t } from '@/lib/i18n';
 import { PROBLEM_TYPES, topicTags } from '@/lib/problems';
 import { type Paginated } from '@/types';
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import { Check, CircleDashed, Pencil, Plus, Search } from 'lucide-react';
+import { Check, CircleDashed, Globe, Pencil, Plus, Search } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 
 interface Problem {
@@ -65,7 +65,7 @@ export default function ProblemsIndex({ problems, allTags, websites, filters: ap
                     <h1 className="text-2xl font-bold">{t('Problems')}</h1>
                     <div className="flex flex-wrap gap-2">
                         <Button asChild variant="outline">
-                            <Link href="/problems/create">
+                            <Link href="/sources">
                                 <Plus />
                                 {t('Add a problem')}
                             </Link>
@@ -211,7 +211,17 @@ export default function ProblemsIndex({ problems, allTags, websites, filters: ap
                     </div>
                 )}
                 {problems.data.length === 0 && (
-                    <p className="text-muted-foreground rounded-lg border p-8 text-center text-sm">{t('No problems match these filters.')}</p>
+                    <div className="text-muted-foreground grid justify-items-center gap-3 rounded-lg border p-8 text-center text-sm">
+                        <p>{t('No problems match these filters.')}</p>
+                        {user && applied.title && (
+                            <Button asChild variant="outline" size="sm">
+                                <Link href={`/sources?title=${encodeURIComponent(applied.title)}`}>
+                                    <Globe />
+                                    {t('Search other sites')}
+                                </Link>
+                            </Button>
+                        )}
+                    </div>
                 )}
                 <Pagination page={problems} />
             </div>
