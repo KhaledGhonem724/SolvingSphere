@@ -13,6 +13,15 @@ export default defineConfig({
         react(),
         tailwindcss(),
     ],
+    build: {
+        rollupOptions: {
+            output: {
+                // Code shared by a page and a part it loads later would be put in the page's own file. The page
+                // then has no entry in the manifest, and Laravel cannot open it.
+                manualChunks: (id) => (id.endsWith('/js/kids/engine.ts') ? 'kids-engine' : undefined),
+            },
+        },
+    },
     esbuild: {
         jsx: 'automatic',
     },
