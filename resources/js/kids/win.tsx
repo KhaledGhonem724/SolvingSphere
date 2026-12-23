@@ -1,7 +1,6 @@
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { formatDays, t } from '@/lib/i18n';
-import { type ReactNode, useEffect } from 'react';
+import { type KeyboardEvent, type ReactNode, useEffect, useRef } from 'react';
 import { Buddy } from './buddy';
 import { type Player, Stars } from './layout';
 import { BADGES } from './rewards';
@@ -21,31 +20,63 @@ interface WinProps {
     children: ReactNode;
 }
 
-/** The party after a level is solved. */
+/**
+ * The party after a level is solved. It is a plain layer and not the site's dialog, which locks the rest of the page:
+ * on an iPhone the page did not answer after it opened over the blocks.
+ */
 export function Win({ open, onClose, child, stars, advice, earned, newDay, children }: WinProps) {
     const news = earned.length > 0;
+    const box = useRef<HTMLDivElement>(null);
+    useEffect(() => {
+        if (open) box.current?.focus({ preventScroll: true });
+    }, [open]);
     useEffect(() => {
         // After the tune of the level itself
         const timer = open && news ? setTimeout(() => play('badge'), 700) : undefined;
         return () => clearTimeout(timer);
     }, [open, news]);
 
+    if (!open) return null;
+
+    const keys = (e: KeyboardEvent) => {
+        if (e.key === 'Escape') onClose();
+        if (e.key !== 'Tab') return;
+        // The page behind is covered, so the keyboard stays here
+        const stops = Array.from(box.current!.querySelectorAll<HTMLElement>('a, button'));
+        const at = stops.indexOf(document.activeElement as HTMLElement);
+        e.preventDefault();
+        stops[e.shiftKey ? (at <= 0 ? stops.length - 1 : at - 1) : (at + 1) % stops.length].focus();
+    };
+
     return (
-        <Dialog open={open} onOpenChange={(now) => !now && onClose()}>
-            <DialogContent className="max-h-[90svh] max-w-sm justify-items-center overflow-y-auto rounded-3xl text-center">
-                <div className="pointer-events-none fixed inset-0 overflow-hidden motion-reduce:hidden" aria-hidden>
-                    {Array.from({ length: 24 }, (_, i) => (
-                        <span
-                            key={i}
-                            className={`absolute top-0 h-3 w-2 rounded-sm ${PAPERS[i % PAPERS.length]}`}
-                            style={{ left: `${(i * 37) % 100}%`, animation: `kids-fall ${2 + (i % 5) * 0.4}s linear ${(i % 7) * 0.15}s both` }}
-                        />
-                    ))}
-                </div>
+        <div
+            className="fixed inset-0 z-40 grid place-items-center overflow-y-auto bg-black/70 p-4"
+            onClick={(e) => e.target === e.currentTarget && onClose()}
+        >
+            <div className="pointer-events-none fixed inset-0 overflow-hidden motion-reduce:hidden" aria-hidden>
+                {Array.from({ length: 20 }, (_, i) => (
+                    <span
+                        key={i}
+                        className={`absolute top-0 h-3 w-2 rounded-sm ${PAPERS[i % PAPERS.length]}`}
+                        style={{ left: `${(i * 37) % 100}%`, animation: `kids-fall ${2 + (i % 5) * 0.4}s linear ${(i % 7) * 0.15}s both` }}
+                    />
+                ))}
+            </div>
+            <div
+                ref={box}
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="kids-win"
+                tabIndex={-1}
+                onKeyDown={keys}
+                className="bg-background relative grid w-full max-w-sm justify-items-center gap-4 rounded-3xl border-2 p-5 text-center outline-none"
+            >
                 <Buddy avatar={child.avatar} hat={child.hat} className="pt-6 text-7xl motion-safe:animate-[kids-jump_0.8s_ease_3]" />
-                <DialogTitle className="text-3xl">{t('Well done!')}</DialogTitle>
+                <h2 id="kids-win" className="text-3xl font-bold">
+                    {t('Well done!')}
+                </h2>
                 <Stars count={stars} className="size-12" pop />
-                <DialogDescription className="text-base">{advice ?? t('I like how you think!')}</DialogDescription>
+                <p className="text-muted-foreground">{advice ?? t('I like how you think!')}</p>
                 {newDay && (
                     <p className="w-full rounded-2xl bg-orange-100 p-3 text-lg font-semibold dark:bg-orange-950">
                         <span aria-hidden>🔥</span> {t('The flame is bigger: {days}', { days: formatDays(child.streak) })}
@@ -71,7 +102,7 @@ export function Win({ open, onClose, child, stars, advice, earned, newDay, child
                         {t('Stay here')}
                     </Button>
                 </div>
-            </DialogContent>
-        </Dialog>
+            </div>
+        </div>
     );
 }
