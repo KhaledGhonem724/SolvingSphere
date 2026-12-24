@@ -7,8 +7,10 @@ use App\Http\Controllers\Controller;
 use App\Models\Group;
 use App\Models\GroupEvent;
 use App\Models\GroupPost;
+use App\Models\Training;
 use App\Models\User;
 use App\Services\GroupScores;
+use App\Services\TrainingProgress;
 use App\Support\Contrast;
 use App\Support\Markdown;
 use Illuminate\Http\RedirectResponse;
@@ -37,9 +39,9 @@ class GroupController extends Controller
         return to_route('groups.show', $group)->with('success', 'Community created.');
     }
 
-    private const TABS = ['posts', 'events', 'ranking', 'shared', 'members'];
+    private const TABS = ['posts', 'training', 'events', 'ranking', 'shared', 'members'];
 
-    public function show(Request $request, Group $group, GroupScores $scores): Response
+    public function show(Request $request, Group $group, GroupScores $scores, TrainingProgress $progress): Response
     {
         $user = $request->user();
         $me = $group->people()->find($user->user_handle)?->pivot;
@@ -56,6 +58,9 @@ class GroupController extends Controller
             // Only the open tab is loaded
             'posts' => $canSee && $tab === 'posts' ? $this->posts($group) : null,
             'events' => $canSee && $tab === 'events' ? $this->events($group) : [],
+            'trainings' => $canSee && $tab === 'training' ? $this->trainings($group, $user, $isCoach) : [],
+            // The sheet of this week and the next session of the levels I take
+            'mine' => $isMember && in_array($tab, ['posts', 'training'], true) ? $progress->mine($user, $group) : [],
             'period' => $period,
             'ranking' => $canSee && $tab === 'ranking'
                 ? $scores->ranking($group, ['week' => now()->subWeek(), 'month' => now()->subMonth(), 'all' => null][$period])->take(100) : [],
@@ -172,6 +177,18 @@ class GroupController extends Controller
     {
         return $group->events()->withCount('problems')->orderByDesc('ends_at')->limit(50)->get()
             ->map(fn (GroupEvent $event) => $event->only(['id', 'type', 'title', 'starts_at', 'ends_at', 'problems_count']) + ['state' => $event->state()]);
+    }
+
+    private function trainings(Group $group, User $user, bool $isCoach): Collection
+    {
+        $mine = $user->belongsToMany(Training::class, 'training_enrollments', 'user_id', 'training_id')->withPivot('finished_at')->get()->keyBy('id');
+
+        return $group->trainings()->when(! $isCoach, fn ($query) => $query->where('status', '!=', 'draft'))
+            ->with(['coach:user_handle,name', 'weeks:id,training_id,title,opens_at'])->get()
+            ->map(fn (Training $training) => $training->outline() + [
+                'coach' => $training->coach?->name,
+                'mine' => $mine->has($training->id) ? ($mine[$training->id]->pivot->finished_at ? 'finished' : 'enrolled') : null,
+            ]);
     }
 
     private function items(Group $group): array

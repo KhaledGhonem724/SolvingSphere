@@ -5,13 +5,11 @@ namespace App\Http\Controllers\Groups;
 use App\Http\Controllers\Controller;
 use App\Models\Group;
 use App\Models\GroupEvent;
-use App\Models\Problem;
 use App\Notifications\SiteNotification;
 use App\Services\GroupScores;
 use App\Support\Markdown;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Validation\Rule;
@@ -22,6 +20,8 @@ use Inertia\Response;
 /** Assignments and contests of a group. */
 class GroupEventController extends Controller
 {
+    use ReadsSchedules;
+
     public function create(Request $request, Group $group): Response
     {
         return Inertia::render('groups/EventForm', [
@@ -107,15 +107,11 @@ class GroupEventController extends Controller
             'ends_at' => ['required', 'date', ...($event ? [] : ['after:now'])],
             'problems' => 'required|array|min:1|max:20',
             'problems.*' => 'required|string|distinct|exists:problems,problem_handle',
-        ], [
-            'problems.*.exists' => 'Problem does not exist in the database.',
-            'problems.*.distinct' => 'A problem is in the list twice.',
-        ]);
+        ], self::PROBLEM_MESSAGES);
 
-        // The browser sends UTC; the database keeps the site's own time zone
         foreach (['starts_at', 'ends_at'] as $field) {
             if (isset($data[$field])) {
-                $data[$field] = Carbon::parse($data[$field])->setTimezone(config('app.timezone'));
+                $data[$field] = $this->siteTime($data[$field]);
             }
         }
         $data['starts_at'] ??= $event->starts_at ?? now();
@@ -123,16 +119,7 @@ class GroupEventController extends Controller
             throw ValidationException::withMessages(['ends_at' => 'The end must be after the start.']);
         }
 
-        $problems = Problem::whereIn('problem_handle', $data['problems'])->get()->keyBy('problem_handle');
-        $silent = $problems->first(fn (Problem $problem) => ! $problem->canBeJudged() && ! $problem->isJudgedThere());
-        if ($silent) {
-            throw ValidationException::withMessages(['problems' => 'We cannot know the result of one of these problems, so it cannot be used here.']);
-        }
-
-        $order = [];
-        foreach (array_values($data['problems']) as $position => $handle) {
-            $order[$problems[$handle]->id] = ['position' => $position];
-        }
+        $order = $this->problemOrder($data['problems']);
         unset($data['problems']);
 
         return [$data, $order];

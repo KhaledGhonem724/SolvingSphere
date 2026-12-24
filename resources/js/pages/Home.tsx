@@ -1,6 +1,7 @@
 import { AnnouncementList, type Announcement } from '@/components/announcement-list';
 import DifficultyBadge from '@/components/arena/difficulty-badge';
 import { eventTime, type GroupEventSummary } from '@/components/group-events';
+import { MyTrainingCard, type MyTraining } from '@/components/training';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -19,6 +20,7 @@ interface HomeProps {
     stats: { solved_problems: number; arena_solved: number; technical_score: number; current_streak: number };
     groupNews: Array<{ type: 'sheet' | 'topic' | 'blog'; title: string; group: string; url: string; created_at: string }>;
     events: Array<GroupEventSummary & { group: string; url: string; solved_count: number }>;
+    trainings: MyTraining[];
     announcements: Announcement[];
 }
 
@@ -54,7 +56,7 @@ function Row({ href, title, note }: { href: string; title: string; note: string 
     );
 }
 
-export default function Home({ unfinished, reviews, daily, week, stats, groupNews, events, announcements }: HomeProps) {
+export default function Home({ unfinished, reviews, daily, week, stats, groupNews, events, trainings, announcements }: HomeProps) {
     const { user } = usePage().props.auth;
     const numbers = [
         ['Problems solved', stats.solved_problems],
@@ -79,6 +81,9 @@ export default function Home({ unfinished, reviews, daily, week, stats, groupNew
                 </div>
 
                 <div className="grid content-start gap-4 lg:col-span-2">
+                    {trainings.map((training) => (
+                        <MyTrainingCard key={training.id} training={training} showCommunity />
+                    ))}
                     {reviews.length > 0 && (
                         <Section title={t('Review today')}>
                             <p className="text-muted-foreground mb-2 text-sm">{t('You solved these before. Solve them again without looking.')}</p>

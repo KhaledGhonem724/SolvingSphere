@@ -1,5 +1,6 @@
 import { type Community, type CommunityEvent, CommunityLogo, JoinButton, type MemberStatus, ProblemBalloons, TYPES } from '@/components/community';
 import { CommunityArt } from '@/components/community-art';
+import { type TrainingOutline, TrainingOutlines } from '@/components/training';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import PublicLayout from '@/layouts/public-layout';
@@ -11,12 +12,13 @@ type Contest = CommunityEvent & { problems_count: number };
 interface ShowProps {
     group: Community & { tagline: string | null; description: string | null; art: 'balloons' | 'lighthouse'; members_count: number };
     me: { status: MemberStatus; canRead: boolean; canManage: boolean };
+    trainings: TrainingOutline[];
     next: Contest | null;
     /** Running, or the last that ended. "top" is empty for people who may not see the names of the members. */
     last: (Contest & { people: number; top: Array<{ rank: number; name: string; solved: number }> }) | null;
 }
 
-export default function CommunityShow({ group, me, next, last }: ShowProps) {
+export default function CommunityShow({ group, me, trainings, next, last }: ShowProps) {
     const inside = `/groups/${group.id}`;
     const band = { variant: 'secondary', className: 'bg-white text-neutral-900 hover:bg-white/90' } as const;
 
@@ -97,6 +99,12 @@ export default function CommunityShow({ group, me, next, last }: ShowProps) {
             </section>
 
             <div className="mx-auto grid w-full max-w-7xl gap-10 px-4 py-10 sm:px-6">
+                {trainings.length > 0 && (
+                    <section className="grid gap-4">
+                        <h2 className="text-xl font-semibold">{t('Training levels')}</h2>
+                        <TrainingOutlines trainings={trainings} canOpen={me.canRead} />
+                    </section>
+                )}
                 {(next || last) && (
                     <div className="grid gap-6 lg:grid-cols-2">
                         {next && (
@@ -154,7 +162,11 @@ export default function CommunityShow({ group, me, next, last }: ShowProps) {
                                 ? t('Join with your SolvingSphere account.')
                                 : t('Ask to join with your SolvingSphere account, and a coach accepts you.')}
                         </li>
-                        <li>{t('Solve the assignments of your coaches and get judged at once.')}</li>
+                        <li>
+                            {trainings.length > 0
+                                ? t('Enroll in a level, solve the sheet of each week and get judged at once.')
+                                : t('Solve the assignments of your coaches and get judged at once.')}
+                        </li>
                         <li>{t('Compete in the contests of the community and follow your place in the ranking.')}</li>
                     </ol>
                 </section>

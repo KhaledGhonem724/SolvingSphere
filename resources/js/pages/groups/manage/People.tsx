@@ -49,7 +49,7 @@ export default function ManagePeople({ community, search, people, invited }: Peo
         <ManageLayout community={community} title={t('People and roles')}>
             <dl className="grid gap-1 text-sm">
                 {[
-                    ['Coach', 'accepts join requests, and runs assignments, contests and posts.'],
+                    ['Coach', 'accepts join requests, and runs the training, assignments, contests and posts.'],
                     ['Admin', 'does what a coach does, and manages people, roles and the page.'],
                 ].map(([role, text]) => (
                     <div key={role} className="flex gap-1">

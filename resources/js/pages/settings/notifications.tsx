@@ -18,6 +18,8 @@ const LABELS: Record<string, string> = {
     group_joined: 'When a community accepts me',
     group_post: 'New posts in my communities',
     group_event: 'New assignments and contests in my communities',
+    training: 'When a coach adds me to a training',
+    training_done: 'When I finish a training',
     badge: 'New badges',
     announcement: 'Site announcements',
 };

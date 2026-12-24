@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Groups;
 use App\Http\Controllers\Controller;
 use App\Models\Group;
 use App\Models\GroupEvent;
+use App\Models\TrainingWeek;
 use App\Models\User;
 use App\Notifications\SiteNotification;
 use App\Support\Like;
@@ -19,9 +20,21 @@ class GroupManageController extends Controller
 {
     public function overview(Request $request, Group $group): Response
     {
+        $weeks = fn () => TrainingWeek::whereHas('training', fn ($training) => $training->where('group_id', $group->id)->where('status', '!=', 'draft'))
+            ->with('training:id,group_id,level,title,status');
+        $row = fn (TrainingWeek $week) => $week->only(['id', 'title', 'opens_at']) + ['training' => $week->training->card(), 'session' => $week->session()];
+        $session = $weeks()->whereNotNull('session_at')->where('session_at', '>=', today())->whereNull('attendance_at')->orderBy('session_at')->first();
+
         return Inertia::render('groups/manage/Overview', [
             'community' => self::frame($request, $group),
             'members' => $group->members()->count(),
+            // Sessions that ended and nobody marked who came, not older than a month
+            'unmarked' => $weeks()->whereNull('attendance_at')->whereBetween('session_at', [now()->subMonth(), now()->subHours(3)])
+                ->whereHas('training.enrolled')->orderBy('session_at')->limit(5)->get()->map($row),
+            // Weeks that opened or will in a few days, and have no problems yet
+            'unprepared' => $weeks()->doesntHave('problems')->whereBetween('opens_at', [now()->subWeek(), now()->addDays(5)])
+                ->orderBy('opens_at')->limit(5)->get()->map($row),
+            'session' => $session ? $row($session) + ['students' => $session->training->students()->count(), 'canMark' => $session->canMarkAttendance()] : null,
             'coaches' => $group->members()->wherePivotIn('role', ['admin', 'coach'])->count(),
             'events' => $group->events()->withCount('problems')->where('ends_at', '>', now())->orderBy('starts_at')->limit(5)->get()
                 ->map(fn (GroupEvent $event) => $event->only(['id', 'type', 'title', 'starts_at', 'ends_at', 'problems_count']) + ['state' => $event->state()]),

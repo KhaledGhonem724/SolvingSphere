@@ -90,19 +90,30 @@ export const BALLOONS = ['#E23D4B', '#2F6BDE', '#F2B21B', '#107C4C', '#7C4DD6', 
 
 /** The yellow, orange and light blue balloons need dark letters. */
 export const letterColor = (index: number) => ([2, 5, 6].includes(index % BALLOONS.length) ? '#15181A' : '#FFFFFF');
-export const letterOf = (index: number) => String.fromCharCode(65 + index);
+/** A to Z, then AA, AB... */
+export const letterOf = (index: number): string =>
+    index < 26 ? String.fromCharCode(65 + index) : letterOf(Math.floor(index / 26) - 1) + letterOf(index % 26);
+
+/** Full when the problem is solved, and only its outline before. Say the state in words beside it. */
+export function Balloon({ index, full = true, className }: { index: number; full?: boolean; className?: string }) {
+    const color = BALLOONS[index % BALLOONS.length];
+
+    return (
+        <span
+            aria-hidden
+            style={full ? { backgroundColor: color, borderColor: color, color: letterColor(index) } : { borderColor: color }}
+            className={cn('inline-flex size-7 shrink-0 items-center justify-center rounded-full border-2 text-xs font-bold', className)}
+        >
+            {letterOf(index)}
+        </span>
+    );
+}
 
 export function ProblemBalloons({ count }: { count: number }) {
     return (
         <span className="flex flex-wrap gap-2" dir="ltr" aria-hidden>
             {Array.from({ length: count }, (_, index) => (
-                <span
-                    key={index}
-                    style={{ backgroundColor: BALLOONS[index % BALLOONS.length], color: letterColor(index) }}
-                    className="inline-flex size-7 items-center justify-center rounded-full text-xs font-bold"
-                >
-                    {letterOf(index)}
-                </span>
+                <Balloon key={index} index={index} />
             ))}
         </span>
     );

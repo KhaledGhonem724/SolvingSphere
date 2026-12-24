@@ -3,6 +3,7 @@ import { SelectField } from '@/components/field';
 import { GroupEvents, type GroupEventSummary, GroupRanking, type RankingRow } from '@/components/group-events';
 import { GroupPosts, type PostPage } from '@/components/group-posts';
 import { MessageButton } from '@/components/message-button';
+import { type MyTraining, MyTrainingCard, type TrainingOutline, TrainingOutlines } from '@/components/training';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -38,6 +39,9 @@ interface ShowProps {
     requests: number;
     tab: keyof typeof TABS;
     posts: PostPage | null;
+    trainings: Array<TrainingOutline & { coach: string | null; mine: 'enrolled' | 'finished' | null }>;
+    /** The levels I take now */
+    mine: MyTraining[];
     events: GroupEventSummary[];
     ranking: RankingRow[];
     period: 'week' | 'month' | 'all';
@@ -45,11 +49,11 @@ interface ShowProps {
     shareable: Pick<Item, 'type' | 'id' | 'title'>[];
 }
 
-const TABS = { posts: 'Posts', events: 'Assignments and contests', ranking: 'Ranking', shared: 'Shared', members: 'Members' };
+const TABS = { posts: 'Posts', training: 'Training', events: 'Assignments and contests', ranking: 'Ranking', shared: 'Shared', members: 'Members' };
 const typeLabels = { sheets: 'Sheet', topics: 'Topic', blogs: 'Blog' };
 
 export default function GroupShow(props: ShowProps) {
-    const { group, me, needsNumber, canSee, tab, posts, events, ranking, period, members, requests, items, shareable } = props;
+    const { group, me, needsNumber, canSee, tab, posts, trainings, mine, events, ranking, period, members, requests, items, shareable } = props;
     const url = `/groups/${group.id}`;
     const myHandle = usePage().props.auth.user.user_handle;
     const [chosen, setChosen] = useState('');
@@ -160,6 +164,30 @@ export default function GroupShow(props: ShowProps) {
                                 </Link>
                             ))}
                         </nav>
+                        {mine.length > 0 && (
+                            <div className={cn('grid gap-4', mine.length > 1 ? 'xl:grid-cols-2' : 'max-w-3xl')}>
+                                {mine.map((training) => (
+                                    <MyTrainingCard key={training.id} training={training} />
+                                ))}
+                            </div>
+                        )}
+                        {tab === 'training' && (
+                            <section className="grid max-w-3xl gap-3">
+                                <div className="flex flex-wrap items-center justify-between gap-3">
+                                    <h2 className="text-lg font-semibold">{t('Training levels')}</h2>
+                                    {me.isCoach && (
+                                        <Button asChild size="sm" variant="outline">
+                                            <Link href={`${url}/manage/trainings`}>{t('Manage')}</Link>
+                                        </Button>
+                                    )}
+                                </div>
+                                {trainings.length === 0 ? (
+                                    <p className="text-muted-foreground rounded-lg border p-6 text-center text-sm">{t('There are no levels yet.')}</p>
+                                ) : (
+                                    <TrainingOutlines trainings={trainings} canOpen />
+                                )}
+                            </section>
+                        )}
                         {tab === 'posts' && posts && (
                             <GroupPosts
                                 url={url}

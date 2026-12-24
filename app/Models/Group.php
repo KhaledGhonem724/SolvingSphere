@@ -97,6 +97,12 @@ class Group extends Model
         return $this->hasMany(GroupEvent::class);
     }
 
+    /** From the first level up. */
+    public function trainings(): HasMany
+    {
+        return $this->hasMany(Training::class)->orderBy('level')->orderBy('id');
+    }
+
     /** 'admin', 'coach' or 'member', or null for someone who is not an active member. */
     public function roleOf(User $user): ?string
     {

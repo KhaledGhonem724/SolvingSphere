@@ -66,7 +66,8 @@ class ProblemEditorController extends Controller
     private function canDelete(Problem $problem): bool
     {
         return $problem->isOwn() && $problem->submissions()->doesntExist()
-            && DB::table('group_event_problem')->where('problem_id', $problem->id)->doesntExist();
+            && DB::table('group_event_problem')->where('problem_id', $problem->id)->doesntExist()
+            && DB::table('training_week_problem')->where('problem_id', $problem->id)->doesntExist();
     }
 
     private function form(?Problem $problem)

@@ -6,6 +6,9 @@ use App\Http\Controllers\Groups\GroupEventController;
 use App\Http\Controllers\Groups\GroupManageController;
 use App\Http\Controllers\Groups\GroupMemberController;
 use App\Http\Controllers\Groups\GroupPostController;
+use App\Http\Controllers\Groups\TrainingController;
+use App\Http\Controllers\Groups\TrainingManageController;
+use App\Http\Controllers\Groups\TrainingWeekController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -37,6 +40,8 @@ Route::middleware('auth')->group(function () {
     Route::middleware('can:participate,group')->scopeBindings()->group(function () {
         Route::post('groups/{group}/posts', [GroupPostController::class, 'store'])->middleware('throttle:20,1')->name('groups.posts.store');
         Route::post('groups/{group}/items', [GroupMemberController::class, 'share'])->name('groups.items.store');
+        Route::post('groups/{group}/trainings/{training}/enroll', [TrainingController::class, 'enroll'])->middleware('throttle:20,1')->name('groups.trainings.enroll');
+        Route::delete('groups/{group}/trainings/{training}/enroll', [TrainingController::class, 'leave'])->name('groups.trainings.leave');
     });
     // People take back what is their own, also after they left. Coaches remove anything, and the staff of the site any post.
     Route::delete('groups/{group}/items/{type}/{id}', [GroupMemberController::class, 'unshare'])->whereNumber('id')->name('groups.items.destroy');
@@ -49,10 +54,38 @@ Route::middleware('auth')->group(function () {
         Route::delete('groups/{group}/manage/requests/{user}', [GroupManageController::class, 'refuse'])->withoutScopedBindings()->name('groups.requests.refuse');
         Route::patch('groups/{group}/posts/{post}/pin', [GroupPostController::class, 'pin'])->name('groups.posts.pin');
         Route::resource('groups.events', GroupEventController::class)->except(['index', 'show']);
+        Route::prefix('groups/{group}/manage/trainings')->name('groups.trainings.')->group(function () {
+            Route::controller(TrainingManageController::class)->group(function () {
+                Route::get('', 'index')->name('index');
+                Route::post('', 'store')->middleware('throttle:20,1')->name('store');
+                Route::get('create', 'create')->name('create');
+                Route::get('{training}', 'students')->name('students');
+                Route::get('{training}/edit', 'edit')->name('edit');
+                Route::put('{training}', 'update')->name('update');
+                Route::delete('{training}', 'destroy')->name('destroy');
+                Route::post('{training}/students', 'add')->name('students.add');
+                Route::delete('{training}/students', 'remove')->name('students.remove');
+                Route::post('{training}/finish', 'finish')->name('students.finish');
+                Route::post('{training}/message', 'message')->middleware('throttle:10,1')->name('students.message');
+            });
+            Route::controller(TrainingWeekController::class)->prefix('{training}/weeks')->group(function () {
+                Route::get('', 'index')->name('weeks');
+                Route::post('', 'store')->name('weeks.store');
+                Route::get('create', 'create')->name('weeks.create');
+                Route::get('{week}/edit', 'edit')->name('weeks.edit');
+                Route::put('{week}', 'update')->name('weeks.update');
+                Route::delete('{week}', 'destroy')->name('weeks.destroy');
+                Route::get('{week}/attendance', 'attendance')->name('weeks.attendance');
+                Route::put('{week}/attendance', 'mark')->name('weeks.mark');
+            });
+        });
     });
     // After "create" above, which would be read as the id of an event
     Route::get('groups/{group}/events/{event}', [GroupEventController::class, 'show'])
         ->middleware('can:read,group')->scopeBindings()->name('groups.events.show');
+    Route::get('groups/{group}/trainings/{training}', [TrainingController::class, 'show'])
+        ->middleware('can:read,group')->scopeBindings()->name('groups.trainings.show');
+    Route::get('trainings', [TrainingController::class, 'index'])->name('trainings.index');
 
     Route::middleware('can:administer,group')->group(function () {
         Route::get('groups/{group}/manage/people', [GroupManageController::class, 'people'])->name('groups.people');

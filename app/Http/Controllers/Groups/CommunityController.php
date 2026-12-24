@@ -76,6 +76,8 @@ class CommunityController extends Controller
                 'canRead' => $canRead,
                 'canManage' => $me?->status === 'active' && in_array($me->role, ['admin', 'coach'], true),
             ],
+            // The topics of each level, for everybody who may see the names of the contests too
+            'trainings' => $showsEvents ? $group->trainings()->where('status', '!=', 'draft')->with('weeks:id,training_id,title,opens_at')->get()->map->outline() : [],
             'next' => $next ? $this->event($next) + ['problems_count' => $next->problems_count] : null,
             'last' => $last ? $this->event($last) + ['problems_count' => $last->problems_count] + $this->standing($last, $scores, $canRead) : null,
         ]);

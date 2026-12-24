@@ -11,6 +11,7 @@ use App\Models\ProblemReview;
 use App\Models\PromptAttempt;
 use App\Models\Submission;
 use App\Models\User;
+use App\Services\TrainingProgress;
 use App\Services\UserStats;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -21,7 +22,7 @@ use Inertia\Response;
 
 class HomeController extends Controller
 {
-    public function __invoke(Request $request, UserStats $stats): Response
+    public function __invoke(Request $request, UserStats $stats, TrainingProgress $progress): Response
     {
         $user = $request->user();
 
@@ -32,6 +33,7 @@ class HomeController extends Controller
             'week' => $this->week($user),
             'stats' => $stats->for($user) + ['current_streak' => (int) $user->current_streak],
             'events' => $this->events($user),
+            'trainings' => $progress->mine($user),
             'groupNews' => $this->groupNews($user),
             'announcements' => Announcement::forEveryone()->latest('id')->take(3)->get(['id', 'title', 'content', 'created_at']),
         ]);

@@ -47,6 +47,29 @@ dataset('community routes', [
     'groups.events.update' => ['PUT', '/groups/{id}/events/{event}', ['title' => 'B', 'starts_at' => '2099-01-01', 'ends_at' => '2100-01-01', 'problems' => ['p-1']], [302, 403, 403, 200, 200, 200]],
     'groups.events.destroy' => ['DELETE', '/groups/{id}/events/{event}', [], [302, 403, 403, 200, 200, 200]],
 
+    'groups.trainings.show' => ['GET', '/groups/{id}/trainings/{training}', [], [302, 404, 200, 200, 200, 200]],
+    'groups.trainings.enroll' => ['POST', '/groups/{id}/trainings/{training}/enroll', [], [302, 403, 200, 200, 200, 200]],
+    'groups.trainings.leave' => ['DELETE', '/groups/{id}/trainings/{training}/enroll', [], [302, 403, 200, 200, 200, 200]],
+    'groups.trainings.index' => ['GET', '/groups/{id}/manage/trainings', [], [302, 403, 403, 200, 200, 200]],
+    'groups.trainings.create' => ['GET', '/groups/{id}/manage/trainings/create', [], [302, 403, 403, 200, 200, 200]],
+    'groups.trainings.store' => ['POST', '/groups/{id}/manage/trainings', ['level' => 1, 'title' => 'L', 'status' => 'open', 'min_solved' => 50, 'min_attended' => 0, 'weeks' => 2, 'opens_at' => '2099-01-01'], [302, 403, 403, 200, 200, 200]],
+    'groups.trainings.students' => ['GET', '/groups/{id}/manage/trainings/{training}', [], [302, 403, 403, 200, 200, 200]],
+    'groups.trainings.edit' => ['GET', '/groups/{id}/manage/trainings/{training}/edit', [], [302, 403, 403, 200, 200, 200]],
+    'groups.trainings.update' => ['PUT', '/groups/{id}/manage/trainings/{training}', ['level' => 1, 'title' => 'L', 'status' => 'open', 'min_solved' => 50, 'min_attended' => 0], [302, 403, 403, 200, 200, 200]],
+    'groups.trainings.destroy' => ['DELETE', '/groups/{id}/manage/trainings/{training}', [], [302, 403, 403, 200, 200, 200]],
+    'groups.trainings.students.add' => ['POST', '/groups/{id}/manage/trainings/{training}/students', ['user_handle' => 'member'], [302, 403, 403, 200, 200, 200]],
+    'groups.trainings.students.remove' => ['DELETE', '/groups/{id}/manage/trainings/{training}/students', ['handles' => ['target']], [302, 403, 403, 200, 200, 200]],
+    'groups.trainings.students.finish' => ['POST', '/groups/{id}/manage/trainings/{training}/finish', ['handles' => ['target']], [302, 403, 403, 200, 200, 200]],
+    'groups.trainings.students.message' => ['POST', '/groups/{id}/manage/trainings/{training}/message', ['handles' => ['target'], 'content' => 'Hi'], [302, 403, 403, 200, 200, 200]],
+    'groups.trainings.weeks' => ['GET', '/groups/{id}/manage/trainings/{training}/weeks', [], [302, 403, 403, 200, 200, 200]],
+    'groups.trainings.weeks.create' => ['GET', '/groups/{id}/manage/trainings/{training}/weeks/create', [], [302, 403, 403, 200, 200, 200]],
+    'groups.trainings.weeks.store' => ['POST', '/groups/{id}/manage/trainings/{training}/weeks', ['opens_at' => '2099-01-01', 'session_minutes' => 60, 'problems' => ['p-1']], [302, 403, 403, 200, 200, 200]],
+    'groups.trainings.weeks.edit' => ['GET', '/groups/{id}/manage/trainings/{training}/weeks/{week}/edit', [], [302, 403, 403, 200, 200, 200]],
+    'groups.trainings.weeks.update' => ['PUT', '/groups/{id}/manage/trainings/{training}/weeks/{week}', ['opens_at' => '2099-01-01', 'session_minutes' => 60, 'problems' => ['p-1']], [302, 403, 403, 200, 200, 200]],
+    'groups.trainings.weeks.destroy' => ['DELETE', '/groups/{id}/manage/trainings/{training}/weeks/{week}', [], [302, 403, 403, 200, 200, 200]],
+    'groups.trainings.weeks.attendance' => ['GET', '/groups/{id}/manage/trainings/{training}/weeks/{week}/attendance', [], [302, 403, 403, 200, 200, 200]],
+    'groups.trainings.weeks.mark' => ['PUT', '/groups/{id}/manage/trainings/{training}/weeks/{week}/attendance', ['present' => ['target']], [302, 403, 403, 200, 200, 200]],
+
     'groups.people' => ['GET', '/groups/{id}/manage/people', [], [302, 403, 403, 403, 200, 200]],
     'groups.invite' => ['POST', '/groups/{id}/invite', ['user_handle' => 'someone'], [302, 403, 403, 403, 200, 200]],
     'groups.members.update' => ['PATCH', '/groups/{id}/members/target', ['role' => 'coach'], [302, 403, 403, 403, 200, 200]],
@@ -71,7 +94,10 @@ beforeEach(function () {
     $post = $this->group->posts()->create(['user_id' => 'target', 'content' => 'Hello']);
     $blog = Blog::factory()->create(['owner_id' => 'target', 'is_draft' => false]);
     $this->group->blogs()->attach($blog->id);
-    $this->ids = ['{id}' => $this->group->id, '{event}' => $event->id, '{post}' => $post->id, '{blog}' => $blog->id];
+    $training = $this->group->trainings()->create(['level' => 1, 'title' => 'L', 'status' => 'open']);
+    $training->enrolled()->attach('target');
+    $week = $training->weeks()->create(['opens_at' => now()->subWeek(), 'session_at' => now()->subDay()]);
+    $this->ids = ['{training}' => $training->id, '{week}' => $week->id, '{id}' => $this->group->id, '{event}' => $event->id, '{post}' => $post->id, '{blog}' => $blog->id];
 });
 
 test('each role gets only what is its own', function (string $method, string $address, array $data, array $answers) {

@@ -42,6 +42,12 @@ class Conversation extends Model
             ->orWhere(fn ($query) => $query->where('first_id', $b->user_handle)->where('second_id', $a->user_handle))->first();
     }
 
+    /** The same, started now when there is none yet. */
+    public static function open(User $from, User $to): self
+    {
+        return self::between($from, $to) ?? self::create(['first_id' => $from->user_handle, 'second_id' => $to->user_handle]);
+    }
+
     /** What the user may read: their private chats, and the chats of groups they are a member of now. */
     public function scopeFor(Builder $query, User $user): void
     {

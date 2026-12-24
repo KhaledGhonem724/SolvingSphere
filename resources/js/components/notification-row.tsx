@@ -1,6 +1,19 @@
 import { t, timeAgo } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
-import { Award, CalendarClock, Check, CircleCheck, FileText, Mail, Megaphone, MessageSquare, MessagesSquare, Reply, UserPlus } from 'lucide-react';
+import {
+    Award,
+    CalendarClock,
+    Check,
+    CircleCheck,
+    FileText,
+    GraduationCap,
+    Mail,
+    Megaphone,
+    MessageSquare,
+    MessagesSquare,
+    Reply,
+    UserPlus,
+} from 'lucide-react';
 
 export interface NotificationItem {
     id: string;
@@ -21,6 +34,8 @@ const KINDS = {
     group_joined: { icon: Check, text: 'You are now a member of "{subject}"' },
     group_post: { icon: MessagesSquare, text: '{actor} posted in the community "{subject}"' },
     group_event: { icon: CalendarClock, text: '{actor} added "{subject}" to your community' },
+    training: { icon: GraduationCap, text: '{actor} added you to the training "{subject}"' },
+    training_done: { icon: GraduationCap, text: 'You finished the training "{subject}"' },
     badge: { icon: Award, text: 'You earned the badge "{subject}"' },
     announcement: { icon: Megaphone, text: 'Announcement: {subject}' },
 };

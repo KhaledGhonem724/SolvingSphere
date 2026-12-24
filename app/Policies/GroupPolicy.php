@@ -9,8 +9,8 @@ use Illuminate\Auth\Access\Response;
 /**
  * What each role may do in a community. The routes name these with "can:".
  *
- * Visitor: the public page. Member: read and write inside. Coach: also accepts requests and runs assignments, contests
- * and posts. Admin: also manages people and the page. Owner: also chooses admins, changes the link and deletes it.
+ * Visitor: the public page. Member: read and write inside. Coach: also accepts requests and runs the training, assignments,
+ * contests and posts. Admin: also manages people and the page. Owner: also chooses admins, changes the link and deletes it.
  */
 class GroupPolicy
 {

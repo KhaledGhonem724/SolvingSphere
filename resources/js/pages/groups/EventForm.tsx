@@ -1,12 +1,11 @@
 import { InputField } from '@/components/field';
-import InputError from '@/components/input-error';
 import MarkdownEditor from '@/components/markdown-editor';
-import ProblemHandleInput from '@/components/problem-handle-input';
+import { cleanHandles, ProblemListField } from '@/components/problem-list-field';
 import { Button } from '@/components/ui/button';
 import AppLayout from '@/layouts/app-layout';
+import { toLocal, toUtc } from '@/lib/dates';
 import { t } from '@/lib/i18n';
 import { Head, useForm } from '@inertiajs/react';
-import { Plus, X } from 'lucide-react';
 import { type FormEvent } from 'react';
 
 interface EventFormProps {
@@ -15,11 +14,6 @@ interface EventFormProps {
     type: 'assignment' | 'contest';
 }
 
-const MAX_PROBLEMS = 20;
-
-/** The value a date box needs: local time without a zone. */
-const toLocal = (date: Date) => new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
-const toUtc = (local: string) => (local ? new Date(local).toISOString() : '');
 const inHours = (hours: number) => toLocal(new Date(Date.now() + hours * 3600000));
 
 export default function EventForm({ group, event, type }: EventFormProps) {
@@ -34,7 +28,6 @@ export default function EventForm({ group, event, type }: EventFormProps) {
         ends_at: event ? toLocal(new Date(event.ends_at)) : inHours(isContest ? 3 : 24 * 7),
         problems: event?.problems ?? [''],
     });
-    const problemError = Object.entries(errors).find(([key]) => key.startsWith('problems'))?.[1];
 
     const submit = (e: FormEvent) => {
         e.preventDefault();
@@ -43,17 +36,11 @@ export default function EventForm({ group, event, type }: EventFormProps) {
             type,
             starts_at: toUtc(form.starts_at),
             ends_at: toUtc(form.ends_at),
-            problems: form.problems.map((handle) => handle.trim()).filter(Boolean),
+            problems: cleanHandles(form.problems),
         }));
         if (event) put(`${url}/events/${event.id}`);
         else post(`${url}/events`);
     };
-
-    const setProblem = (index: number, value: string) =>
-        setData(
-            'problems',
-            data.problems.map((old, i) => (i === index ? value : old)),
-        );
 
     return (
         <AppLayout
@@ -102,43 +89,7 @@ export default function EventForm({ group, event, type }: EventFormProps) {
                         required
                     />
                 </div>
-                <fieldset className="grid gap-2">
-                    <legend className="mb-2 text-sm font-medium">{t('Problems')}</legend>
-                    {data.problems.map((handle, index) => (
-                        <div key={index} className="flex items-center gap-2">
-                            <span className="text-muted-foreground w-5 text-sm tabular-nums">{index + 1}</span>
-                            <ProblemHandleInput value={handle} onChange={(value) => setProblem(index, value)} />
-                            {data.problems.length > 1 && (
-                                <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="icon"
-                                    aria-label={t('Remove')}
-                                    onClick={() =>
-                                        setData(
-                                            'problems',
-                                            data.problems.filter((_, i) => i !== index),
-                                        )
-                                    }
-                                >
-                                    <X />
-                                </Button>
-                            )}
-                        </div>
-                    ))}
-                    <InputError message={problemError} />
-                    {data.problems.length < MAX_PROBLEMS && (
-                        <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            className="justify-self-start"
-                            onClick={() => setData('problems', [...data.problems, ''])}
-                        >
-                            <Plus /> {t('Add a problem')}
-                        </Button>
-                    )}
-                </fieldset>
+                <ProblemListField value={data.problems} onChange={(problems) => setData('problems', problems)} errors={errors} max={20} />
                 <MarkdownEditor
                     label={t('Notes (optional)')}
                     value={data.description}
