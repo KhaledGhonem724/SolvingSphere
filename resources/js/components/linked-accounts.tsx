@@ -122,7 +122,7 @@ function AccountForm({ account }: { account: Account }) {
             {account.profile && Object.keys(account.profile).length > 0 && <Numbers profile={account.profile} />}
             {account.status === 'done' && !account.lists_solved && (
                 <p className="text-muted-foreground text-xs">
-                    {t('{site} does not say which problems you solved, so mark them here yourself.', { site: account.website })}
+                    {t('{site} does not say which problems you solved before, so mark those here yourself.', { site: account.website })}
                 </p>
             )}
             {account.status === 'done' && account.url && (

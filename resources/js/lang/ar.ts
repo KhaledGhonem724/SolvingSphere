@@ -1057,8 +1057,8 @@ const ar = {
     'Reading your solved problems…': 'جارٍ قراءة المسائل المحلولة…',
     'Reading your account…': 'جارٍ قراءة الحساب…',
     'Solved problems marked here: {n}': 'مسائل محلولة عليها علامة هنا: {n}',
-    '{site} does not say which problems you solved, so mark them here yourself.':
-        'لا يذكر {site} أي المسائل حللتها، لذلك توضع العلامات عليها هنا يدويًا.',
+    '{site} does not say which problems you solved before, so mark those here yourself.':
+        'لا يذكر {site} المسائل المحلولة من قبل، لذلك توضع العلامة عليها هنا يدويًا.',
     'Your page on {site}': 'صفحتك على {site}',
     'Highest rating': 'أعلى تقييم',
     'Rank title': 'اللقب',
