@@ -242,7 +242,8 @@ function AddByLink() {
 
     const submit = (e: FormEvent) => {
         e.preventDefault();
-        post('/problems/create', { preserveScroll: true });
+        // The page of the problem opens from its top
+        post('/problems/create', { preserveScroll: 'errors' });
     };
 
     return (
