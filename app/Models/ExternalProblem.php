@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -17,6 +18,21 @@ class ExternalProblem extends Model
     public function problem(): BelongsTo
     {
         return $this->belongsTo(Problem::class);
+    }
+
+    /**
+     * Puts first those whose text is here, or comes when they are added, and marks them as "ready".
+     *
+     * @param  list<string>  $codes  The problems whose text we have in an archive
+     */
+    public function scopeReadyFirst(Builder $query, array $codes): void
+    {
+        $marks = implode(',', array_fill(0, count($codes), '?')) ?: 'NULL';
+        $here = "EXISTS (SELECT 1 FROM problems WHERE problems.id = external_problems.problem_id AND problems.statement <> '')";
+
+        $query->select('external_problems.*')
+            ->selectRaw("(CASE WHEN external_problems.code IN ({$marks}) OR {$here} THEN 1 ELSE 0 END) AS ready", $codes)
+            ->orderByDesc('ready');
     }
 
     /** Where the site takes a solution, with this problem already chosen when it can be. */

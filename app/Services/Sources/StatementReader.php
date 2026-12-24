@@ -22,23 +22,23 @@ use RuntimeException;
 class StatementReader
 {
     /**
-     * LeetCode is not here: it stops every program that opens its pages. Codeforces often does the same,
-     * and then the problem is added with its link only. We ask plainly and take no for an answer.
+     * LeetCode is not here: it stops every program that opens its pages. Codeforces often does the same, so most of
+     * its problems come from an archive, and the rest are added with their link only. We ask plainly and take no for an answer.
      */
     public const SITES = ['Codeforces', 'AtCoder', 'HackerEarth', 'HackerRank'];
 
     /** Sites that open for people and stop programs. A user who has the problem open can send what is on their screen. */
     public const FROM_BROWSER = ['Codeforces', 'LeetCode'];
 
-    public function __construct(private SourceApi $api, private HackerEarthImporter $hackerearth, private HtmlSanitizer $sanitizer) {}
+    public function __construct(private SourceApi $api, private HackerEarthImporter $hackerearth, private HtmlSanitizer $sanitizer, private CodeforcesArchive $archive) {}
 
-    /** @return array{title: string, statement: string, notes: ?string, testcases: string, timelimit: string, memorylimit: string, difficulty: ?string, tags: list<string>} */
+    /** @return array{title: string, statement: string, notes: ?string, testcases: string, timelimit: string, memorylimit: string, difficulty: ?string, tags: list<string>, archive?: string} */
     public function read(string $website, string $link): array
     {
         if ($website === 'HackerEarth') {
             $page = $this->hackerearth->fetch($link);
             $problem = Arr::except($page['problem'], ['problem_handle', 'link', 'website']) + ['tags' => $page['tags']];
-        } else {
+        } elseif ($website !== 'Codeforces' || ! $problem = $this->archive->problem($link)) {
             $html = $this->api->page($website, $link)->throw()->body();
             $problem = match ($website) {
                 'Codeforces' => $this->codeforces($html),

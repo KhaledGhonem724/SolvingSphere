@@ -56,6 +56,8 @@ interface ShowProblemProps {
     fromBrowser: boolean;
     /** The user whose browser the text came from */
     broughtBy: string | null;
+    /** Set when the text is from the archive. In "plain" ones x² is written x2. */
+    archive: 'formulas' | 'plain' | null;
     /** Set when it is judged on another site, whose list we have or whose link was added */
     external: {
         id: number;
@@ -81,7 +83,7 @@ interface ShowProblemProps {
 }
 
 export default function ShowProblem({ mySubmissions, ...props }: ShowProblemProps) {
-    const { problem, samples, judgeable, own, canComplete, fromBrowser, broughtBy, external, review } = props;
+    const { problem, samples, judgeable, own, canComplete, fromBrowser, broughtBy, archive, external, review } = props;
     const { user, authorities } = usePage().props.auth;
     const canEdit = authorities.includes('manage_problems');
     const url = `/problems/${problem.problem_handle}`;
@@ -167,6 +169,11 @@ export default function ShowProblem({ mySubmissions, ...props }: ShowProblemProp
                             <CardTitle>{t('The problem')}</CardTitle>
                         </CardHeader>
                         <CardContent className="space-y-4">
+                            {archive === 'plain' && (
+                                <p className="text-muted-foreground border-s-2 ps-3 text-sm">
+                                    {t('This is an old problem, and small raised or lowered numbers may look normal in it: x² can be written x2.')}
+                                </p>
+                            )}
                             {own ? (
                                 <Markdown html={problem.statement} />
                             ) : problem.statement ? (
@@ -204,6 +211,21 @@ export default function ShowProblem({ mySubmissions, ...props }: ShowProblemProp
                                     <h2 className="mb-2 text-sm font-semibold">{t('Notes')}</h2>
                                     <Statement html={problem.notes} />
                                 </div>
+                            )}
+                            {archive && (
+                                <p className="text-muted-foreground border-t pt-3 text-xs">
+                                    {t('The text is from an open archive, with small changes. Its pictures are only on {site}.', {
+                                        site: problem.website,
+                                    })}{' '}
+                                    <a
+                                        href="https://huggingface.co/datasets/open-r1/codeforces"
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="underline"
+                                    >
+                                        <bdi>open-r1/codeforces, CC BY 4.0</bdi>
+                                    </a>
+                                </p>
                             )}
                         </CardContent>
                     </Card>
@@ -375,7 +397,10 @@ function NoStatement({
         <div className="grid grid-cols-1 gap-4 text-sm leading-6">
             <p>
                 {fromBrowser
-                    ? t('{site} opens only for people, so its text is not here yet. Bring it from your browser:', { site: website })
+                    ? t(
+                          '{site} opens only for people, and this text is not here yet. Bring it one time from your browser, and it stays here for everybody:',
+                          { site: website },
+                      )
                     : t('Its text is not here yet. Read it on {site} with the link above.', { site: website })}
             </p>
             {user && fromBrowser && <BrowserButtonSteps problem={{ website, link }} />}
