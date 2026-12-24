@@ -108,16 +108,18 @@ function AccountForm({ account }: { account: Account }) {
                 )}
             </div>
             {account.status && (account.status !== 'unproven' || account.error) && (
-                <p role="status" className={cn('text-xs', account.error ? 'text-destructive' : 'text-muted-foreground')}>
-                    {waiting && t('Reading your account…')}
-                    {!waiting && account.error && t(account.error)}
-                    {account.status === 'done' && account.solved !== null && t('Solved problems marked here: {n}', { n: account.solved })}
-                    {account.status === 'done' && account.synced_at && (
-                        <span className="block">
-                            {t('Last updated:')} {timeAgo(account.synced_at)}
-                        </span>
+                <div role="status" className="text-muted-foreground grid gap-1 text-xs">
+                    {waiting && <p>{t('Reading your account…')}</p>}
+                    {!waiting && account.error && <p className="text-destructive">{t(account.error)}</p>}
+                    {account.status === 'done' && account.solved !== null && (
+                        <p>{t('Solved problems marked here: {n}', { n: account.solved })}</p>
                     )}
-                </p>
+                    {account.status === 'done' && account.synced_at && (
+                        <p>
+                            {t('Last updated:')} {timeAgo(account.synced_at)}
+                        </p>
+                    )}
+                </div>
             )}
             {account.profile && Object.keys(account.profile).length > 0 && <Numbers profile={account.profile} />}
             {account.status === 'done' && !account.lists_solved && (
