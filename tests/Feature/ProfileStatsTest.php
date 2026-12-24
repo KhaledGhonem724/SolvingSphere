@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Services\UserStats;
 use Database\Seeders\BadgeSeeder;
 use Database\Seeders\PromptProblemSeeder;
+use Illuminate\Support\Carbon;
 
 beforeEach(function () {
     [$this->user, $this->other] = User::factory()->count(2)->create(['max_streak' => 0]);
@@ -67,6 +68,30 @@ test('a reached badge is given once', function () {
         ->and(Badge::where('title', 'First Solve')->sole()->users()->count())->toBe(1);
 
     $this->get('/profile')->assertInertia(fn ($page) => $page->where('badges.0.title', 'First Solve')->where('badges.0.earned', true));
+});
+
+test('days in a row go on when the clock changes in Egypt', function () {
+    $visit = function (string $time) {
+        $this->travelTo(Carbon::parse($time));
+        $this->actingAs($this->user->fresh())->get('/profile')->assertOk();
+
+        return $this->user->fresh()->current_streak;
+    };
+
+    // On Friday, April 24 the clock goes from 00:00 straight to 01:00
+    expect($visit('2026-04-23 20:00'))->toBe(1)
+        ->and($visit('2026-04-24 10:00'))->toBe(2)
+        ->and($visit('2026-04-24 18:00'))->toBe(2)
+        ->and($visit('2026-04-25 00:30'))->toBe(3)
+        ->and($visit('2026-04-27 10:00'))->toBe(1);
+});
+
+test('a new day starts at midnight in Egypt', function () {
+    $this->travelTo(Carbon::parse('2026-12-24 21:30', 'UTC'));
+    expect(today()->toDateString())->toBe('2026-12-24');
+
+    $this->travelTo(Carbon::parse('2026-12-24 22:30', 'UTC'));
+    expect(today()->toDateString())->toBe('2026-12-25');
 });
 
 test('users see announcements for everyone but not those for admins', function () {

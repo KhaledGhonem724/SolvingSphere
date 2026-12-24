@@ -63,11 +63,10 @@ class PersonalInfoController extends Controller
             }
 
             $now = now();
-            $today = $now->copy()->startOfDay();
-            $yesterday = $today->copy()->subDay();
-
-            // Get the user's last active date (normalized to start of day)
-            $lastActiveDay = $user->last_active_at ? $user->last_active_at->copy()->startOfDay() : null;
+            // Dates, not times: when the clock changes in Egypt, that day starts at 1 and not at 0
+            $today = $now->toDateString();
+            $yesterday = $now->copy()->subDay()->toDateString();
+            $lastActiveDay = $user->last_active_at?->toDateString();
 
             $updates = [];
 
@@ -84,10 +83,10 @@ class PersonalInfoController extends Controller
                 // First time user is active, start streak at 1
                 $updates['current_streak'] = 1;
                 $updates['max_streak'] = 1;
-            } else if ($lastActiveDay->equalTo($today)) {
+            } else if ($lastActiveDay === $today) {
                 // Already active today, maintain current streak
                 // No changes needed to streak count
-            } else if ($lastActiveDay->equalTo($yesterday)) {
+            } else if ($lastActiveDay === $yesterday) {
                 // Was active yesterday, increment streak
                 $newStreak = ($user->current_streak ?? 0) + 1;
                 $updates['current_streak'] = $newStreak;

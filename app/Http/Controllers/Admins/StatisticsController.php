@@ -51,7 +51,7 @@ class StatisticsController extends Controller
     /** @return list<array{date: string, count: int}> every day, including the empty ones */
     private function perDay(Builder $query): array
     {
-        $first = now()->startOfDay()->subDays(self::DAYS - 1);
+        $first = now()->subDays(self::DAYS - 1)->startOfDay();
         $counts = $query->where('created_at', '>=', $first)
             ->selectRaw('DATE(created_at) as day, COUNT(*) as amount')
             ->groupBy('day')->toBase()->pluck('amount', 'day');

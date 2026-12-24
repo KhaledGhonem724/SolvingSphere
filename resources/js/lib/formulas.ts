@@ -8,6 +8,8 @@ export function drawFormulas(element: HTMLElement) {
             { left: '\\[', right: '\\]', display: true },
             { left: '\\(', right: '\\)', display: false },
         ],
+        // The default list also has "pre", but AtCoder writes the format of the input as formulas in a "pre"
+        ignoredTags: ['script', 'noscript', 'style', 'textarea', 'code', 'option'],
         throwOnError: false,
         errorColor: 'inherit',
         // The text comes from other sites

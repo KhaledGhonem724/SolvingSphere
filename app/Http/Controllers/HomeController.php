@@ -88,7 +88,7 @@ class HomeController extends Controller
     /** @return list<array{date: string, count: int}> What the user tried in each of the last 7 days */
     private function week(User $user): array
     {
-        $from = today()->subDays(6);
+        $from = now()->subDays(6)->startOfDay();
         $count = fn ($query) => $query->where('owner_id', $user->user_handle)->where('created_at', '>=', $from)
             ->selectRaw('DATE(created_at) as day, COUNT(*) as total')->groupBy('day')->pluck('total', 'day');
         [$submissions, $attempts] = [$count(Submission::query()), $count(PromptAttempt::query())];
