@@ -158,6 +158,9 @@ test('a roadmap takes visible topics but never a private topic of someone else',
     $this->get("/roadmaps/{$roadmap->id}")->assertInertia(fn ($page) => $page
         ->where('roadmap.topics.0.title', 'public')->where('roadmap.topics.0.problems_count', 1)->where('roadmap.topics.1.title', 'mine'));
 
+    // In the order they were added, whichever columns are read
+    expect($roadmap->topics()->pluck('title')->all())->toBe(['public', 'mine']);
+
     $this->delete("/roadmaps/{$roadmap->id}/remove-topic/{$mine->id}")->assertRedirect();
     expect($roadmap->topics()->pluck('title')->all())->toBe(['public']);
 });

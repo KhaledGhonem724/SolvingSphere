@@ -38,7 +38,7 @@ test('the solution fills the outputs, and the hidden tests stay hidden', functio
     ($this->answer)(['language' => 'python', 'code' => 'print(4)']);
     expect(Submission::orderBy('id')->pluck('oj_response')->all())->toBe(['The program stops with an error on a hidden test', 'Wrong answer on a hidden test']);
 
-    foreach (['/problems/mine', '/submissions/1', '/submissions/2', '/problems', '/submissions'] as $page) {
+    foreach (['/problems/mine', ...Submission::pluck('id')->map(fn ($id) => "/submissions/{$id}"), '/problems', '/submissions'] as $page) {
         expect($this->get($page)->assertOk()->getContent())->not->toContain('424242')->not->toContain('848484')->not->toContain('* 2)')->not->toContain('two');
     }
     $this->get('/problems/mine')->assertInertia(fn ($page) => $page->where('hiddenTests', 1)->where('explanation', null)
@@ -92,13 +92,14 @@ test('quizzes are checked at once and do not give the answer away', function () 
     expect(Submission::orderBy('id')->pluck('result')->all())->toBe(['failed', 'succeeded', 'failed', 'failed', 'succeeded'])
         ->and(Submission::latest('id')->first()->code)->toBe("one\nthree");
 
-    $this->post('/submissions/1/ai-hint')->assertSessionHasErrors('hint');
+    [$first, $last] = [Submission::min('id'), Submission::max('id')];
+    $this->post("/submissions/{$first}/ai-hint")->assertSessionHasErrors('hint');
     $this->post('/submissions/create', ['problem_handle' => 'pick', 'code' => 'one', 'language' => 'text'])->assertSessionHasErrors('problem_handle');
 
     // Others see an answer only after they solve the problem
-    $this->actingAs($other = User::factory()->create())->get('/submissions/5')->assertInertia(fn ($page) => $page->where('locked', true)->where('submission.code', ''));
+    $this->actingAs($other = User::factory()->create())->get("/submissions/{$last}")->assertInertia(fn ($page) => $page->where('locked', true)->where('submission.code', ''));
     $this->actingAs($other)->post('/problems/pick/submissions/create', ['answers' => [0, 2]]);
-    $this->get('/submissions/5')->assertInertia(fn ($page) => $page->where('locked', false)->where('submission.code', "one\nthree"));
+    $this->get("/submissions/{$last}")->assertInertia(fn ($page) => $page->where('locked', false)->where('submission.code', "one\nthree"));
 });
 
 test('a query is compared by its rows', function () {

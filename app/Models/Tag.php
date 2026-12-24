@@ -31,7 +31,7 @@ class Tag extends Model
     {
         $name = self::ALIASES[strtolower(trim($name))] ?? trim($name);
 
-        return self::whereRaw('LOWER(name) = ?', [strtolower($name)])->first() ?? self::create(['name' => $name]);
+        return self::whereRaw('LOWER(name) = ?', [strtolower($name)])->first() ?? self::createOrFirst(['name' => $name]);
     }
 
     public function problems(): BelongsToMany { 

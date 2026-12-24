@@ -28,13 +28,14 @@ function aiSays(string $text): void
 }
 
 test('a submission is judged on the sample tests', function (string $code, string $result, string $response, array $passed) {
-    ($this->submit)($code)->assertRedirect('/submissions/1');
+    $page = ($this->submit)($code);
 
     $submission = Submission::sole();
+    $page->assertRedirect("/submissions/{$submission->id}");
     expect($submission->only(['status', 'result', 'oj_response', 'owner_id']))->toBe([
         'status' => 'done', 'result' => $result, 'oj_response' => $response, 'owner_id' => $this->user->user_handle,
     ])->and(array_column($submission->judge_results, 'passed'))->toBe($passed);
-    $this->get('/submissions/1')->assertOk();
+    $this->get("/submissions/{$submission->id}")->assertOk();
     $this->get('/problems/add-two')->assertOk()->assertInertia(fn ($page) => $page->where('userSubmission.result', $result));
 })->with([
     'correct' => ['print(sum(map(int, input().split())))', 'succeeded', 'Passed the sample tests', [true, true]],
@@ -68,12 +69,14 @@ test('submissions that cannot be judged are refused', function () {
 
 test('the page answers at once and the judge runs in the queue', function () {
     Queue::fake();
-    ($this->submit)('print(3)')->assertRedirect('/submissions/1');
+    $page = ($this->submit)('print(3)');
+    $id = Submission::sole()->id;
+    $page->assertRedirect("/submissions/{$id}");
 
     Queue::assertPushed(JudgeSubmission::class, 1);
-    $this->get('/submissions/1')->assertInertia(fn ($page) => $page->where('submission.status', 'queued'));
+    $this->get("/submissions/{$id}")->assertInertia(fn ($page) => $page->where('submission.status', 'queued'));
     $this->get('/submissions?result=failed')->assertInertia(fn ($page) => $page->has('submissions.data', 0));
-    $this->post('/submissions/1/ai-hint')->assertSessionHasErrors('hint');
+    $this->post("/submissions/{$id}/ai-hint")->assertSessionHasErrors('hint');
     Queue::assertNotPushed(WriteSubmissionHint::class);
 });
 
@@ -95,16 +98,17 @@ test('the submit page opens from a problem', function () {
 test('a hint uses the code and the failed sample, and is written once', function () {
     aiSays('<think>secret</think>Check the sum.');
     ($this->submit)('print(3)');
+    $id = Submission::sole()->id;
 
-    $this->post('/submissions/1/ai-hint')->assertSessionHasNoErrors();
-    $this->post('/submissions/1/ai-hint')->assertSessionHasNoErrors();
+    $this->post("/submissions/{$id}/ai-hint")->assertSessionHasNoErrors();
+    $this->post("/submissions/{$id}/ai-hint")->assertSessionHasNoErrors();
 
     expect(Submission::sole()->only(['ai_response', 'hint_status']))->toBe(['ai_response' => 'Check the sum.', 'hint_status' => 'done']);
     Http::assertSentCount(1);
     Http::assertSent(fn ($request) => str_contains($message = $request['messages'][1]['content'], 'print(3)') && str_contains($message, '5 5'));
 
     // Other users can open the submission but not its hint
-    $this->actingAs(User::factory()->create())->get('/submissions/1')->assertOk()
+    $this->actingAs(User::factory()->create())->get("/submissions/{$id}")->assertOk()
         ->assertInertia(fn ($page) => $page->where('submission.hint', null)->where('isOwner', false));
 });
 
@@ -112,16 +116,17 @@ test('hints have a daily limit and failures do not use it', function () {
     config(['services.arena_ai.hint_daily_limit' => 1]);
     ($this->submit)('print(3)');
     ($this->submit)('print(4)');
+    [$first, $second] = Submission::orderBy('id')->pluck('id');
 
     Http::fake(['*' => Http::sequence()->push('down', 500)->push(['choices' => [['message' => ['content' => 'ok']]]])]);
     try {
-        $this->post('/submissions/1/ai-hint');
+        $this->post("/submissions/{$first}/ai-hint");
     } catch (Throwable) {
         // the sync queue used in tests rethrows
     }
-    expect(Submission::find(1)->hint_status)->toBe('error');
+    expect(Submission::find($first)->hint_status)->toBe('error');
 
-    $this->post('/submissions/1/ai-hint')->assertSessionHasNoErrors();
-    expect(Submission::find(1)->ai_response)->toBe('ok');
-    $this->post('/submissions/2/ai-hint')->assertSessionHasErrors('hint');
+    $this->post("/submissions/{$first}/ai-hint")->assertSessionHasNoErrors();
+    expect(Submission::find($first)->ai_response)->toBe('ok');
+    $this->post("/submissions/{$second}/ai-hint")->assertSessionHasErrors('hint');
 });

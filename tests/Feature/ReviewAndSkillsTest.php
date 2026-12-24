@@ -122,7 +122,7 @@ test('the migration merges old tags without losing any', function () {
         ->and($this->problem->tags()->orderBy('name')->pluck('name')->all())->toBe(['Hash Maps', 'Merge Sort'])
         ->and($other->tags()->orderBy('name')->pluck('name')->all())->toBe(['Math', 'Merge Sort'])
         ->and(($this->due)())->toBe('2026-01-04');
-});
+})->skip(fn () => DB::getDriverName() !== 'sqlite', 'MySQL takes "Merge sort" and "Merge Sort" for one name, so it never has both');
 
 test('only staff who manage problems set the difficulty', function () {
     $this->seed(RoleAndAuthoritySeeder::class);
@@ -149,6 +149,6 @@ test('missing difficulties are read from HackerEarth and nothing else changes', 
 
     $this->artisan('app:fetch-difficulties')->expectsOutputToContain('1 of 3')->assertSuccessful();
 
-    expect(Problem::where('problem_handle', '!=', 'one')->pluck('difficulty', 'title')->all())->toBe(['found' => 'medium', 'silent' => null, 'broken' => null]);
+    expect(Problem::where('problem_handle', '!=', 'one')->orderBy('id')->pluck('difficulty', 'title')->all())->toBe(['found' => 'medium', 'silent' => null, 'broken' => null]);
     Http::assertNotSent(fn ($request) => str_contains($request->url(), 'known-1'));
 });

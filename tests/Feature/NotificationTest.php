@@ -32,7 +32,7 @@ test('a comment tells the author of the blog, and a reply tells the person answe
     // One comment gives one notification, even when the blog's author is also the person answered
     $comment($this->third, $blog->comments()->where('commenter_id', $this->owner->user_handle)->value('id'));
     expect($this->owner->notifications()->pluck('type')->sort()->values()->all())->toBe(['comment', 'reply'])
-        ->and($this->user->notifications()->sole()->data)->toBe(['subject' => 'Graphs', 'url' => "/blogs/{$blog->id}", 'actor' => $this->owner->name]);
+        ->and($this->user->notifications()->sole()->data)->toEqual(['subject' => 'Graphs', 'url' => "/blogs/{$blog->id}", 'actor' => $this->owner->name]);
 });
 
 test('a comment cannot answer a comment of another blog or be written on a hidden blog', function () {

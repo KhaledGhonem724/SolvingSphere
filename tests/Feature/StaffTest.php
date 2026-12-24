@@ -81,7 +81,7 @@ test('announcements for one authority reach only its admins', function () {
     $this->actingAs(($this->admin)('Data Analyst'))->get('/staff')->assertInertia(fn ($page) => $page->has('announcements', 2));
     $this->actingAs(($this->admin)('Inspector'))->get('/staff')->assertInertia(fn ($page) => $page->has('announcements', 1));
 
-    $this->actingAs($this->boss)->put('/staff/announcements/'.Announcement::first()->id, ['title' => 'N', 'content' => 'C', 'audience' => 'everyone', 'authority_id' => 1]);
+    $this->actingAs($this->boss)->put('/staff/announcements/'.Announcement::first()->id, ['title' => 'N', 'content' => 'C', 'audience' => 'everyone', 'authority_id' => ($this->authority)('manage_statistics')]);
     expect(Announcement::first()->only(['title', 'authority_id']))->toBe(['title' => 'N', 'authority_id' => null]);
     $this->delete('/staff/announcements/'.Announcement::first()->id);
     expect(Announcement::count())->toBe(1);

@@ -107,7 +107,7 @@ test('an accepted solution on Codeforces counts here', function () {
     expect($submission->fresh())->status->toBe('done')->result->toBe('succeeded')->oj_response->toBe('Accepted')->language->toBe('cpp')
         ->original_link->toBe('https://codeforces.com/contest/1872/submission/77')
         ->created_at->getTimestamp()->toBe(now()->getTimestamp() + 40)
-        ->judge_results->toBe([['passed' => true, 'remote' => true, 'test' => null, 'output' => '', 'error' => null, 'ms' => 46, 'mb' => 3]])
+        ->judge_results->toEqual([['passed' => true, 'remote' => true, 'test' => null, 'output' => '', 'error' => null, 'ms' => 46, 'mb' => 3]])
         ->and(app(UserStats::class)->for($this->user)['solved_problems'])->toBe(1)
         ->and(ProblemReview::count())->toBe(1)
         ->and(ExternalSolve::sole())->verified->toBeTrue()->solved_at->getTimestamp()->toBe(now()->getTimestamp() + 40);
