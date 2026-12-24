@@ -65,6 +65,27 @@ class SourceController extends Controller
         return to_route('problems.show', $problem)->with(...ProblemController::added($problem));
     }
 
+    /** Where the button in the browser of the user sends them, with the problem after the # of the address. */
+    public function browser()
+    {
+        return Inertia::render('problems/FromBrowser');
+    }
+
+    /** Keeps a problem that the user has open on another site. */
+    public function receive(Request $request, ProblemCatalog $catalog)
+    {
+        $data = $request->validate(['url' => 'required|string|url|max:500', 'title' => 'nullable|string|max:500', 'html' => 'nullable|string|max:1500000']);
+
+        if (! ProblemCatalog::parse($data['url'])) {
+            return back()->withErrors(['url' => 'Open the page of one problem, then press the button.']);
+        }
+        $problem = $catalog->fromBrowser($data['url'], $data['html'] ?? '', $data['title'] ?? '', $request->user());
+
+        return $problem
+            ? to_route('problems.show', $problem)->with(...ProblemController::added($problem))
+            : back()->withErrors(['url' => 'The text of the problem was not on that page. Wait until it is shown there, then press the button again.']);
+    }
+
     public function solve(Request $request, ExternalProblem $external)
     {
         // A verified one stays as it is

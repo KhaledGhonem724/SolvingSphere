@@ -27,6 +27,9 @@ class StatementReader
      */
     public const SITES = ['Codeforces', 'AtCoder', 'HackerEarth', 'HackerRank'];
 
+    /** Sites that open for people and stop programs. A user who has the problem open can send what is on their screen. */
+    public const FROM_BROWSER = ['Codeforces', 'LeetCode'];
+
     public function __construct(private SourceApi $api, private HackerEarthImporter $hackerearth, private HtmlSanitizer $sanitizer) {}
 
     /** @return array{title: string, statement: string, notes: ?string, testcases: string, timelimit: string, memorylimit: string, difficulty: ?string, tags: list<string>} */
@@ -44,6 +47,25 @@ class StatementReader
             };
         }
 
+        return $this->finished($problem);
+    }
+
+    /**
+     * Reads the parts of a page that a user has open in their browser and sent with the button. They can hold anything.
+     *
+     * @return array The same as read()
+     */
+    public function fromBrowser(string $website, string $html, string $title): array
+    {
+        return $this->finished(match ($website) {
+            'Codeforces' => $this->codeforces($this->undrawn($html)),
+            'LeetCode' => $this->leetcode($html, $title),
+        });
+    }
+
+    /** Whatever the page was, only safe HTML leaves this class. */
+    private function finished(array $problem): array
+    {
         $problem['statement'] = trim($this->sanitizer->clean($problem['statement']));
         $notes = trim($this->sanitizer->clean($problem['notes'] ?? ''));
         $problem['notes'] = trim(strip_tags($notes, '<img>')) === '' ? null : $notes;
@@ -62,6 +84,10 @@ class StatementReader
         $page = $this->document($html, 'https://codeforces.com');
         $root = $this->find($page, 'problem-statement')[0] ?? throw new RuntimeException('No statement on the page.');
 
+        // Buttons that the page adds to its samples
+        foreach ($this->find($page, 'input-output-copier', $root) as $node) {
+            $node->parentNode->removeChild($node);
+        }
         foreach (['tex-font-style-tt' => 'code', 'tex-font-style-bf' => 'b', 'tex-font-style-it' => 'i', 'tex-font-style-sl' => 'i', 'tex-font-style-underline' => 'u', 'tex-font-style-striked' => 's', 'section-title' => 'h3'] as $class => $tag) {
             foreach ($this->find($page, $class, $root) as $node) {
                 $this->rename($node, $tag);
@@ -97,6 +123,38 @@ class StatementReader
                 $page->query(".//div[contains(@class, 'sample-tests')]//div[@class='input']//pre", $root),
                 $page->query(".//div[contains(@class, 'sample-tests')]//div[@class='output']//pre", $root),
             ),
+        ];
+    }
+
+    /** In a browser the formulas are drawn already, and each keeps its TeX in a script next to the drawing. */
+    private function undrawn(string $html): string
+    {
+        return preg_replace_callback('~<script[^>]*\btype="math/tex(;\s*mode=display)?"[^>]*>(.*?)</script>~s', function ($match) {
+            $tex = e(trim(preg_replace('~%?\s*(?:<!\[CDATA\[|\]\]>)~', '', $match[2])));
+
+            return ($match[1] ?? '') !== '' ? "\\[{$tex}\\]" : "\\({$tex}\\)";
+        }, $html);
+    }
+
+    /** Its problems ask for a function, not a program, so the examples stay in the text. */
+    private function leetcode(string $html, string $title): array
+    {
+        $page = $this->document($html, 'https://leetcode.com');
+        $root = $page->query("//*[@data-track-load='description_content']")->item(0) ?? throw new RuntimeException('No statement on the page.');
+        $level = $page->query("//*[contains(@class, 'text-difficulty-')]")->item(0)?->getAttribute('class') ?? '';
+
+        return [
+            'title' => trim(preg_replace('/^\(\d+\)\s*|\s+-\s+LeetCode.*$/i', '', $title)),
+            'statement' => $this->html($root),
+            'notes' => null,
+            'timelimit' => '',
+            'memorylimit' => '',
+            'testcases' => [],
+            'difficulty' => preg_match('/text-difficulty-(easy|medium|hard)/', $level, $match) ? $match[1] : null,
+            'tags' => array_slice(array_values(array_unique(array_filter(array_map(
+                fn ($link) => mb_substr(trim($link->textContent), 0, 50),
+                iterator_to_array($page->query("//a[contains(@href, '/tag/')]"), false),
+            )))), 0, 15),
         ];
     }
 

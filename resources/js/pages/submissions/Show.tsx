@@ -56,7 +56,7 @@ export default function ShowSubmission({ submission, problem, isOwner, locked }:
                     </CardContent>
                 </Card>
 
-                {isOwner && !problem.quiz && (
+                {isOwner && !problem.quiz && submission.code && submission.status !== 'sent' && (
                     <Card>
                         <CardHeader>
                             <CardTitle className="text-lg">{t('AI hint')}</CardTitle>
@@ -78,6 +78,8 @@ export default function ShowSubmission({ submission, problem, isOwner, locked }:
                                     ? t('Solve this problem first to see the answers of others.')
                                     : t('The code is hidden until the contest of your group ends.')}
                             </p>
+                        ) : !submission.code ? (
+                            <p className="text-muted-foreground text-sm">{t('The code of this solution is on the other site.')}</p>
                         ) : submission.language !== 'text' ? (
                             <CodeEditor language={submission.language} label={t('Submitted code')} value={submission.code} readOnly />
                         ) : (

@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
  * The name a user has on another site, used only to read their numbers and which problems they solved there.
@@ -19,7 +20,7 @@ class LinkedAccount extends Model
         'HackerEarth' => '/^[A-Za-z0-9_][A-Za-z0-9_.-]{0,49}$/D',
     ];
 
-    /** Those that also tell which problems it were. */
+    /** Those that also tell which problems it were. The others only tell how many. */
     public const LISTS_SOLVED = ['Codeforces', 'AtCoder'];
 
     private const PAGES = [
@@ -38,6 +39,11 @@ class LinkedAccount extends Model
         'AtCoder' => ['https://atcoder.jp/settings', 'Affiliation'],
         'HackerEarth' => ['https://www.hackerearth.com/', 'Bio'],
     ];
+
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'user_id', 'user_handle');
+    }
 
     /** The numbers are kept once the user has shown that the account is theirs, even when there are none yet. */
     public function proven(): bool

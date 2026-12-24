@@ -2,7 +2,6 @@ import AnswerForm from '@/components/answer-form';
 import { Block } from '@/components/arena/attempt-card';
 import DifficultyBadge from '@/components/arena/difficulty-badge';
 import CodeEditor from '@/components/code-editor';
-import HandOver from '@/components/hand-over';
 import { Markdown } from '@/components/markdown';
 import { Statement } from '@/components/statement';
 import { HintBox, type JudgedSubmission, OutcomeBadge, SubmissionResult, useJudgeUpdates } from '@/components/submission-result';
@@ -14,7 +13,7 @@ import { formatDay, t, timeAgo } from '@/lib/i18n';
 import { isQuiz, PROBLEM_TYPES, topicTags } from '@/lib/problems';
 import { cn } from '@/lib/utils';
 import { Head, Link, router, usePage, usePoll } from '@inertiajs/react';
-import { Check, Download, ExternalLink, Pencil, RefreshCw } from 'lucide-react';
+import { BookmarkPlus, Check, Download, ExternalLink, Link2, Pencil, RefreshCw } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
 interface ShowProblemProps {
@@ -52,13 +51,20 @@ interface ShowProblemProps {
     own: boolean;
     /** The text is missing here and its site can give it */
     canComplete: boolean;
-    /** Set when it is read and solved on another site, whose list we have or whose link was added */
+    /** The text is missing here, and only a person can open its page there */
+    fromBrowser: boolean;
+    /** The user whose browser the text came from */
+    broughtBy: string | null;
+    /** Set when it is judged on another site, whose list we have or whose link was added */
     external: {
         id: number;
         rating: number | null;
         solved: boolean;
         verified: boolean;
+        /** Its list of solved problems can be read */
         canSync: boolean;
+        /** The result of one solution can be read */
+        givesResult: boolean;
         submitUrl: string;
         /** The user's own account there, linked on the page of the other sites */
         account: { handle: string; status: string } | null;
@@ -74,7 +80,7 @@ interface ShowProblemProps {
 }
 
 export default function ShowProblem({ mySubmissions, ...props }: ShowProblemProps) {
-    const { problem, samples, judgeable, own, canComplete, external, review } = props;
+    const { problem, samples, judgeable, own, canComplete, fromBrowser, broughtBy, external, review } = props;
     const { user, authorities } = usePage().props.auth;
     const canEdit = authorities.includes('manage_problems');
     const url = `/problems/${problem.problem_handle}`;
@@ -139,6 +145,7 @@ export default function ShowProblem({ mySubmissions, ...props }: ShowProblemProp
                                             {t('Rating')}: {external.rating}
                                         </span>
                                     )}
+                                    {broughtBy && <span>{t('The text came from the browser of {name}', { name: broughtBy })}</span>}
                                 </>
                             )}
                             {own && problem.link && (
@@ -164,7 +171,7 @@ export default function ShowProblem({ mySubmissions, ...props }: ShowProblemProp
                             ) : problem.statement ? (
                                 <Statement html={problem.statement} />
                             ) : (
-                                <NoStatement {...problem} canComplete={canComplete} judgeable={judgeable} />
+                                <NoStatement {...problem} canComplete={canComplete} fromBrowser={fromBrowser} />
                             )}
                             {problem.details?.code && (
                                 <CodeEditor label={t('Code')} language={problem.details.language} value={problem.details.code} readOnly />
@@ -219,14 +226,14 @@ export default function ShowProblem({ mySubmissions, ...props }: ShowProblemProp
                             </CardContent>
                         </Card>
                     )}
-                    {user && external && !judgeable && <SolveElsewhere {...external} website={problem.website} link={problem.link} />}
-                    {user && !external && !judgeable && (
+                    {user && own && !judgeable && (
                         <Card>
                             <CardContent className="text-sm">{t('This problem has no sample tests, so it cannot be judged here.')}</CardContent>
                         </Card>
                     )}
-                    {user && judgeable && <Solve key={problem.id} {...props} url={url} draftKey={`${user.user_handle}:${problem.problem_handle}`} />}
-                    {user && external && judgeable && <SolveElsewhere {...external} here website={problem.website} link={problem.link} />}
+                    {user && (judgeable || !own) && (
+                        <Solve key={problem.id} {...props} url={url} draftKey={`${user.user_handle}:${problem.problem_handle}`} />
+                    )}
                     {review && <Review review={review} url={`/reviews/${problem.problem_handle}`} />}
                     {mySubmissions.length > 0 && (
                         <Card className="gap-2">
@@ -254,19 +261,40 @@ type SolveProps = Pick<
 
 function Solve({ problem, url, samples, hiddenTests, languages, limits, external, own, userSubmission, review, explanation, draftKey }: SolveProps) {
     const quiz = isQuiz(problem.type);
-    useJudgeUpdates(userSubmission, ['userSubmission', 'mySubmissions', 'review', 'explanation']);
+    useJudgeUpdates(userSubmission, ['userSubmission', 'mySubmissions', 'review', 'explanation', 'external']);
+    const site = problem.website;
+    const linked = !!external?.account;
 
     return (
         <>
             <Card className="gap-3">
                 <CardHeader>
-                    <CardTitle>{quiz ? t('Your answer') : t('Your solution')}</CardTitle>
+                    <CardTitle className="flex items-center gap-2">
+                        {external?.solved && <Check className="size-5 text-green-600" aria-hidden />}
+                        {external?.solved ? t('You solved this problem') : quiz ? t('Your answer') : t('Your solution')}
+                    </CardTitle>
                     {!quiz && (
-                        <p className="text-muted-foreground text-sm">
-                            {hiddenTests > 0
-                                ? t('It runs on the samples and on hidden tests. Hidden tests: {n}.', { n: hiddenTests })
-                                : t('It runs on the samples of this problem.')}{' '}
-                            {!own && t('When several answers are right, only the one in the sample is accepted here.')}
+                        <p className="text-muted-foreground text-sm leading-6">
+                            {!own
+                                ? !external?.givesResult
+                                    ? t(
+                                          '{site} judges it on its hidden tests, and does not tell others the result. After you solve it there, mark it here.',
+                                          { site },
+                                      )
+                                    : linked
+                                      ? external.canSync
+                                          ? t('{site} judges it on its hidden tests, and the result comes here by itself.', { site })
+                                          : t(
+                                                '{site} judges it on its hidden tests, and shows us only how many problems you solved. So send one solution at a time, and wait for its result here.',
+                                                { site },
+                                            )
+                                      : t(
+                                            '{site} judges it on its hidden tests. Link your account there one time, and results come here by themselves.',
+                                            { site },
+                                        )
+                                : hiddenTests > 0
+                                  ? t('It runs on the samples and on hidden tests. Hidden tests: {n}.', { n: hiddenTests })
+                                  : t('It runs on the samples of this problem.')}
                         </p>
                     )}
                 </CardHeader>
@@ -280,7 +308,9 @@ function Solve({ problem, url, samples, hiddenTests, languages, limits, external
                         // The old answer would spoil a review
                         last={review?.is_due ? null : userSubmission}
                         draftKey={draftKey}
+                        elsewhere={own ? undefined : { website: site, url: external?.submitUrl ?? problem.link, result: linked }}
                     />
+                    {external && <OnItsSite {...external} website={site} />}
                 </CardContent>
             </Card>
             {userSubmission && (
@@ -290,16 +320,16 @@ function Solve({ problem, url, samples, hiddenTests, languages, limits, external
                     </CardHeader>
                     <CardContent className="space-y-4">
                         <SubmissionResult submission={userSubmission} samples={samples} elsewhere={!own} />
-                        {!own && userSubmission.status === 'done' && userSubmission.result === 'succeeded' && (
-                            <HandOver code={userSubmission.code} website={problem.website} url={external?.submitUrl ?? problem.link} />
-                        )}
                         {/* A right answer needs no hint */}
-                        {!quiz && (userSubmission.result !== 'succeeded' || userSubmission.hint) && (
-                            <div className="space-y-2 border-t pt-4">
-                                <h2 className="text-sm font-semibold">{t('AI hint')}</h2>
-                                <HintBox key={userSubmission.id} submission={userSubmission} />
-                            </div>
-                        )}
+                        {!quiz &&
+                            userSubmission.code &&
+                            userSubmission.status !== 'sent' &&
+                            (userSubmission.result !== 'succeeded' || userSubmission.hint) && (
+                                <div className="space-y-2 border-t pt-4">
+                                    <h2 className="text-sm font-semibold">{t('AI hint')}</h2>
+                                    <HintBox key={userSubmission.id} submission={userSubmission} />
+                                </div>
+                            )}
                     </CardContent>
                 </Card>
             )}
@@ -322,12 +352,12 @@ function NoStatement({
     problem_handle,
     website,
     canComplete,
-    judgeable,
+    fromBrowser,
 }: {
     problem_handle: string;
     website: string;
     canComplete: boolean;
-    judgeable: boolean;
+    fromBrowser: boolean;
 }) {
     const { user } = usePage().props.auth;
     const [loading, setLoading] = useState(false);
@@ -341,38 +371,48 @@ function NoStatement({
     return (
         <div className="grid justify-items-start gap-3 text-sm leading-6">
             <p>
-                {judgeable
-                    ? t('Read the statement on {site} using the link above, then write your solution here to run it on the samples.', {
+                {fromBrowser
+                    ? t('{site} did not let us read its text. If you have it open in your browser, a button there brings it here for everybody.', {
                           site: website,
                       })
-                    : t('This problem is read and solved on {site}.', { site: website })}
+                    : t('Its text is not here yet. Read it on {site} with the link above.', { site: website })}
             </p>
-            {canComplete && user && (
-                <Button disabled={loading} onClick={bring}>
-                    <Download className={cn(loading && 'animate-pulse')} />
-                    {loading ? t('Bringing the problem…') : t('Bring the whole problem here')}
-                </Button>
+            {user && (
+                <div className="flex flex-wrap gap-2">
+                    {fromBrowser && (
+                        <Button asChild>
+                            <Link href="/sources/browser">
+                                <BookmarkPlus />
+                                {t('Bring it from my browser')}
+                            </Link>
+                        </Button>
+                    )}
+                    {canComplete && (
+                        <Button variant={fromBrowser ? 'outline' : 'default'} disabled={loading} onClick={bring}>
+                            <Download className={cn(loading && 'animate-pulse')} />
+                            {loading ? t('Bringing the problem…') : fromBrowser ? t('Try to read it again') : t('Bring the whole problem here')}
+                        </Button>
+                    )}
+                </div>
             )}
         </div>
     );
 }
 
-function SolveElsewhere({
+/** For a problem of another site: the user sends the solution there, and its result comes here from their account. */
+function OnItsSite({
     id,
     solved,
     verified,
     canSync,
-    submitUrl,
+    givesResult,
     account,
     website,
-    link,
-    here = false,
-}: NonNullable<ShowProblemProps['external']> & { website: string; link: string; /** It can be solved on this page too */ here?: boolean }) {
+}: NonNullable<ShowProblemProps['external']> & { website: string }) {
     const mark = () => router.visit(`/sources/${id}/solve`, { method: solved ? 'delete' : 'put', preserveScroll: true });
-    const [code, setCode] = useState('');
     const checking = account?.status === 'waiting';
     const check = () => router.post('/sources/accounts', { website, handle: account!.handle }, { preserveScroll: true, preserveState: true });
-    const { start, stop } = usePoll(3000, { only: ['external'] }, { autoStart: false });
+    const { start, stop } = usePoll(3000, { only: ['external', 'mySubmissions', 'userSubmission'] }, { autoStart: false });
 
     useEffect(() => {
         if (checking) start();
@@ -381,54 +421,30 @@ function SolveElsewhere({
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [checking]);
 
+    if (verified) return null;
+
     return (
-        <Card className="gap-3">
-            <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                    {solved && <Check className="size-5 text-green-600" aria-hidden />}
-                    {solved ? t('You solved this problem') : here ? t('On {site}', { site: website }) : t('Your solution')}
-                </CardTitle>
-            </CardHeader>
-            <CardContent className="grid gap-3 text-sm">
-                <p>
-                    {verified
-                        ? t('We read this from your account on {site}.', { site: website })
-                        : here
-                          ? t('{site} has more tests than the samples. If you solve it there, mark the problem here.', { site: website })
-                          : t('Send your solution on {site}, then mark the problem here. It does not count in your score.', { site: website })}
-                </p>
-                <div className="flex flex-wrap gap-2">
-                    <Button asChild variant={solved || here ? 'outline' : 'default'}>
-                        <a href={link} target="_blank" rel="noopener noreferrer">
-                            <ExternalLink />
-                            {t('Open on {site}', { site: website })}
-                        </a>
-                    </Button>
-                    {!verified && (
-                        <Button variant="outline" onClick={mark}>
-                            {solved ? t('Remove the mark') : t('I solved it')}
-                        </Button>
-                    )}
-                </div>
-                {!verified && !here && (
-                    <div className="grid grid-cols-1 gap-3 border-t pt-3">
-                        <CodeEditor small language="text" label={t('Write your solution here')} value={code} onChange={setCode} />
-                        <HandOver code={code} website={website} url={submitUrl} />
-                    </div>
-                )}
-                {account && !verified && (
-                    <Button variant="secondary" className="justify-self-start" disabled={checking} onClick={check}>
-                        <RefreshCw className={cn(checking && 'animate-spin')} />
-                        {checking ? t('Reading your solved problems…') : t('I sent it, check my account')}
-                    </Button>
-                )}
-                {canSync && !account && !verified && (
-                    <Link href={`/sources?website=${website}`} className="text-muted-foreground underline">
-                        {t('Link your account and your solved problems are marked for you')}
+        <div className="mt-4 grid justify-items-start gap-3 border-t pt-4 text-sm">
+            {givesResult && !account && (
+                <Button asChild variant="secondary">
+                    <Link href={`/sources?website=${website}`}>
+                        <Link2 />
+                        {t('Link your account on {site}', { site: website })}
                     </Link>
+                </Button>
+            )}
+            <div className="flex flex-wrap gap-2">
+                {account && canSync && (
+                    <Button variant="outline" size="sm" disabled={checking} onClick={check}>
+                        <RefreshCw className={cn(checking && 'animate-spin')} />
+                        {checking ? t('Reading your solved problems…') : t('I solved it before, check my account')}
+                    </Button>
                 )}
-            </CardContent>
-        </Card>
+                <Button variant="ghost" size="sm" onClick={mark}>
+                    {solved ? t('Remove the mark') : t('Mark it as solved, without points')}
+                </Button>
+            </div>
+        </div>
     );
 }
 

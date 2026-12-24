@@ -32,7 +32,7 @@ class HintWriter
 
         $samples = $submission->problem->sampleTests();
         foreach ($submission->judge_results ?? [] as $i => $result) {
-            if (! $result['passed'] && isset($samples[$i])) {
+            if (! $result['passed'] && empty($result['remote']) && isset($samples[$i])) {
                 $parts[] = "Failed sample input:\n".mb_substr($samples[$i]['input'], 0, 1000);
                 $parts[] = "Expected output:\n".mb_substr($samples[$i]['output'], 0, 1000);
                 $parts[] = "The program's output:\n".mb_substr($result['error'] ?? $result['output'], 0, 1000);

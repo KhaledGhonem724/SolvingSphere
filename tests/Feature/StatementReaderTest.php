@@ -125,9 +125,9 @@ test('a pasted link brings the whole problem, also when it is newer than our lis
 
     $this->post('/problems/create', ['problem-url' => 'https://codeforces.com/contest/9999/problem/B2'])->assertRedirect('/problems/codeforces-9999b2')->assertSessionHas('success');
 
-    expect(Problem::sole())->title->toBe('Boxes of toys')->canBeJudged()->toBeTrue()->link->toBe('https://codeforces.com/problemset/problem/9999/B2')
+    expect(Problem::sole())->title->toBe('Boxes of toys')->canBeJudged()->toBeFalse()->link->toBe('https://codeforces.com/problemset/problem/9999/B2')
         ->and(ExternalProblem::sole()->problem_id)->toBe(Problem::sole()->id);
-    $this->get('/problems/codeforces-9999b2')->assertInertia(fn ($page) => $page->where('canComplete', false)->where('judgeable', true)->has('samples', 1));
+    $this->get('/problems/codeforces-9999b2')->assertInertia(fn ($page) => $page->where('canComplete', false)->where('judgeable', false)->has('samples', 1));
 });
 
 test('a problem whose site does not answer is added and completed later', function () {

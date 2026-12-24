@@ -2,12 +2,10 @@
 
 namespace App\Jobs;
 
-use App\Models\ProblemReview;
 use App\Models\Submission;
 use App\Services\Arena\CompileError;
 use App\Services\Arena\Judge;
 use App\Services\Arena\Sandbox;
-use App\Services\UserStats;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\Log;
@@ -30,18 +28,7 @@ class JudgeSubmission implements ShouldQueue
 
         [$solved, $message, $results] = $this->submission->problem->isQuiz() ? $this->quiz($judge) : $this->tests($judge);
 
-        // Before the result is shown, so the page gets both. A problem here must not fail the judging.
-        rescue(fn () => ProblemReview::record($this->submission, $solved));
-
-        $this->submission->update([
-            'status' => 'done',
-            'result' => $solved ? 'succeeded' : 'failed',
-            'oj_response' => $message,
-            'judge_results' => $results,
-        ]);
-
-        // A problem with the badges must not fail the judging
-        rescue(fn () => app(UserStats::class)->award($this->submission->owner));
+        $this->submission->finish($solved, $message, $results);
     }
 
     /** @return array{bool, string, null} */

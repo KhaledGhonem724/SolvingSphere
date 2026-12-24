@@ -28,4 +28,6 @@ export const LANGUAGES: Record<string, string> = {
     go: 'Go',
     sql: 'SQL',
     text: 'Quiz answer',
+    /** Solutions sent on other sites */
+    other: 'Another language',
 };

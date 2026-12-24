@@ -10,10 +10,12 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 
+use App\Jobs\FetchVerdict;
 use App\Jobs\JudgeSubmission;
 use App\Jobs\WriteSubmissionHint;
 
 use App\Models\GroupEvent;
+use App\Models\LinkedAccount;
 use App\Models\Submission;
 use App\Models\Problem;
 use App\Services\Arena\Languages;
@@ -106,7 +108,7 @@ class SubmissionController extends Controller
         }
 
         $problem = Problem::where('problem_handle', $problem_handle)->firstOrFail();
-        if ($problem->type !== 'code') {
+        if ($problem->type !== 'code' || ! $problem->isOwn()) {
             return back()->withErrors(['problem_handle' => 'Answer this problem on its own page.']);
         }
 
@@ -126,6 +128,10 @@ class SubmissionController extends Controller
     // Store a new submission; the judge runs it in the background
     private function submit(Request $request, Problem $problem): Submission
     {
+        if (! $problem->isOwn()) {
+            return $this->sendElsewhere($request, $problem);
+        }
+
         $validated = $problem->type === 'choice' ? $this->chosen($request, $problem) : $request->validate([
             'code' => 'required|string|max:65000',
             'language' => ['required', Rule::in($problem->languages())],
@@ -143,6 +149,36 @@ class SubmissionController extends Controller
 
         // A quiz has nothing to run, so its result is on the next page already
         $problem->isQuiz() ? Bus::dispatchNow(new JudgeSubmission($submission)) : JudgeSubmission::dispatch($submission);
+
+        return $submission;
+    }
+
+    /** The user sends it on the site of the problem. We keep the code and wait for what the judge there says. */
+    private function sendElsewhere(Request $request, Problem $problem): Submission
+    {
+        $data = $request->validate(['code' => 'required|string|max:65000', 'language' => ['required', Rule::in(Languages::available())]]);
+        $mine = ['owner_id' => $request->user()->user_handle];
+
+        $account = LinkedAccount::firstWhere(['user_id' => $mine['owner_id'], 'website' => $problem->website]);
+        if (! $problem->external || ! $account?->proven()) {
+            throw ValidationException::withMessages(['problem_handle' => 'This problem is judged on its own site. Link your account there and its result comes here.']);
+        }
+
+        $waiting = fn () => Submission::where($mine)->where('status', 'sent');
+        $submission = $waiting()->where('problem_id', $problem->id)->where('updated_at', '>', now()->subMinutes(5))->latest('id')->first();
+        if ($submission) {
+            // Its result is being waited for already
+            $submission->update($data);
+
+            return $submission;
+        }
+        // The numbers of HackerEarth tell about one problem at a time. On the others, an older one of this problem was forgotten.
+        $waiting()->whereHas('problem', fn ($other) => $problem->website === 'HackerEarth' ? $other->where('website', 'HackerEarth') : $other->whereKey($problem->id))
+            ->update(['status' => 'error', 'oj_response' => 'Another solution was sent after this one.']);
+
+        $submission = $problem->submissions()->create($data + $mine + ['status' => 'sent', 'oj_response' => '']);
+        // HackerEarth has to be asked before the user sends it there
+        FetchVerdict::dispatch($submission)->delay($problem->website === 'HackerEarth' ? 0 : FetchVerdict::wait($problem->website));
 
         return $submission;
     }
@@ -196,7 +232,7 @@ class SubmissionController extends Controller
         $submission = Submission::findOrFail($id);
         abort_unless($submission->owner_id === Auth::user()->user_handle, 403);
 
-        if ($submission->problem->isQuiz()) {
+        if ($submission->problem->isQuiz() || trim($submission->code) === '') {
             return back()->withErrors(['hint' => 'There are no AI hints for this kind of problem.']);
         }
 
@@ -208,7 +244,7 @@ class SubmissionController extends Controller
             return back();
         }
 
-        if (in_array($submission->status, ['queued', 'running'], true)) {
+        if (in_array($submission->status, ['queued', 'running', 'sent'], true)) {
             return back()->withErrors(['hint' => 'Wait for the tests to finish first.']);
         }
 

@@ -116,14 +116,15 @@ test('a query is compared by its rows', function () {
     expect(Submission::orderBy('id')->pluck('result')->all())->toBe(['succeeded', 'failed', 'failed', 'failed', 'failed']);
 });
 
-test('an imported problem keeps its text and gets hidden tests', function () {
-    $problem = Problem::factory()->create(['problem_handle' => 'far', 'title' => 'Far', 'statement' => '<p>Old</p>', 'testcases' => json_encode([['input' => "3\r\n", 'output' => "6\r\n"]])]);
+test('an imported problem keeps its text and tests, and staff change what is ours', function () {
+    $problem = Problem::factory()->create(['website' => 'Codeforces', 'problem_handle' => 'far', 'title' => 'Far', 'statement' => '<p>Old</p>', 'judge' => ['brought_by' => 'someone'],
+        'testcases' => json_encode([['input' => "3\r\n", 'output' => "6\r\n"]])]);
     $edit = $this->actingAs($this->staff)->get('/staff/problems/far/edit')->assertOk()->viewData('page')['props']['problem'];
 
-    $this->put('/staff/problems/far', ['title' => 'Changed', 'type' => 'choice', 'solution' => 'print(int(input()) * 2)', 'hidden' => [['input' => '9']]] + $edit)->assertSessionHasNoErrors();
+    $this->put('/staff/problems/far', ['title' => 'Changed', 'type' => 'choice', 'solution' => 'print(int(input()) * 2)', 'hidden' => [['input' => '9']], 'difficulty' => 'hard', 'explanation' => 'Count.'] + $edit)->assertSessionHasNoErrors();
     $problem->refresh();
-    expect($problem->only(['title', 'statement', 'type']))->toBe(['title' => 'Far', 'statement' => '<p>Old</p>', 'type' => 'code'])
-        ->and($problem->hiddenTests())->toBe([['input' => '9', 'output' => "18\n"]]);
+    expect($problem->only(['title', 'statement', 'type', 'difficulty']))->toBe(['title' => 'Far', 'statement' => '<p>Old</p>', 'type' => 'code', 'difficulty' => 'hard'])
+        ->and($problem->judge)->toEqual(['explanation' => 'Count.', 'brought_by' => 'someone'])->and($problem->sampleTests())->toHaveCount(1);
     $this->delete('/staff/problems/far')->assertSessionHas('error');
 });
 

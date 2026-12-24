@@ -8,7 +8,8 @@ import { useEffect, useState } from 'react';
 
 export interface JudgedSubmission {
     id: number;
-    status: 'queued' | 'running' | 'done' | 'error';
+    /** sent: the user is sending it on another site, whose result is waited for */
+    status: 'queued' | 'running' | 'sent' | 'done' | 'error';
     result: string;
     oj_response: string | null;
     judge_results: Array<{
@@ -21,6 +22,9 @@ export interface JudgedSubmission {
         skipped?: boolean;
         /** It did not compile, so nothing ran. The error is what the compiler said. */
         compiler?: boolean;
+        /** What the judge of another site said about the whole solution, and the test it stopped at */
+        remote?: boolean;
+        test?: number | null;
     }> | null;
     /** Null until it is accepted. The shares need a few other people. */
     standing?: { ms: number; mb: number | null; faster: number | null; lighter: number | null } | null;
@@ -28,18 +32,20 @@ export interface JudgedSubmission {
     hint: string | null;
 }
 
-const isBusy = (status: string | null) => status === 'queued' || status === 'running';
+const isBusy = (status: string | null) => status === 'queued' || status === 'running' || status === 'sent';
 
-/** Reloads the named page props every two seconds while the judge or the AI is working. */
+/** Reloads the named page props every few seconds while the judge or the AI is working. */
 export function useJudgeUpdates(submission: JudgedSubmission | null, props: string[]) {
     const busy = !!submission && (isBusy(submission.status) || (!submission.hint && isBusy(submission.hint_status)));
     const only = props.join();
+    // Another site needs longer
+    const pause = submission?.status === 'sent' ? 6000 : 2000;
 
     useEffect(() => {
         if (!busy) return;
-        const timer = setInterval(() => router.reload({ only: only.split(',') }), 2000);
+        const timer = setInterval(() => !document.hidden && router.reload({ only: only.split(',') }), pause);
         return () => clearInterval(timer);
-    }, [busy, only]);
+    }, [busy, only, pause]);
 }
 
 const OUTCOMES: Record<string, [label: string, color: string]> = {
@@ -47,6 +53,7 @@ const OUTCOMES: Record<string, [label: string, color: string]> = {
     failed: ['Failed', 'bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-200'],
     queued: ['Waiting', 'bg-muted text-muted-foreground'],
     running: ['Running', 'bg-muted text-muted-foreground'],
+    sent: ['Waiting', 'bg-muted text-muted-foreground'],
     error: ['Not judged', 'bg-yellow-100 text-yellow-800 dark:bg-yellow-950 dark:text-yellow-200'],
 };
 
@@ -67,6 +74,7 @@ interface SubmissionResultProps {
 export function SubmissionResult({ submission, samples, elsewhere }: SubmissionResultProps) {
     const hidden = submission.judge_results?.filter((result) => result.hidden) ?? [];
     const passed = submission.status === 'done' && submission.result === 'succeeded';
+    const remote = submission.judge_results?.find((result) => result.remote);
     const compiler = submission.judge_results?.find((result) => result.compiler)?.error;
 
     return (
@@ -75,17 +83,24 @@ export function SubmissionResult({ submission, samples, elsewhere }: SubmissionR
                 {isBusy(submission.status) ? (
                     <span className="text-muted-foreground flex items-center gap-2">
                         <LoaderCircle className="h-4 w-4 animate-spin" />
-                        {submission.status === 'queued' ? t('Waiting in the queue') : t('Running the tests')}
+                        {submission.status === 'sent'
+                            ? t(
+                                  'Waiting for the result of the other site. It comes here by itself after you send the code there. That can take some minutes.',
+                              )
+                            : submission.status === 'queued'
+                              ? t('Waiting in the queue')
+                              : t('Running the tests')}
                     </span>
                 ) : (
                     <span className={passed ? 'text-green-700 dark:text-green-400' : 'text-red-600 dark:text-red-400'}>
                         {t(submission.oj_response || submission.result)}
+                        {remote?.test && ` · ${t('Test {n}', { n: remote.test })}`}
                     </span>
                 )}
             </p>
             {passed && submission.standing && <Standing {...submission.standing} />}
             {compiler && <Block label={t('What the compiler said')}>{compiler}</Block>}
-            {submission.judge_results && submission.judge_results.length > 0 && !compiler && !isBusy(submission.status) && (
+            {submission.judge_results && submission.judge_results.length > 0 && !compiler && !remote && !isBusy(submission.status) && (
                 <Tests results={submission.judge_results} />
             )}
             {submission.judge_results?.map(
@@ -94,6 +109,7 @@ export function SubmissionResult({ submission, samples, elsewhere }: SubmissionR
                     !result.skipped &&
                     !result.hidden &&
                     !result.compiler &&
+                    !result.remote &&
                     samples[index] && (
                         <div key={index} className="grid gap-3 md:grid-cols-3">
                             <Block label={t('Sample {n} input', { n: index + 1 })}>{samples[index].input}</Block>
@@ -107,7 +123,7 @@ export function SubmissionResult({ submission, samples, elsewhere }: SubmissionR
                     {t('Hidden tests passed: {n} of {total}', { n: hidden.filter((result) => result.passed).length, total: hidden.length })}
                 </p>
             )}
-            {passed && elsewhere && submission.judge_results && hidden.length === 0 && (
+            {passed && elsewhere && submission.judge_results && !remote && hidden.length === 0 && (
                 <p className="text-muted-foreground text-sm">
                     {t('Only the sample tests were checked. Submit on the original site for an official verdict.')}
                 </p>

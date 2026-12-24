@@ -13,8 +13,9 @@ class StoreProblemRequest extends FormRequest
     public function rules(): array
     {
         $problem = $this->route('problem');
-        $type = $problem->type ?? $this->input('type');
         $own = ! $problem || $problem->isOwn();
+        // A problem from another site keeps its text and limits. It is judged there, so it needs no tests here.
+        $type = $own ? $problem->type ?? $this->input('type') : null;
         $only = fn (string ...$types) => in_array($type, $types, true) ? 'required' : 'exclude';
 
         return [
@@ -27,10 +28,9 @@ class StoreProblemRequest extends FormRequest
             'tags.*' => 'string|max:50',
             'explanation' => 'nullable|string|max:5000',
 
-            // A problem from another site keeps its limits
-            'time_limit' => [$limited = $own && $only('code', 'fix', 'sql') === 'required' ? 'nullable' : 'exclude', 'numeric', 'min:0.5', 'max:10'],
+            'time_limit' => [$limited = $only('code', 'fix', 'sql') === 'required' ? 'nullable' : 'exclude', 'numeric', 'min:0.5', 'max:10'],
             'memory_limit' => [$limited, 'integer', 'min:64', 'max:512'],
-            'compare' => ['nullable', Rule::in(['lines', 'numbers'])],
+            'compare' => [$own ? 'nullable' : 'exclude', Rule::in(['lines', 'numbers'])],
 
             'language' => [$only('code', 'fix', 'output'), Rule::in(Languages::available())],
             'solution' => [$only('code', 'fix', 'sql'), 'string', 'max:20000'],

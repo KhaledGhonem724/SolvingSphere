@@ -77,7 +77,7 @@ test('a failed import returns a form error and stores nothing', function (Closur
     'unreachable' => [fn () => throw new ConnectionException('refused')],
 ]);
 
-test('the link of a problem that is already here opens it, and brings its text when it has none', function () {
+test('the link of a problem that is already here opens it, and brings its text and tags when it has none', function () {
     Http::fake(['*' => Http::response(problemPage())]);
     $problem = Problem::factory()->create(['problem_handle' => 'add-two-ab12', 'website' => 'HackerEarth', 'link' => PROBLEM_URL, 'statement' => '', 'title' => 'Ours']);
 
@@ -85,5 +85,5 @@ test('the link of a problem that is already here opens it, and brings its text w
     $this->post('/problems/create', ['problem-url' => PROBLEM_URL])->assertRedirect('/problems/add-two-ab12');
 
     Http::assertSentCount(1);
-    expect(Problem::sole())->title->toBe('Ours')->statement->toContain('Add')->and($problem->tags()->count())->toBe(0);
+    expect(Problem::sole())->title->toBe('Ours')->statement->toContain('Add')->and($problem->tags()->count())->toBe(2);
 });

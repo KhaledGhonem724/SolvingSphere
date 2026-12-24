@@ -39,7 +39,7 @@ test('plain text comparisons are kept', function () {
 
 test('the problem page sends sanitized html', function () {
     Problem::factory()->create([
-        'problem_handle' => 'p-1', 'statement' => '<p>ok</p><script>alert(1)</script>', 'notes' => '<img src=x onerror=alert(1)>',
+        'website' => 'Codeforces', 'problem_handle' => 'p-1', 'statement' => '<p>ok</p><script>alert(1)</script>', 'notes' => '<img src=x onerror=alert(1)>',
     ]);
 
     $problem = $this->get('/problems/p-1')->assertOk()->viewData('page')['props']['problem'];

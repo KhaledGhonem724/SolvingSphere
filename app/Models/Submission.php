@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Services\UserStats;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -58,6 +60,43 @@ class Submission extends Model
             : (int) round(100 * $others->filter(fn ($other) => $other[$i] > $mine)->count() / $others->count());
 
         return ['ms' => $ms, 'mb' => $mb ?: null, 'faster' => $share(0, $ms), 'lighter' => $mb ? $share(1, $mb) : null];
+    }
+
+    /** Keeps the result, then does what depends on it: reviews and badges. */
+    public function finish(bool $solved, string $message, ?array $results): void
+    {
+        // Before the result is shown, so the page gets both. A problem here must not lose the result.
+        rescue(fn () => ProblemReview::record($this, $solved));
+
+        $this->update([
+            'status' => 'done',
+            'result' => $solved ? 'succeeded' : 'failed',
+            'oj_response' => $message,
+            'judge_results' => $results,
+        ]);
+
+        rescue(fn () => app(UserStats::class)->award($this->owner));
+    }
+
+    /**
+     * Problems that a user solved on another site count here too, once the account is shown to be theirs
+     * and the problem has a page here. The code stays there.
+     *
+     * @param  Builder<ExternalSolve>|HasMany<ExternalSolve, ExternalProblem>  $solves
+     */
+    public static function countSolves(Builder|HasMany $solves): void
+    {
+        $solves->where('verified', true)->with('externalProblem:id,problem_id')
+            ->whereHas('externalProblem', fn ($external) => $external->whereNotNull('problem_id'))
+            ->get()->each(function (ExternalSolve $solve) {
+                $about = ['owner_id' => $solve->user_id, 'problem_id' => $solve->externalProblem->problem_id];
+                if (self::where($about)->where('status', 'done')->where('result', 'succeeded')->doesntExist()) {
+                    self::forceCreate($about + [
+                        'code' => '', 'language' => 'other', 'status' => 'done', 'result' => 'succeeded', 'oj_response' => 'Accepted',
+                        'created_at' => $solve->solved_at, 'updated_at' => now(),
+                    ]);
+                }
+            });
     }
 
     // Relationships

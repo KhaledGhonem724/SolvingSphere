@@ -117,15 +117,29 @@ class Problem extends Model
         return in_array($this->website, [self::OWN_SITE, self::EXERCISM], true);
     }
 
+    /** Only our own problems run here. The others are judged by their site, which has their hidden tests. */
     public function canBeJudged(): bool
     {
-        return $this->isQuiz() || $this->sampleTests() !== [];
+        return $this->isOwn() && ($this->isQuiz() || $this->sampleTests() !== []);
     }
 
     /** The same as canBeJudged(), in the database. */
     public function scopeJudgeable(Builder $query): void
     {
-        $query->where(fn ($either) => $either->where('problems.testcases', 'like', '[{%')->orWhereIn('problems.type', self::QUIZ_TYPES));
+        $query->whereIn('problems.website', [self::OWN_SITE, self::EXERCISM])
+            ->where(fn ($either) => $either->where('problems.testcases', 'like', '[{%')->orWhereIn('problems.type', self::QUIZ_TYPES));
+    }
+
+    /** Judged on a site that tells us the result, when the user has linked an account there. */
+    public function isJudgedThere(): bool
+    {
+        return isset(LinkedAccount::HANDLES[$this->website]);
+    }
+
+    /** Problems whose result we can know, here or there. */
+    public function scopeWithResult(Builder $query): void
+    {
+        $query->where(fn ($either) => $either->judgeable()->orWhereIn('problems.website', array_keys(LinkedAccount::HANDLES)));
     }
 
     /** @return list<string> Languages an answer may be written in */

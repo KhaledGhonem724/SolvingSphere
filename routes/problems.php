@@ -18,6 +18,8 @@ Route::middleware('auth')->group(function () {
 // Problems on other sites
 Route::prefix('sources')->middleware('auth')->name('sources.')->group(function () {
     Route::get('/', [SourceController::class, 'index'])->name('index');
+    Route::get('browser', [SourceController::class, 'browser'])->name('browser');
+    Route::post('browser', [SourceController::class, 'receive'])->middleware('throttle:20,1')->name('receive');
     Route::post('accounts', [SourceController::class, 'link'])->middleware('throttle:6,1')->name('link');
     Route::delete('accounts/{website}', [SourceController::class, 'unlink'])->name('unlink');
     Route::post('{external}/add', [SourceController::class, 'store'])->middleware('throttle:30,1')->name('add');

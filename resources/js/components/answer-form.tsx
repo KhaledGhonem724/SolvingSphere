@@ -2,6 +2,7 @@ import CodeEditor from '@/components/code-editor';
 import { SelectField, TextareaField } from '@/components/field';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
+import { copyText } from '@/lib/clipboard';
 import { t } from '@/lib/i18n';
 import { LANGUAGES } from '@/lib/problems';
 import { useForm } from '@inertiajs/react';
@@ -19,6 +20,8 @@ interface AnswerFormProps {
     /** The last answer, to continue from. Null when there is none, or when it would spoil a review. */
     last: { code: string; language: string } | null;
     draftKey: string;
+    /** Set for a problem of another site. The user sends the code there, and we wait for its result when there is one. */
+    elsewhere?: { website: string; url: string; result: boolean };
 }
 
 export default function AnswerForm(props: AnswerFormProps) {
@@ -36,7 +39,8 @@ function SendButton({ processing, empty, children }: { processing: boolean; empt
     );
 }
 
-function CodeForm({ url, languages, limits, details, last, draftKey }: AnswerFormProps) {
+function CodeForm({ url, languages, limits, details, last, draftKey, elsewhere }: AnswerFormProps) {
+    const [copied, setCopied] = useState<boolean | null>(null);
     const preferred = localStorage.getItem('code-language') ?? '';
     const [first] = [last?.language, preferred, languages[0]].filter((language) => language && languages.includes(language));
     // Drafts from before there were other languages have no language in their name
@@ -66,8 +70,13 @@ function CodeForm({ url, languages, limits, details, last, draftKey }: AnswerFor
         setData({ language, code: start(language) });
     };
 
-    const submit = (e: FormEvent) => {
+    const submit = async (e: FormEvent) => {
         e.preventDefault();
+        if (elsewhere) {
+            setCopied(await copyText(data.code));
+            window.open(elsewhere.url, '_blank', 'noopener');
+            if (!elsewhere.result) return;
+        }
         post(url, { preserveScroll: true, onSuccess: () => localStorage.removeItem(storageKey(data.language)) });
     };
 
@@ -83,8 +92,23 @@ function CodeForm({ url, languages, limits, details, last, draftKey }: AnswerFor
                 />
             )}
             <CodeEditor key={data.language} language={data.language} label={t('Your solution')} value={data.code} onChange={write} />
-            <p className="text-muted-foreground text-sm">
-                {t(LANGUAGE_HELP[data.language])} {limit && t('Each test may take {s} seconds and {mb} MB.', { s: limit.seconds, mb: limit.mb })}
+            {!elsewhere && (
+                <p className="text-muted-foreground text-sm">
+                    {t(LANGUAGE_HELP[data.language])} {limit && t('Each test may take {s} seconds and {mb} MB.', { s: limit.seconds, mb: limit.mb })}
+                </p>
+            )}
+            <p role="status" className="text-sm empty:hidden">
+                {copied === true && t('The code is copied. Paste it there, choose the language and send it.')}
+                {copied === false && t('The browser did not let us copy. Select the code and copy it yourself.')}
+                {elsewhere && copied !== null && (
+                    // Some browsers do not open a page by themselves
+                    <>
+                        {' '}
+                        <a href={elsewhere.url} target="_blank" rel="noopener noreferrer" className="font-medium underline">
+                            {t('Open on {site}', { site: elsewhere.website })}
+                        </a>
+                    </>
+                )}
             </p>
             <InputError message={errors.code ?? errors.language ?? problemError} />
             <div className="flex flex-wrap justify-end gap-2">
@@ -95,7 +119,7 @@ function CodeForm({ url, languages, limits, details, last, draftKey }: AnswerFor
                     </Button>
                 )}
                 <SendButton processing={processing} empty={!data.code.trim()}>
-                    {t('Submit solution')}
+                    {elsewhere ? t('Copy the code and send it on {site}', { site: elsewhere.website }) : t('Submit solution')}
                 </SendButton>
             </div>
         </form>

@@ -47,8 +47,9 @@ class ProblemWriter
 
         $problem->fill(['difficulty' => $data['difficulty'] ?? null]);
 
-        // A problem from another site keeps its own text. Only its tests can change.
-        if (! $problem->exists || $problem->isOwn()) {
+        // A problem from another site keeps its own text, and is judged there
+        $own = ! $problem->exists || $problem->isOwn();
+        if ($own) {
             $problem->fill([
                 'title' => trim($data['title']),
                 'statement' => $data['statement'] ?? '',
@@ -65,12 +66,14 @@ class ProblemWriter
             ]);
         }
 
-        $problem->fill(match ($problem->type) {
-            'choice' => $this->choice($data),
-            'output' => $this->output($data),
-            default => $this->tests($problem, $data),
-        });
-        $problem->judge = ['explanation' => $data['explanation'] ?? ''] + $problem->judge;
+        if ($own) {
+            $problem->fill(match ($problem->type) {
+                'choice' => $this->choice($data),
+                'output' => $this->output($data),
+                default => $this->tests($problem, $data),
+            });
+        }
+        $problem->judge = ['explanation' => $data['explanation'] ?? ''] + ($problem->judge ?? []);
 
         DB::transaction(function () use ($problem, $data) {
             $problem->save();

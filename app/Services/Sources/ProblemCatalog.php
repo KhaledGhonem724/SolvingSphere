@@ -4,7 +4,9 @@ namespace App\Services\Sources;
 
 use App\Models\ExternalProblem;
 use App\Models\Problem;
+use App\Models\Submission;
 use App\Models\Tag;
+use App\Models\User;
 use App\Services\HackerEarthImporter;
 use Exception;
 use Illuminate\Support\Arr;
@@ -120,19 +122,57 @@ class ProblemCatalog
         return $external ? $this->add($external) : $this->discover($website, $code, $url);
     }
 
+    /**
+     * The problem that a user has open in their browser. Null when its text is not in what they sent.
+     * It is their word that this is the text, so it never replaces what we read ourselves, and we keep who it was.
+     */
+    public function fromBrowser(string $url, string $html, string $title, User $user): ?Problem
+    {
+        [$website, $code] = self::parse($url) ?? throw new InvalidArgumentException('Not the link of a problem.');
+        if (! in_array($website, StatementReader::FROM_BROWSER, true)) {
+            return $this->fromLink($url);
+        }
+
+        try {
+            $page = $this->reader->fromBrowser($website, $html, $title);
+        } catch (Exception $e) {
+            Log::info('A page from a browser had no problem on it', ['website' => $website, 'code' => $code, 'error' => $e->getMessage()]);
+
+            return null;
+        }
+
+        $external = $this->find($website, $code) ?? $this->remember($website, $code, $url, $page['title']);
+        $problem = $external->problem;
+        $by = $problem?->judge['brought_by'] ?? null;
+        if ($problem && trim($problem->statement) !== '' && ! ($by && ($by === $user->user_handle || $user->hasAuthority('manage_problems')))) {
+            return $problem;
+        }
+        $problem ? $this->fill($problem, $page) : $problem = $this->add($external, $page);
+        $problem->update(['judge' => ['brought_by' => $user->user_handle] + ($problem->judge ?? [])]);
+
+        return $problem;
+    }
+
+    private function remember(string $website, string $code, string $url, string $title): ExternalProblem
+    {
+        return ExternalProblem::createOrFirst(compact('website', 'code'), ['title' => mb_substr($title, 0, 255), 'link' => $this->link($website, $code, $url)]);
+    }
+
     /** A problem that is not in our list, when its page exists. */
     private function discover(string $website, string $code, string $url): ?Problem
     {
-        $link = match ($website) {
+        $page = $this->read($website, $this->link($website, $code, $url));
+
+        return $page ? $this->add($this->remember($website, $code, $url, $page['title']), $page) : null;
+    }
+
+    private function link(string $website, string $code, string $url): string
+    {
+        return match ($website) {
             'Codeforces' => preg_replace('/^(\d+)(\w+)$/', 'https://codeforces.com/problemset/problem/$1/$2', $code),
             'AtCoder' => rtrim(strtok($url, '?#'), '/'),
             'HackerEarth' => rtrim(strtok($url, '?#'), '/').'/',
         };
-        if (! $page = $this->read($website, $link)) {
-            return null;
-        }
-
-        return $this->add(ExternalProblem::createOrFirst(compact('website', 'code'), ['title' => mb_substr($page['title'], 0, 255), 'link' => $link]), $page);
     }
 
     /** Gives it a page here with its text and samples. When its site does not answer it is added without them, and complete() can bring them later. */
@@ -155,10 +195,11 @@ class ProblemCatalog
                 'difficulty' => $page['difficulty'] ?? $external->difficulty,
             ] + Arr::only($page, self::TEXT) + ['timelimit' => '', 'memorylimit' => '', 'statement' => '', 'testcases' => '[]']);
             if ($problem->wasRecentlyCreated) {
-                $names = [...($page['tags'] ?? []), ...($external->tags ?? [])];
-                $problem->tags()->sync(array_unique(array_map(fn ($name) => Tag::named($name)->id, $names)));
+                $this->tag($problem, [...($page['tags'] ?? []), ...($external->tags ?? [])]);
             }
             $external->update(['problem_id' => $problem->id]);
+            // Some users may have solved it there already
+            Submission::countSolves($external->solves());
 
             return $problem;
         });
@@ -177,10 +218,28 @@ class ProblemCatalog
             return false;
         }
 
-        // What we have already is not lost when the page no longer has it
-        $new = array_filter(Arr::only($page, self::TEXT), fn ($value) => ! in_array($value, [null, '', '[]'], true));
+        $this->fill($problem, $page);
 
-        return $problem->update($new + ['difficulty' => $problem->difficulty ?? $page['difficulty']]);
+        return true;
+    }
+
+    /** What we have already is not lost when the page does not have it. */
+    private function fill(Problem $problem, array $page): void
+    {
+        $new = array_filter(Arr::only($page, self::TEXT), fn ($value) => ! in_array($value, [null, '', '[]'], true));
+        // A name made from the link is only a guess
+        $title = isset(self::LINK_ONLY[$problem->website]) ? ['title' => $page['title']] : [];
+
+        $problem->update($new + $title + ['difficulty' => $problem->difficulty ?? $page['difficulty']]);
+        if ($problem->tags()->doesntExist()) {
+            $this->tag($problem, $page['tags']);
+        }
+    }
+
+    /** @param list<string> $names */
+    private function tag(Problem $problem, array $names): void
+    {
+        $problem->tags()->sync(array_unique(array_map(fn ($name) => Tag::named($name)->id, $names)));
     }
 
     private function read(string $website, string $link): ?array

@@ -9,6 +9,7 @@ use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 
 use App\Services\Sources\ProblemCatalog;
+use App\Services\Sources\StatementReader;
 use App\Support\HtmlSanitizer;
 use App\Support\Like;
 use App\Support\Markdown;
@@ -19,6 +20,7 @@ use App\Models\Problem;
 use App\Models\ProblemReview;
 use App\Models\Tag;
 use App\Models\Submission;
+use App\Models\User;
 
 class ProblemController extends Controller
 {
@@ -215,9 +217,9 @@ class ProblemController extends Controller
         $external = $problem->external;
         $elsewhere = $external && $user ? $external->solves()->where('user_id', $user->user_handle)->first() : null;
 
-        // Its sync can show that this problem was solved
+        // Its list of solved problems can show that this one was solved
         $canSync = in_array($external?->website, LinkedAccount::LISTS_SOLVED, true);
-        $account = $canSync && $user ? LinkedAccount::firstWhere(['user_id' => $user->user_handle, 'website' => $external->website]) : null;
+        $account = $external && $user && $problem->isJudgedThere() ? LinkedAccount::firstWhere(['user_id' => $user->user_handle, 'website' => $external->website]) : null;
         $account = $account?->proven() ? $account : null;
 
         return Inertia::render('problems/Show', [
@@ -226,16 +228,20 @@ class ProblemController extends Controller
             'hiddenTests' => count($problem->hiddenTests()),
             'judgeable' => $problem->canBeJudged(),
             'languages' => $problem->languages(),
-            'limits' => $problem->isQuiz() ? null : array_map($problem->limits(...), array_combine($problem->languages(), $problem->languages())),
+            'fromBrowser' => trim($problem->statement) === '' && in_array($problem->website, StatementReader::FROM_BROWSER, true),
+            'limits' => $problem->isQuiz() || ! $problem->isOwn() ? null : array_map($problem->limits(...), array_combine($problem->languages(), $problem->languages())),
             'own' => $problem->isOwn(),
             'canComplete' => $canComplete,
-            // Read and solved on another site
+            // Whose browser the text came from, when we could not read it ourselves
+            'broughtBy' => ($by = $problem->judge['brought_by'] ?? null) ? User::find($by)?->name ?? $by : null,
+            // Judged on another site
             'external' => $external ? [
                 'id' => $external->id,
                 'rating' => $external->rating,
                 'solved' => (bool) $elsewhere,
                 'verified' => (bool) $elsewhere?->verified,
                 'canSync' => $canSync,
+                'givesResult' => $problem->isJudgedThere(),
                 'submitUrl' => $external->submitUrl(),
                 'account' => $account?->only(['handle', 'status']),
             ] : null,

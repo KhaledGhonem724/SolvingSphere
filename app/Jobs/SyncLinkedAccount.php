@@ -3,9 +3,11 @@
 namespace App\Jobs;
 
 use App\Models\LinkedAccount;
+use App\Models\Submission;
 use App\Services\Sources\ProfileReader;
 use App\Services\Sources\SolveSync;
 use App\Services\Sources\UnknownAccount;
+use App\Services\UserStats;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Http\Client\HttpClientException;
@@ -43,11 +45,16 @@ class SyncLinkedAccount implements ShouldQueue
             }
 
             $lists = in_array($this->account->website, LinkedAccount::LISTS_SOLVED, true);
-            if ($lists && ! $sync->run($this->account)) {
-                $this->account->save();
-                self::dispatch($this->account, $this->handle);
+            if ($lists) {
+                $finished = $sync->run($this->account);
+                Submission::countSolves($this->account->solves());
+                rescue(fn () => app(UserStats::class)->award($this->account->user));
+                if (! $finished) {
+                    $this->account->save();
+                    self::dispatch($this->account, $this->handle);
 
-                return;
+                    return;
+                }
             }
 
             try {

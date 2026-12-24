@@ -29,7 +29,7 @@ class SkillMap
         $rows = DB::table('problem_tag')
             ->join('tags', 'tags.id', '=', 'problem_tag.tag_id')
             ->join('problems', 'problems.id', '=', 'problem_tag.problem_id')
-            ->whereIn('problems.id', Problem::judgeable()->select('problems.id'))
+            ->whereIn('problems.id', Problem::withResult()->select('problems.id'))
             ->whereIn(DB::raw('LOWER(tags.name)'), array_merge(...array_values(self::SKILLS)))
             ->get(['problems.id', 'problems.problem_handle', 'problems.difficulty', DB::raw('LOWER(tags.name) as tag')]);
 

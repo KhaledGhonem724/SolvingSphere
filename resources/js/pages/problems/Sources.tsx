@@ -69,7 +69,7 @@ export default function Sources({ problems, filters: applied, websites, tags, ac
                         <h1 className="text-2xl font-bold">{t('Problems on other sites')}</h1>
                         <p className="text-muted-foreground text-sm">
                             {t(
-                                'Find a problem and add it. When its site allows it, the text, samples and limits come with it, so you can read it and solve it here.',
+                                'Find a problem and add it. When its site allows it, the text, samples and limits come with it, so you can read it here. Its own site judges it.',
                             )}
                         </p>
                     </header>
@@ -261,9 +261,12 @@ function AddByLink() {
                     <p className="text-muted-foreground text-xs leading-5">
                         {t('Works with {sites}.', { sites: 'LeetCode, HackerRank, Codeforces, AtCoder, HackerEarth' })}{' '}
                         {t(
-                            'AtCoder, HackerEarth and HackerRank give the whole problem. LeetCode, and often Codeforces, do not let programs read their pages, so only the link is saved.',
+                            'AtCoder, HackerEarth and HackerRank give the whole problem. LeetCode, and often Codeforces, open only for people: bring those with the button below.',
                         )}
                     </p>
+                    <Link href="/sources/browser" className="text-sm font-medium underline">
+                        {t('Bring a problem from your browser')}
+                    </Link>
                 </form>
             </CardContent>
         </Card>

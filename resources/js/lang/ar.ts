@@ -137,8 +137,6 @@ const ar = {
     'Time limit': 'حد الوقت',
     'Memory limit': 'حد الذاكرة',
     'The problem': 'المسألة',
-    'Read the statement on {site} using the link above, then write your solution here to run it on the samples.':
-        'اقرأ نص المسألة على {site} من الرابط بالأعلى، ثم اكتب حلّك هنا ليعمل على الأمثلة.',
     'Sample input {n}': 'مدخلات المثال {n}',
     'Sample output {n}': 'مخرجات المثال {n}',
     'Sample {n} input': 'مدخلات المثال {n}',
@@ -885,7 +883,6 @@ const ar = {
     'Changes saved.': 'تم حفظ التغييرات.',
     'Draft saved.': 'تم حفظ المسودة.',
     'The end must be after the start.': 'يجب أن تكون النهاية بعد البداية.',
-    'One of these problems has no sample tests, so it cannot be judged here.': 'إحدى هذه المسائل بلا أمثلة اختبار، فلا يمكن تصحيحها هنا.',
     'AI hints are off for this problem until the contest ends.': 'تلميحات الذكاء الاصطناعي متوقفة لهذه المسألة حتى تنتهي المسابقة.',
 
     // Chat
@@ -940,8 +937,8 @@ const ar = {
     'Write a problem': 'كتابة مسألة',
     'Delete "{name}"?': 'حذف "{name}"؟',
     Statement: 'نص المسألة',
-    'This problem comes from {site}, so only its tests, tags and difficulty can change.':
-        'هذه المسألة من {site}، لذلك يمكن تغيير اختباراتها ووسومها وصعوبتها فقط.',
+    'This problem comes from {site}, which also judges it. Only its tags, difficulty and explanation can change.':
+        'هذه المسألة من {site}، وهو الذي يصححها أيضًا. يمكن تغيير وسومها وصعوبتها وشرحها فقط.',
     'The code people read': 'الكود المعروض',
     'It gets no input, and must print the same thing every time.': 'لا يأخذ أي مدخلات، ويجب أن يطبع الشيء نفسه كل مرة.',
     Options: 'الاختيارات',
@@ -1022,18 +1019,10 @@ const ar = {
     'Search other sites': 'البحث في مواقع أخرى',
     Rating: 'التقييم',
     'Based on an exercise from {site}, MIT license': 'مبنية على تمرين من {site}، رخصة MIT',
-    'This problem is read and solved on {site}.': 'تُقرأ هذه المسألة وتُحل على {site}.',
     'You solved this problem': 'هذه المسألة محلولة',
-    'We read this from your account on {site}.': 'قرأنا هذا من حسابك على {site}.',
-    'Send your solution on {site}, then mark the problem here. It does not count in your score.':
-        'أرسل حلك على {site}، ثم ضع علامة على المسألة هنا. لا تُحسب في نقاطك.',
     'Remove the mark': 'إزالة العلامة',
-    'I solved it': 'حللتها',
-    'Link your account and your solved problems are marked for you': 'اربط حسابك لتظهر علامة على المسائل التي حللتها',
     'Other sites': 'مواقع أخرى',
     'Problems on other sites': 'مسائل على مواقع أخرى',
-    'Find a problem and add it. When its site allows it, the text, samples and limits come with it, so you can read it and solve it here.':
-        'ابحث عن مسألة وأضفها. إذا سمح موقعها، يأتي معها نصها وأمثلتها وحدودها، فتُقرأ وتُحل هنا.',
     Tag: 'الوسم',
     'Not solved': 'غير محلولة',
     'The list of this site is not here yet.': 'لم تُحمَّل قائمة هذا الموقع بعد.',
@@ -1044,19 +1033,12 @@ const ar = {
     'Add a problem by its link': 'إضافة مسألة برابطها',
     'Add the problem': 'إضافة المسألة',
     'Works with {sites}.': 'يعمل مع {sites}.',
-    'AtCoder, HackerEarth and HackerRank give the whole problem. LeetCode, and often Codeforces, do not let programs read their pages, so only the link is saved.':
-        'تأتي المسألة كاملة من AtCoder وHackerEarth وHackerRank. أما LeetCode، وCodeforces في أغلب الأحيان، فلا يسمحان للبرامج بقراءة صفحاتهما، فيُحفظ الرابط فقط.',
     'Bringing the problem…': 'جارٍ إحضار المسألة…',
     'Bring the whole problem here': 'إحضار المسألة كاملة هنا',
     'The problem is complete now.': 'المسألة كاملة الآن.',
     'The problem was added with its link only, because its site did not let us read the text.':
         'أُضيفت المسألة برابطها فقط، لأن موقعها لم يسمح لنا بقراءة النص.',
     'The other site did not let us read the problem. Try again later.': 'لم يسمح لنا الموقع الآخر بقراءة المسألة. حاول لاحقًا.',
-    'On {site}': 'على {site}',
-    '{site} has more tests than the samples. If you solve it there, mark the problem here.':
-        'لدى {site} اختبارات أكثر من الأمثلة. بعد حلها هناك، ضع علامة على المسألة هنا.',
-    'When several answers are right, only the one in the sample is accepted here.':
-        'إذا كان للمسألة أكثر من إجابة صحيحة، فلا تُقبل هنا إلا إجابة المثال.',
     'Your accounts on other sites': 'حساباتك على المواقع الأخرى',
     'Read again': 'تحديث',
     'Link the account': 'ربط الحساب',
@@ -1276,8 +1258,6 @@ const ar = {
     'Not run': 'لم يعمل',
     'Time limit exceeded': 'تجاوز حد الوقت',
     'Memory limit exceeded': 'تجاوز حد الذاكرة',
-    'Write your solution here': 'مكان كتابة الحل',
-    'I sent it, check my account': 'تم التسليم، تحقق من حسابي',
     'Each test may take {s} seconds and {mb} MB.': 'لكل اختبار {s} ثانية و{mb} ميجابايت.',
     'The code does not compile': 'لم تنجح ترجمة الكود',
     'This code does not compile.': 'لم تنجح ترجمة هذا الكود.',
@@ -1315,6 +1295,66 @@ const ar = {
     'Make the tests': 'إنشاء الاختبارات',
     'Write the code that makes the tests.': 'كود إنشاء الاختبارات مطلوب.',
     'All the tests together are too big. Keep them under 4 MB.': 'حجم الاختبارات كلها كبير جدًا. الحد الأقصى 4 ميجابايت.',
+
+    // Solving on other sites, and problems from the browser of a user
+    'Find a problem and add it. When its site allows it, the text, samples and limits come with it, so you can read it here. Its own site judges it.':
+        'ابحث عن مسألة وأضفها. إذا سمح موقعها، يأتي معها نصها وأمثلتها وحدودها، فتُقرأ هنا، ويصححها موقعها.',
+    'AtCoder, HackerEarth and HackerRank give the whole problem. LeetCode, and often Codeforces, open only for people: bring those with the button below.':
+        'تأتي المسألة كاملة من AtCoder وHackerEarth وHackerRank. أما LeetCode، وCodeforces في أغلب الأحيان، فلا يفتحان إلا للأشخاص، ومسائلهما تأتي بالزر في الأسفل.',
+    'Another language': 'لغة أخرى',
+    Accepted: 'مقبول',
+    'Runtime error': 'خطأ أثناء التشغيل',
+    'Not accepted': 'غير مقبول',
+    'Not accepted, or it was solved there before': 'غير مقبول، أو سبق حلها هناك',
+    'Link your account on that site first.': 'يجب ربط الحساب على ذلك الموقع أولًا.',
+    'We saw no new solution in your account there.': 'لم يظهر حل جديد في الحساب هناك.',
+    'Another solution was sent after this one.': 'أُرسل حل آخر بعد هذا الحل.',
+    'This problem is judged on its own site. Link your account there and its result comes here.':
+        'تُصحح هذه المسألة على موقعها. بعد ربط الحساب هناك تصل النتيجة هنا.',
+    'Open the page of one problem, then press the button.': 'يجب فتح صفحة مسألة واحدة، ثم الضغط على الزر.',
+    'The text of the problem was not on that page. Wait until it is shown there, then press the button again.':
+        'لم يكن نص المسألة في تلك الصفحة. يجب انتظار ظهوره هناك، ثم الضغط على الزر مرة أخرى.',
+    'We cannot know the result of one of these problems, so it cannot be used here.': 'لا يمكن معرفة نتيجة إحدى هذه المسائل، فلا يمكن استخدامها هنا.',
+    'Waiting for the result of the other site. It comes here by itself after you send the code there. That can take some minutes.':
+        'في انتظار نتيجة الموقع الآخر. تصل هنا وحدها بعد إرسال الكود هناك، وقد يستغرق ذلك بضع دقائق.',
+    'From your browser': 'من المتصفح',
+    'Bring a problem from your browser': 'إحضار مسألة من المتصفح',
+    '{sites} open for people and stop programs. With this button, the problem on your screen comes here with its text.':
+        'تفتح مواقع {sites} للأشخاص وتوقف البرامج. بهذا الزر تأتي المسألة الظاهرة على الشاشة إلى هنا بنصها.',
+    'Put the button in your bookmarks, one time only': 'وضع الزر في الإشارات المرجعية، مرة واحدة فقط',
+    'Add to SolvingSphere': 'إضافة إلى SolvingSphere',
+    'Drag it with the mouse to the bookmarks bar. If the bar is hidden, press Ctrl+Shift+B first.':
+        'يُسحب بالفأرة إلى شريط الإشارات المرجعية. إذا كان الشريط مخفيًا، يظهر بالضغط على Ctrl+Shift+B.',
+    'It works from the bookmarks bar, on the page of the problem. Drag it there.':
+        'يعمل الزر من شريط الإشارات المرجعية، في صفحة المسألة. يجب سحبه إلى هناك.',
+    'I cannot drag it, or I am on a phone': 'لا يمكنني سحبه، أو أستخدم الهاتف',
+    'Copy the code, save any page in your bookmarks, then edit that bookmark and paste the code in place of its address.':
+        'يُنسخ الكود، ثم تُحفظ أي صفحة في الإشارات المرجعية، ثم تُعدَّل هذه الإشارة ويُلصق الكود مكان عنوانها.',
+    'Copy the code of the button': 'نسخ كود الزر',
+    'Open the problem on its site': 'فتح المسألة على موقعها',
+    'Wait until its text is on the screen.': 'مع الانتظار حتى يظهر نصها على الشاشة.',
+    'Press the button in your bookmarks': 'الضغط على الزر في الإشارات المرجعية',
+    'This page opens with the problem in it. Press “{button}”, and it is here for everybody.':
+        'تُفتح هذه الصفحة وفيها المسألة. بعد الضغط على «{button}» تصبح هنا للجميع.',
+    'The button works only when you press it. It takes the text of the problem, its name and its link, and nothing of your account there.':
+        'لا يعمل الزر إلا عند الضغط عليه. يأخذ نص المسألة واسمها ورابطها، ولا يأخذ شيئًا من الحساب هناك.',
+    'The text came from the browser of {name}': 'النص من متصفح {name}',
+    '{site} judges it on its hidden tests, and does not tell others the result. After you solve it there, mark it here.':
+        'يصححها {site} على اختباراته المخفية، ولا يخبر غيره بالنتيجة. بعد حلها هناك يمكن وضع علامة عليها هنا.',
+    '{site} judges it on its hidden tests, and the result comes here by itself.': 'يصححها {site} على اختباراته المخفية، وتصل النتيجة هنا وحدها.',
+    '{site} judges it on its hidden tests, and shows us only how many problems you solved. So send one solution at a time, and wait for its result here.':
+        'يصححها {site} على اختباراته المخفية، ولا يُظهر لنا إلا عدد المسائل المحلولة. لذلك يُرسل حل واحد في كل مرة، مع انتظار نتيجته هنا.',
+    '{site} judges it on its hidden tests. Link your account there one time, and results come here by themselves.':
+        'يصححها {site} على اختباراته المخفية. بعد ربط الحساب هناك مرة واحدة، تصل النتائج هنا وحدها.',
+    '{site} did not let us read its text. If you have it open in your browser, a button there brings it here for everybody.':
+        'لم يسمح لنا {site} بقراءة نصها. إذا كانت مفتوحة في المتصفح، فهناك زر يحضرها هنا للجميع.',
+    'Its text is not here yet. Read it on {site} with the link above.': 'نصها ليس هنا بعد. يمكن قراءته على {site} من الرابط في الأعلى.',
+    'Bring it from my browser': 'إحضارها من متصفحي',
+    'Try to read it again': 'محاولة قراءتها مرة أخرى',
+    'Link your account on {site}': 'ربط الحساب على {site}',
+    'I solved it before, check my account': 'حللتها من قبل، تحقق من حسابي',
+    'Mark it as solved, without points': 'وضع علامة «محلولة»، بدون نقاط',
+    'The code of this solution is on the other site.': 'كود هذا الحل على الموقع الآخر.',
 };
 
 export default ar;

@@ -291,12 +291,12 @@ test('a silent site keeps the numbers of the last time, and another name removes
     expect($account->fresh())->status->toBe('unproven')->profile->toBeNull();
 });
 
-test('a HackerEarth account is not asked about one problem', function () {
+test('a HackerEarth account cannot say which problems were solved before, but its next result can be read', function () {
     proven('HackerEarth', 'some_one');
     $problem = Problem::factory()->create(['website' => 'HackerEarth']);
     external('x', ['website' => 'HackerEarth'])->update(['problem_id' => $problem->id]);
 
-    $this->get("/problems/{$problem->problem_handle}")->assertInertia(fn (Page $page) => $page->where('external.canSync', false)->where('external.account', null));
+    $this->get("/problems/{$problem->problem_handle}")->assertInertia(fn (Page $page) => $page->where('external.canSync', false)->where('external.givesResult', true)->where('external.account.handle', 'some_one'));
 });
 
 test('an account is read only after a code shows that it is theirs', function (string $website, string $page, string $other) {

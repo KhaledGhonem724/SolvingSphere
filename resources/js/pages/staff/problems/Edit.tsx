@@ -86,7 +86,7 @@ export default function EditProblem({ problem, languages, allTags }: { problem: 
     const { data, setData, processing } = form;
     const errors = form.errors as Record<string, string | undefined>;
     const own = problem?.own ?? true;
-    const runs = !isQuiz(data.type);
+    const runs = own && !isQuiz(data.type);
     const url = problem ? `/staff/problems/${problem.problem_handle}` : '/staff/problems';
     const title = problem ? t('Edit problem') : t('Write a problem');
 
@@ -183,7 +183,9 @@ export default function EditProblem({ problem, languages, allTags }: { problem: 
                     ) : (
                         <p className="text-muted-foreground text-sm">
                             <bdi className="text-foreground font-medium">{problem!.title}</bdi>{' '}
-                            {t('This problem comes from {site}, so only its tests, tags and difficulty can change.', { site: problem!.website })}
+                            {t('This problem comes from {site}, which also judges it. Only its tags, difficulty and explanation can change.', {
+                                site: problem!.website,
+                            })}
                         </p>
                     )}
                     <SelectField
