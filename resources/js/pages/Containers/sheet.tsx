@@ -68,6 +68,14 @@ export default function SheetPage({ sheets, authHandle }: IndexProps) {
           </div>
         </div>
 
+        {filteredSheets.length === 0 && (
+          <p className="text-muted-foreground rounded-lg border p-8 text-center text-sm">
+            {sheets.length === 0
+              ? t('No sheets yet. A sheet is a list of problems to solve.')
+              : t('No sheets match what you chose.')}
+          </p>
+        )}
+
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
           {filteredSheets.map(sheet => (
             <Card key={sheet.id}>

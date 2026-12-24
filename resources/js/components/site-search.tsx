@@ -118,20 +118,22 @@ function SearchBox({ close }: { close: () => void }) {
 
     return (
         <>
-            <input
-                autoFocus
-                dir="auto"
-                role="combobox"
-                aria-expanded={results.length > 0}
-                aria-controls={listId}
-                aria-activedescendant={results[active] && `${listId}-${active}`}
-                aria-label={t('Search the site')}
-                placeholder={t('Search problems, blogs, groups and sheets')}
-                value={term}
-                onChange={(e) => setTerm(e.target.value)}
-                onKeyDown={onKeyDown}
-                className="w-full border-b bg-transparent py-4 ps-4 pe-12 text-sm outline-none"
-            />
+            <div className="border-b ps-4 pe-12">
+                <input
+                    autoFocus
+                    dir="auto"
+                    role="combobox"
+                    aria-expanded={results.length > 0}
+                    aria-controls={listId}
+                    aria-activedescendant={results[active] && `${listId}-${active}`}
+                    aria-label={t('Search the site')}
+                    placeholder={t('Search problems, blogs, groups and sheets')}
+                    value={term}
+                    onChange={(e) => setTerm(e.target.value)}
+                    onKeyDown={onKeyDown}
+                    className="w-full bg-transparent py-4 text-sm outline-none"
+                />
+            </div>
             <ul id={listId} role="listbox" aria-label={t('Results')} className="max-h-80 overflow-y-auto p-2">
                 {results.map((result, index) => (
                     <li

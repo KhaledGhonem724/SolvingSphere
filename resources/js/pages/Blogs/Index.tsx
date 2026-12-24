@@ -69,6 +69,8 @@ export default function BlogIndex({ blogs, allTags, filters: given }: BlogIndexP
     const change = (values: Partial<Filters>) => setFilters((now) => ({ ...now, ...values }));
     const count = [applied.blog_type, applied.owner_id].filter(Boolean).length + applied.tags.length;
 
+    const filtered = Object.keys(activeFilters(applied)).length > 0;
+
     const show = (next: Filters) => {
         setFilters(next);
         router.get('/blogs', activeFilters(next), { preserveState: true, preserveScroll: true });
@@ -140,7 +142,9 @@ export default function BlogIndex({ blogs, allTags, filters: given }: BlogIndexP
                 </form>
 
                 {blogs.data.length === 0 && (
-                    <p className="text-muted-foreground rounded-lg border p-8 text-center text-sm">{t('No blogs match these filters.')}</p>
+                    <p className="text-muted-foreground rounded-lg border p-8 text-center text-sm">
+                        {filtered ? t('No blogs match these filters.') : t('No blogs yet.')}
+                    </p>
                 )}
                 <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
                     {blogs.data.map((blog) => {

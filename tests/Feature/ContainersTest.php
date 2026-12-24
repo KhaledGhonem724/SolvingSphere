@@ -85,6 +85,50 @@ test('problems are added to a sheet once and only the owner removes them', funct
     expect($sheet->problems()->pluck('problems.id')->all())->toBe([$problems[1]->id]);
 });
 
+test('a wrong row is explained, and adding tells what was new', function (string $model, string $url, string $id, Closure $rows, string $row) {
+    $item = container($model, $this->owner);
+    Problem::factory()->create(['problem_handle' => 'p-1']);
+    $add = fn (string ...$handles) => $this->post("$url/add-problem", [$id => $item->id, ...$rows($handles)]);
+    $unknown = 'There is no problem with this handle. Type a part of its title and choose it from the list.';
+
+    $add('p-1', 'nope', '')->assertSessionHasErrors([sprintf($row, 1) => $unknown, sprintf($row, 2) => 'Choose a problem.']);
+    expect($item->problems()->count())->toBe(0);
+
+    $add('p-1')->assertSessionHas('success', 'Problems added.')->assertSessionMissing('warning');
+    $add('p-1')->assertSessionMissing('success')->assertSessionHas('warning', 'Some of these problems were already in the list.');
+})->with([
+    'sheet' => [Sheet::class, '/sheet', 'sheet_id', fn (array $handles) => ['problem_handles' => $handles], 'problem_handles.%d'],
+    'topic' => [Topic::class, '/topics', 'topic_id', fn (array $handles) => ['problems' => array_map(fn ($handle) => ['handle' => $handle], $handles)], 'problems.%d.handle'],
+]);
+
+test('a request in the background does not use up the messages of a form', function () {
+    $sheet = container(Sheet::class, $this->owner);
+    Problem::factory()->create(['problem_handle' => 'p-1']);
+    $add = fn (string $handle) => $this->post('/sheet/add-problem', ['sheet_id' => $sheet->id, 'problem_handles' => [$handle]]);
+    $background = function () {
+        $this->getJson('/problem-search?q=nope')->assertOk();
+        $this->getJson('/chat/unread')->assertOk();
+    };
+
+    $add('nope');
+    $background();
+    $this->get("/sheet/{$sheet->id}/add-problem")->assertInertia(fn ($page) => $page->has('errors', 1));
+
+    $add('p-1');
+    $background();
+    $this->get("/sheet/{$sheet->id}")->assertInertia(fn ($page) => $page->where('flash.success', 'Problems added.'));
+
+    // The page has shown it, so it does not come back
+    $background();
+    $this->get("/sheet/{$sheet->id}")->assertInertia(fn ($page) => $page->where('flash.success', null)->has('errors', 0));
+});
+
+test('a roadmap asks for a topic when every row is empty', function () {
+    $roadmap = container(Roadmap::class, $this->owner);
+
+    $this->post('/roadmaps/add-topic', ['roadmap_id' => $roadmap->id, 'topics' => []])->assertSessionHasErrors(['topics' => 'Choose a topic.']);
+});
+
 test('a topic keeps the external link of its problems', function () {
     $topic = container(Topic::class, $this->owner);
     $problem = Problem::factory()->create(['problem_handle' => 'p-1']);

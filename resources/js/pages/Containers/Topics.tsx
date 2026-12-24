@@ -70,6 +70,14 @@ export default function TopicsPage({ topics, authHandle }: PageProps) {
           </div>
         </div>
 
+        {filteredTopics.length === 0 && (
+          <p className="text-muted-foreground rounded-lg border p-8 text-center text-sm">
+            {topics.length === 0
+              ? t('No topics yet. A topic collects problems about one idea.')
+              : t('No topics match what you chose.')}
+          </p>
+        )}
+
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
           {filteredTopics.map(topic => (
             <Card key={topic.id}>

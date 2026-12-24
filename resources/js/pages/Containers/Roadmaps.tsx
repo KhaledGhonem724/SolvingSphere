@@ -68,6 +68,14 @@ export default function RoadmapsPage({ roadmaps, authHandle }: PageProps) {
           </div>
         </div>
 
+        {filteredRoadmaps.length === 0 && (
+          <p className="text-muted-foreground rounded-lg border p-8 text-center text-sm">
+            {roadmaps.length === 0
+              ? t('No roadmaps yet. A roadmap puts topics in the order to learn them.')
+              : t('No roadmaps match what you chose.')}
+          </p>
+        )}
+
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
           {filteredRoadmaps.map(roadmap => (
             <Card key={roadmap.id}>

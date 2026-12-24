@@ -78,6 +78,9 @@ class SheetController extends Controller
             'sheet_id' => 'required|exists:sheets,id',
             'problem_handles' => 'required|array',
             'problem_handles.*' => 'required|string|exists:problems,problem_handle',
+        ], [
+            'problem_handles.*.required' => 'Choose a problem.',
+            'problem_handles.*.exists' => 'There is no problem with this handle. Type a part of its title and choose it from the list.',
         ]);
 
         $sheet = Sheet::findOrFail($validated['sheet_id']);
@@ -105,8 +108,8 @@ class SheetController extends Controller
         }
 
         return redirect()->route('sheet.show', $sheet->id)->with([
-            'success' => !empty($newProblems) ? 'تمت إضافة المشاكل الجديدة بنجاح.' : null,
-            'warning' => !empty($alreadyInSheet) ? 'بعض المشاكل كانت موجودة بالفعل: ' . implode(', ', $alreadyInSheet) : null,
+            'success' => !empty($newProblems) ? 'Problems added.' : null,
+            'warning' => !empty($alreadyInSheet) ? 'Some of these problems were already in the list.' : null,
         ]);
     }
 

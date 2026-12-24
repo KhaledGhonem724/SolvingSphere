@@ -89,7 +89,7 @@ class RoadmapController extends Controller
             'roadmap_id' => 'required|exists:roadmaps,id',
             'topics' => 'required|array|min:1',
             'topics.*.id' => 'required|integer|exists:topics,id',
-        ]);
+        ], ['topics.required' => 'Choose a topic.']);
 
         $roadmap = Roadmap::findOrFail($validated['roadmap_id']);
 

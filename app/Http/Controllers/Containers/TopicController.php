@@ -86,6 +86,10 @@ class TopicController extends Controller
             'problems' => 'required|array',
             'problems.*.handle' => 'required|string|exists:problems,problem_handle',
             'problems.*.external_link' => 'nullable|string|url',
+        ], [
+            'problems.*.handle.required' => 'Choose a problem.',
+            'problems.*.handle.exists' => 'There is no problem with this handle. Type a part of its title and choose it from the list.',
+            'problems.*.external_link.url' => 'Write the full link, starting with https://',
         ]);
 
         $topic = Topic::findOrFail($validated['topic_id']);
@@ -115,8 +119,8 @@ class TopicController extends Controller
         }
 
         return redirect()->route('topics.show', $topic->id)->with([
-            'success' => !empty($newProblems) ? 'تمت إضافة المشاكل الجديدة بنجاح.' : null,
-            'warning' => !empty($alreadyInTopic) ? 'بعض المشاكل كانت موجودة بالفعل: ' . implode(', ', $alreadyInTopic) : null,
+            'success' => !empty($newProblems) ? 'Problems added.' : null,
+            'warning' => !empty($alreadyInTopic) ? 'Some of these problems were already in the list.' : null,
         ]);
     }
 

@@ -1,6 +1,7 @@
 import { Head, useForm, usePage } from '@inertiajs/react';
 import AppLayout from '@/layouts/app-layout';
 import { type SharedData } from '@/types';
+import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { t } from '@/lib/i18n';
@@ -126,9 +127,7 @@ export default function AddRoadmapTopics() {
               </Button>
             </div>
 
-            {errors.topics && typeof errors.topics === 'string' && (
-              <p className="text-sm text-red-500">{errors.topics}</p>
-            )}
+            <InputError role="alert" message={rowErrors.topics} />
           </CardContent>
         </Card>
       </form>
