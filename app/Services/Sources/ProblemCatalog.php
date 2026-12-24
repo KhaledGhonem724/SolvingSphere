@@ -191,7 +191,7 @@ class ProblemCatalog
                 'link' => $external->link,
                 'website' => $external->website,
                 // A name made from the link is only a guess
-                'title' => isset(self::LINK_ONLY[$external->website]) ? $page['title'] ?? $external->title : $external->title,
+                'title' => isset(self::LINK_ONLY[$external->website]) ? mb_substr($page['title'] ?? $external->title, 0, 255) : $external->title,
                 'difficulty' => $page['difficulty'] ?? $external->difficulty,
             ] + Arr::only($page, self::TEXT) + ['timelimit' => '', 'memorylimit' => '', 'statement' => '', 'testcases' => '[]']);
             if ($problem->wasRecentlyCreated) {
@@ -228,7 +228,7 @@ class ProblemCatalog
     {
         $new = array_filter(Arr::only($page, self::TEXT), fn ($value) => ! in_array($value, [null, '', '[]'], true));
         // A name made from the link is only a guess
-        $title = isset(self::LINK_ONLY[$problem->website]) ? ['title' => $page['title']] : [];
+        $title = isset(self::LINK_ONLY[$problem->website]) ? ['title' => mb_substr($page['title'], 0, 255)] : [];
 
         $problem->update($new + $title + ['difficulty' => $problem->difficulty ?? $page['difficulty']]);
         if ($problem->tags()->doesntExist()) {

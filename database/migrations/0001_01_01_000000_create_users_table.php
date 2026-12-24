@@ -20,7 +20,7 @@ return new class extends Migration
             $table->enum('status', ['user', 'admin', 'banned'])->default('user');
             // instead of 
             // $table->enum('role', ['admin', 'user'])->default('user');
-            $table->foreignId('role_id')->nullable()->constrained()->onDelete('set null');
+            $table->foreignId('role_id')->nullable(); // Linked in create_roles_table, where the roles exist
             // new column
 
             // Social links
@@ -49,7 +49,7 @@ return new class extends Migration
 
         Schema::create('sessions', function (Blueprint $table) {
             $table->string('id')->primary();
-            $table->foreignId('user_id')->nullable()->index();
+            $table->string('user_id')->nullable()->index(); // Users have a text key
             $table->string('ip_address', 45)->nullable();
             $table->text('user_agent')->nullable();
             $table->longText('payload');

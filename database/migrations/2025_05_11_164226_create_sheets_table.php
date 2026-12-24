@@ -11,7 +11,7 @@ return new class extends Migration
         Schema::create('sheets', function (Blueprint $table) {
             $table->id();
             $table->string('title');
-            $table->text('description')->nullable();
+            $table->mediumText('description')->nullable();
             $table->enum('visibility', ['public', 'private'])->default('public');
             $table->string('owner_id');
             $table->foreign('owner_id')->references('user_handle')->on('users')->onDelete('cascade');

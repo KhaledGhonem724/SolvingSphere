@@ -11,9 +11,9 @@ return new class extends Migration
         Schema::table('problems', function (Blueprint $table) {
             $table->string('type', 20)->default('code')->index();
             // What the page shows for this type: the broken code, the options, the tables...
-            $table->text('details')->nullable();
+            $table->mediumText('details')->nullable();
             // What nobody but the staff may see: hidden tests, the right solution, the answer
-            $table->text('judge')->nullable();
+            $table->mediumText('judge')->nullable();
         });
 
         // Was a list of three languages

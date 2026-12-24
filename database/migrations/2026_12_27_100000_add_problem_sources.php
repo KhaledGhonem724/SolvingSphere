@@ -14,7 +14,7 @@ return new class extends Migration
             $table->string('website', 20);
             $table->string('code');
             $table->string('title');
-            $table->string('link');
+            $table->string('link', 500);
             $table->string('difficulty', 10)->nullable();
             $table->integer('rating')->nullable();
             $table->text('tags')->nullable();

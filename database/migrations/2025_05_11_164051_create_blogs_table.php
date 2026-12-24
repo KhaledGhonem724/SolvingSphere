@@ -11,7 +11,7 @@ return new class extends Migration
         Schema::create('blogs', function (Blueprint $table) {
             $table->id();
             $table->string('title')->unique();
-            $table->text('content');
+            $table->mediumText('content');
             $table->enum('blog_type', ['question', 'discussion', 'explain'])->default('discussion');
             $table->integer('score')->default(0);
             $table->string('owner_id');

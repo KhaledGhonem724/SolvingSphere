@@ -34,7 +34,7 @@ return new class extends Migration
             $table->unsignedInteger('number');
             $table->text('prompt');
             $table->enum('status', ['queued', 'running', 'done', 'error'])->default('queued');
-            $table->text('code')->nullable();
+            $table->mediumText('code')->nullable();
             $table->unsignedInteger('passed')->default(0);
             $table->unsignedInteger('total')->default(0);
             $table->json('results')->nullable();

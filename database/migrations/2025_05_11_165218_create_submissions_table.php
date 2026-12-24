@@ -10,12 +10,12 @@ return new class extends Migration
     {
         Schema::create('submissions', function (Blueprint $table) {
             $table->id();
-            $table->text('code');
+            $table->mediumText('code');
             $table->enum('language',['cpp', 'java', 'python'])->default('cpp');
             $table->string('oj_response');
             $table->enum('result',['succeeded', 'failed'])->default('failed');
             $table->string('original_link')->nullable();
-            $table->text('ai_response')->nullable();
+            $table->mediumText('ai_response')->nullable();
             $table->string('owner_id');
             $table->foreignId('problem_id')->constrained('problems')->onDelete('cascade');
             $table->timestamps();

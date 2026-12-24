@@ -11,14 +11,14 @@ return new class extends Migration
         Schema::create('problems', function (Blueprint $table) {
             $table->id();
             $table->string('problem_handle')->unique();
-            $table->string('link');
+            $table->string('link', 500);
             $table->string('website');
             $table->string('title');
             $table->string('timelimit');
             $table->string('memorylimit');
-            $table->text('statement');
-            $table->text('testcases');
-            $table->text('notes')->nullable();
+            $table->mediumText('statement');
+            $table->mediumText('testcases');
+            $table->mediumText('notes')->nullable();
             $table->timestamps();
             
         });

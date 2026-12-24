@@ -27,7 +27,7 @@ return new class extends Migration
             $table->string('level', 30);
             $table->unsignedTinyInteger('stars');
             // The blocks of the last right answer
-            $table->text('blocks')->nullable();
+            $table->mediumText('blocks')->nullable();
             $table->timestamps();
             $table->unique(['child_id', 'level']);
         });

@@ -5,6 +5,7 @@ use App\Models\Role;
 use App\Models\User;
 use App\Services\HackerEarthImporter;
 use App\Services\Sources\ProblemCatalog;
+use App\Services\SqliteCopy;
 use Database\Seeders\BadgeSeeder;
 use Database\Seeders\RoleAndAuthoritySeeder;
 use Illuminate\Support\Facades\Artisan;
@@ -110,5 +111,18 @@ Artisan::command('app:refresh-sources {website?}', function (ProblemCatalog $cat
 
     return $failed;
 })->purpose('Read the names and links of the problems on Codeforces, AtCoder and HackerEarth');
+
+Artisan::command('app:copy-from-sqlite {file}', function (SqliteCopy $copy, string $file) {
+    try {
+        $counts = $copy->from($file);
+    } catch (RuntimeException $e) {
+        $this->error($e->getMessage());
+
+        return 1;
+    }
+
+    $this->table(['Table', 'Rows'], collect($counts)->filter()->map(fn ($count, $table) => [$table, $count])->values()->all());
+    $this->info(array_sum($counts).' rows were copied.');
+})->purpose('Move everything from an SQLite file to the new, empty MySQL database');
 
 Schedule::command('app:refresh-sources')->weekly();

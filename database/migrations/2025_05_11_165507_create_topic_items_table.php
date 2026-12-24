@@ -12,7 +12,7 @@ return new class extends Migration
             $table->id();
             $table->unsignedBigInteger('topic_id');
             $table->foreignId('problem_id')->constrained()->onDelete('cascade');
-            $table->string('external_link')->nullable();
+            $table->string('external_link', 2048)->nullable();
             $table->timestamps();
 
             $table->foreign('topic_id')->references('id')->on('topics')->onDelete('cascade');
