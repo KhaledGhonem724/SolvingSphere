@@ -14,6 +14,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -72,7 +73,7 @@ class ChatController extends Controller
 
     public function group(Request $request, Group $group): RedirectResponse
     {
-        abort_unless($group->roleOf($request->user()), 403);
+        Gate::authorize('participate', $group);
 
         return to_route('chat.show', Conversation::firstOrCreate(['group_id' => $group->id]));
     }
@@ -117,13 +118,13 @@ class ChatController extends Controller
         return response()->json(['unread' => Conversation::unreadCount($request->user())]);
     }
 
-    /** The sender takes a message back. Admins of a group can do it for everyone in it. */
+    /** The sender takes a message back. Coaches of a group can do it for everyone in it. */
     public function remove(Request $request, ChatMessage $message): JsonResponse
     {
         $user = $request->user();
         $conversation = $message->conversation;
         $this->readable($user, $conversation);
-        abort_unless($message->user_id === $user->user_handle || $conversation->group?->roleOf($user) === 'admin', 403);
+        abort_unless($message->user_id === $user->user_handle || ($conversation->group && $user->can('coach', $conversation->group)), 403);
 
         // The text stays only when the staff still have to read it
         $reported = Report::where('reportable_type', ChatMessage::class)->where('reportable_id', $message->id)->exists();
@@ -166,7 +167,7 @@ class ChatController extends Controller
                 'group_id' => $open->group_id,
                 'blockedByMe' => $other && $user->blocked()->whereKey($other->user_handle)->exists(),
                 'canSend' => ! $other || ! $user->hasBlockWith($other),
-                'isAdmin' => $open->group?->roleOf($user) === 'admin',
+                'isAdmin' => $open->group && $user->can('coach', $open->group),
             ] : null,
             'batch' => fn () => $open ? $this->batch($user, $open) : null,
             'blocked' => fn () => $user->blocked()->orderBy('name')->get(['users.user_handle', 'users.name'])->map->only(['user_handle', 'name']),

@@ -76,7 +76,7 @@ export default function ShowSubmission({ submission, problem, isOwner, locked }:
                             <p className="text-muted-foreground text-sm">
                                 {problem.quiz
                                     ? t('Solve this problem first to see the answers of others.')
-                                    : t('The code is hidden until the contest of your group ends.')}
+                                    : t('The code is hidden until the contest of your community ends.')}
                             </p>
                         ) : !submission.code ? (
                             <p className="text-muted-foreground text-sm">{t('The code of this solution is on the other site.')}</p>

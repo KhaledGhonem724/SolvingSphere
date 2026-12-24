@@ -11,22 +11,24 @@ export function Breadcrumbs({ breadcrumbs }: { breadcrumbs: BreadcrumbItemType[]
                     <BreadcrumbList>
                         {breadcrumbs.map((item, index) => {
                             const isLast = index === breadcrumbs.length - 1;
+                            // The bar of a phone has room for two lines: this page and the one above it
+                            const forPhones = index >= breadcrumbs.length - 2 ? 'max-w-full' : 'max-sm:hidden';
                             return (
                                 <Fragment key={index}>
-                                    <BreadcrumbItem>
+                                    <BreadcrumbItem className={forPhones}>
                                         {isLast ? (
-                                            <BreadcrumbPage>
+                                            <BreadcrumbPage className="max-sm:line-clamp-1">
                                                 <bdi>{item.title}</bdi>
                                             </BreadcrumbPage>
                                         ) : (
                                             <BreadcrumbLink asChild>
-                                                <Link href={item.href}>
+                                                <Link href={item.href} className="max-sm:line-clamp-1">
                                                     <bdi>{item.title}</bdi>
                                                 </Link>
                                             </BreadcrumbLink>
                                         )}
                                     </BreadcrumbItem>
-                                    {!isLast && <BreadcrumbSeparator />}
+                                    {!isLast && <BreadcrumbSeparator className={forPhones} />}
                                 </Fragment>
                             );
                         })}

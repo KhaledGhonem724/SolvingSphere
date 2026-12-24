@@ -18,7 +18,7 @@ const TYPES: Record<string, string> = {
     problem: 'Problem',
     arena: 'Prompt Arena',
     blog: 'Blog',
-    group: 'Group',
+    group: 'Community name',
     sheet: 'Sheet',
     topic: 'Topic',
     roadmap: 'Roadmap',
@@ -127,7 +127,7 @@ function SearchBox({ close }: { close: () => void }) {
                     aria-controls={listId}
                     aria-activedescendant={results[active] && `${listId}-${active}`}
                     aria-label={t('Search the site')}
-                    placeholder={t('Search problems, blogs, groups and sheets')}
+                    placeholder={t('Search problems, blogs, communities and sheets')}
                     value={term}
                     onChange={(e) => setTerm(e.target.value)}
                     onKeyDown={onKeyDown}

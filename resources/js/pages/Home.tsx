@@ -209,12 +209,12 @@ export default function Home({ unfinished, reviews, daily, week, stats, groupNew
                             </ul>
                         </Section>
                     )}
-                    <Section title={t('From your groups')}>
+                    <Section title={t('From your communities')}>
                         {groupNews.length === 0 ? (
                             <p className="text-muted-foreground text-sm">
                                 {t('Nothing shared yet.')}{' '}
-                                <Link href="/groups" className="underline">
-                                    {t('Find a group')}
+                                <Link href="/communities" className="underline">
+                                    {t('Find a community')}
                                 </Link>
                             </p>
                         ) : (

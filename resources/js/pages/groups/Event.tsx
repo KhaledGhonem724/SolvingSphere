@@ -31,10 +31,10 @@ interface EventProps {
     problems: Array<{ problem_handle: string; title: string; difficulty: string | null }>;
     canSeeProblems: boolean;
     results: Result[];
-    isAdmin: boolean;
+    isCoach: boolean;
 }
 
-export default function GroupEvent({ group, event, problems, canSeeProblems, results, isAdmin }: EventProps) {
+export default function GroupEvent({ group, event, problems, canSeeProblems, results, isCoach }: EventProps) {
     const url = `/groups/${group.id}/events/${event.id}`;
     const myHandle = usePage().props.auth.user.user_handle;
     const mine = results.find((row) => row.user_handle === myHandle);
@@ -57,7 +57,7 @@ export default function GroupEvent({ group, event, problems, canSeeProblems, res
     return (
         <AppLayout
             breadcrumbs={[
-                { title: t('Groups'), href: '/groups' },
+                { title: t('Communities'), href: '/communities' },
                 { title: group.name, href: `/groups/${group.id}?tab=events` },
                 { title: event.title, href: url },
             ]}
@@ -72,7 +72,7 @@ export default function GroupEvent({ group, event, problems, canSeeProblems, res
                         </h1>
                         <p className="text-muted-foreground text-sm">{eventTime(event)}</p>
                     </div>
-                    {isAdmin && (
+                    {isCoach && (
                         <div className="flex gap-2">
                             <Button asChild variant="outline">
                                 <Link href={`${url}/edit`}>{t('Edit')}</Link>

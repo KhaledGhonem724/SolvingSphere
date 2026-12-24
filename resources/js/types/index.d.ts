@@ -36,6 +36,8 @@ export interface NavGroup {
 export interface NavItem {
     title: string;
     href: string;
+    /** Other addresses that belong to it */
+    also?: string[];
     icon?: LucideIcon | null;
     isActive?: boolean;
 }

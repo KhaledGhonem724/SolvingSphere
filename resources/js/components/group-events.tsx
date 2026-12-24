@@ -42,10 +42,10 @@ export const eventTime = ({ type, state, starts_at, ends_at }: Pick<GroupEventSu
     return type === 'assignment' ? t('Due: {date}', { date: formatDateTime(ends_at) }) : t('Ends: {date}', { date: formatDateTime(ends_at) });
 };
 
-export function GroupEvents({ url, events, isAdmin }: { url: string; events: GroupEventSummary[]; isAdmin: boolean }) {
+export function GroupEvents({ url, events, isCoach }: { url: string; events: GroupEventSummary[]; isCoach: boolean }) {
     return (
         <div className="grid w-full max-w-3xl grid-cols-1 gap-4">
-            {isAdmin && (
+            {isCoach && (
                 <div className="flex flex-wrap gap-2">
                     <Button asChild>
                         <Link href={`${url}/events/create?type=assignment`}>{t('New assignment')}</Link>

@@ -23,20 +23,20 @@ interface GroupPostsProps {
     url: string;
     page: PostPage;
     isMember: boolean;
-    /** Admins of the group pin and delete posts */
-    isAdmin: boolean;
+    /** Coaches and admins pin and delete posts */
+    isCoach: boolean;
     /** Site staff may delete too */
     canDelete: boolean;
 }
 
 const keepScroll = { preserveScroll: true };
 
-export function GroupPosts({ url, page, isMember, isAdmin, canDelete }: GroupPostsProps) {
+export function GroupPosts({ url, page, isMember, isCoach, canDelete }: GroupPostsProps) {
     const [replyTo, setReplyTo] = useState<number | null>(null);
 
     return (
         <div className="grid w-full max-w-3xl grid-cols-1 gap-5">
-            {isMember && <PostForm url={url} label={t('Write to the group')} />}
+            {isMember && <PostForm url={url} label={t('Write to the community')} />}
             {page.data.length === 0 && <p className="text-muted-foreground rounded-lg border p-6 text-center text-sm">{t('No posts yet.')}</p>}
             <ul className="grid grid-cols-1 gap-4">
                 {page.data.map((post) => (
@@ -52,7 +52,7 @@ export function GroupPosts({ url, page, isMember, isAdmin, canDelete }: GroupPos
                                     {t('Reply')}
                                 </Button>
                             )}
-                            {isAdmin && (
+                            {isCoach && (
                                 <Button variant="ghost" size="sm" onClick={() => router.patch(`${url}/posts/${post.id}/pin`, {}, keepScroll)}>
                                     {post.is_pinned ? t('Unpin') : t('Pin')}
                                 </Button>

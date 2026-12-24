@@ -26,7 +26,7 @@ export const navGroups: NavGroup[] = [
         title: 'Community',
         items: [
             { title: 'Chat', href: '/chat', icon: MessagesSquare },
-            { title: 'Groups', href: '/groups', icon: Users },
+            { title: 'Communities', href: '/communities', also: ['/groups', '/c'], icon: Users },
             { title: 'Blogs', href: '/blogs', icon: BookOpen },
         ],
     },

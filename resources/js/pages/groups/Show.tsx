@@ -1,4 +1,5 @@
-import { InputField, SelectField } from '@/components/field';
+import { type Community, CommunityLogo, JoinButton, type MemberStatus, type Role, ROLES } from '@/components/community';
+import { SelectField } from '@/components/field';
 import { GroupEvents, type GroupEventSummary, GroupRanking, type RankingRow } from '@/components/group-events';
 import { GroupPosts, type PostPage } from '@/components/group-posts';
 import { MessageButton } from '@/components/message-button';
@@ -8,15 +9,14 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import AppLayout from '@/layouts/app-layout';
 import { t } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
-import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import { MessagesSquare } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 
 interface Person {
     user_handle: string;
     name: string;
-    role: 'admin' | 'member';
-    status: 'active' | 'requested' | 'invited';
+    role: Role;
 }
 
 interface Item {
@@ -28,19 +28,14 @@ interface Item {
 }
 
 interface ShowProps {
-    group: {
-        id: number;
-        name: string;
-        description: string | null;
-        membership: 'open' | 'apply' | 'invite';
-        owner_id: string;
-        status: 'visible' | 'hidden';
-        members_count: number;
-    };
-    me: { status: Person['status'] | null; isAdmin: boolean; isOwner: boolean; isStaff: boolean };
+    group: Community & { description: string | null; owner_id: string; members_count: number };
+    me: { status: MemberStatus; isCoach: boolean; isOwner: boolean; isStaff: boolean };
+    /** A member of a university who has not given the number yet */
+    needsNumber: boolean;
     canSee: boolean;
     members: Person[];
-    pending: Person[];
+    /** How many people wait for an answer. Only coaches are told. */
+    requests: number;
     tab: keyof typeof TABS;
     posts: PostPage | null;
     events: GroupEventSummary[];
@@ -53,17 +48,12 @@ interface ShowProps {
 const TABS = { posts: 'Posts', events: 'Assignments and contests', ranking: 'Ranking', shared: 'Shared', members: 'Members' };
 const typeLabels = { sheets: 'Sheet', topics: 'Topic', blogs: 'Blog' };
 
-export default function GroupShow({ group, me, canSee, tab, posts, events, ranking, period, members, pending, items, shareable }: ShowProps) {
+export default function GroupShow(props: ShowProps) {
+    const { group, me, needsNumber, canSee, tab, posts, events, ranking, period, members, requests, items, shareable } = props;
     const url = `/groups/${group.id}`;
     const myHandle = usePage().props.auth.user.user_handle;
-    const invite = useForm({ user_handle: '' });
     const [chosen, setChosen] = useState('');
     const keepScroll = { preserveScroll: true };
-
-    const sendInvite = (e: FormEvent) => {
-        e.preventDefault();
-        invite.post(`${url}/invite`, { ...keepScroll, onSuccess: () => invite.reset() });
-    };
 
     const share = (e: FormEvent) => {
         e.preventDefault();
@@ -71,45 +61,35 @@ export default function GroupShow({ group, me, canSee, tab, posts, events, ranki
         router.post(`${url}/items`, { type, id }, { ...keepScroll, onSuccess: () => setChosen('') });
     };
 
-    const setMember = (person: Person, action: 'approve' | 'promote' | 'demote') =>
-        router.patch(`${url}/members/${person.user_handle}`, { action }, keepScroll);
-
-    const removeMember = (person: Person) => {
-        if (person.status !== 'active' || confirm(t('Remove {name} from the group?', { name: person.name }))) {
-            router.delete(`${url}/members/${person.user_handle}`, keepScroll);
-        }
-    };
-
     return (
         <AppLayout
             breadcrumbs={[
-                { title: t('Groups'), href: '/groups' },
+                { title: t('Communities'), href: '/communities' },
                 { title: group.name, href: url },
             ]}
         >
             <Head title={group.name} />
             <div className="flex flex-col gap-6 p-4">
                 <header className="flex flex-wrap items-start justify-between gap-4">
-                    <div className="min-w-0">
-                        <h1 dir="auto" className="flex flex-wrap items-center gap-2 text-2xl font-bold break-words">
-                            {group.name}
-                            {group.status === 'hidden' && <Badge variant="destructive">{t('Hidden by staff')}</Badge>}
-                        </h1>
-                        <p className="text-muted-foreground mt-1 text-sm">
-                            {t('By {name}', { name: group.owner_id })} · {t('Members: {n}', { n: group.members_count })}
-                        </p>
-                        {group.description && (
-                            <p dir="auto" className="mt-3 max-w-prose text-sm break-words whitespace-pre-wrap">
-                                {group.description}
+                    <div className="flex min-w-0 gap-4">
+                        <CommunityLogo community={group} className="size-14" />
+                        <div className="min-w-0">
+                            <h1 dir="auto" className="flex flex-wrap items-center gap-2 text-2xl font-bold break-words">
+                                {group.name}
+                                {group.status === 'hidden' && <Badge variant="destructive">{t('Hidden by staff')}</Badge>}
+                            </h1>
+                            <p className="text-muted-foreground mt-1 text-sm">
+                                {t('By {name}', { name: group.owner_id })} · {t('Members: {n}', { n: group.members_count })}
                             </p>
-                        )}
+                            {group.description && (
+                                <p dir="auto" className="mt-3 max-w-prose text-sm break-words whitespace-pre-wrap">
+                                    {group.description}
+                                </p>
+                            )}
+                        </div>
                     </div>
                     <div className="flex flex-wrap gap-2">
-                        {(me.status === null || me.status === 'invited') && (group.membership !== 'invite' || me.status) && (
-                            <Button onClick={() => router.post(`${url}/join`, {}, keepScroll)}>
-                                {me.status === 'invited' ? t('Accept invitation') : group.membership === 'open' ? t('Join') : t('Ask to join')}
-                            </Button>
-                        )}
+                        <JoinButton community={group} status={me.status} />
                         {me.status === 'active' && (
                             <Button onClick={() => router.post(`${url}/chat`)}>
                                 <MessagesSquare /> {t('Chat')}
@@ -118,24 +98,22 @@ export default function GroupShow({ group, me, canSee, tab, posts, events, ranki
                         {me.status && !me.isOwner && (
                             <Button
                                 variant="outline"
-                                onClick={() => (me.status !== 'active' || confirm(t('Leave this group?'))) && router.delete(`${url}/leave`)}
+                                onClick={() => (me.status !== 'active' || confirm(t('Leave this community?'))) && router.delete(`${url}/leave`)}
                             >
                                 {t({ active: 'Leave', requested: 'Cancel request', invited: 'Decline' }[me.status])}
                             </Button>
                         )}
-                        {me.isOwner && (
-                            <>
-                                <Button asChild variant="outline">
-                                    <Link href={`${url}/edit`}>{t('Edit')}</Link>
-                                </Button>
-                                <Button
-                                    variant="destructive"
-                                    onClick={() => confirm(t('Delete this group? This cannot be undone.')) && router.delete(url)}
-                                >
-                                    {t('Delete')}
-                                </Button>
-                            </>
+                        {me.isCoach && (
+                            <Button asChild variant="outline">
+                                <Link href={`${url}/manage`}>
+                                    {t('Manage')}
+                                    {requests > 0 && <Badge className="tabular-nums">{requests}</Badge>}
+                                </Link>
+                            </Button>
                         )}
+                        <Button asChild variant="ghost">
+                            <Link href={`/c/${group.slug}`}>{t('Public page')}</Link>
+                        </Button>
                         {me.isStaff && (
                             <Button variant="outline" onClick={() => router.patch(`${url}/toggle-status`, {}, keepScroll)}>
                                 {group.status === 'visible' ? t('Hide (staff)') : t('Show again (staff)')}
@@ -149,13 +127,22 @@ export default function GroupShow({ group, me, canSee, tab, posts, events, ranki
                     </div>
                 </header>
 
+                {needsNumber && (
+                    <p className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-4 text-sm">
+                        {t('Your coaches need your university number.')}
+                        <Button asChild size="sm" variant="outline">
+                            <Link href={`/c/${group.slug}/join`}>{t('Add it')}</Link>
+                        </Button>
+                    </p>
+                )}
+
                 {!canSee ? (
                     <p className="text-muted-foreground rounded-lg border p-6 text-center text-sm">
                         {t('Members and shared content appear after you join.')}
                     </p>
                 ) : (
                     <>
-                        <nav aria-label={t('Sections of the group')} className="flex flex-wrap gap-1 border-b">
+                        <nav aria-label={t('Sections of the community')} className="flex flex-wrap gap-1 border-b">
                             {Object.entries(TABS).map(([value, label]) => (
                                 <Link
                                     key={value}
@@ -170,7 +157,6 @@ export default function GroupShow({ group, me, canSee, tab, posts, events, ranki
                                     )}
                                 >
                                     {t(label)}
-                                    {value === 'members' && me.isAdmin && pending.length > 0 && ` (${pending.length})`}
                                 </Link>
                             ))}
                         </nav>
@@ -179,16 +165,16 @@ export default function GroupShow({ group, me, canSee, tab, posts, events, ranki
                                 url={url}
                                 page={posts}
                                 isMember={me.status === 'active'}
-                                isAdmin={me.isAdmin}
-                                canDelete={me.isAdmin || me.isStaff}
+                                isCoach={me.isCoach}
+                                canDelete={me.isCoach || me.isStaff}
                             />
                         )}
-                        {tab === 'events' && <GroupEvents url={url} events={events} isAdmin={me.isAdmin} />}
+                        {tab === 'events' && <GroupEvents url={url} events={events} isCoach={me.isCoach} />}
                         {tab === 'ranking' && <GroupRanking url={url} rows={ranking} period={period} />}
                         {tab === 'shared' && (
                             <Card className="max-w-3xl">
                                 <CardHeader>
-                                    <CardTitle>{t('Shared with the group')}</CardTitle>
+                                    <CardTitle>{t('Shared with the community')}</CardTitle>
                                 </CardHeader>
                                 <CardContent className="space-y-5">
                                     {items.length === 0 ? (
@@ -206,7 +192,7 @@ export default function GroupShow({ group, me, canSee, tab, posts, events, ranki
                                                         </Link>
                                                         <span className="text-muted-foreground"> · {item.owner_id}</span>
                                                     </span>
-                                                    {(me.isAdmin || item.owner_id === myHandle) && (
+                                                    {(me.isCoach || item.owner_id === myHandle) && (
                                                         <Button
                                                             variant="ghost"
                                                             size="sm"
@@ -249,73 +235,22 @@ export default function GroupShow({ group, me, canSee, tab, posts, events, ranki
                                 <CardHeader>
                                     <CardTitle>{t('Members')}</CardTitle>
                                 </CardHeader>
-                                <CardContent className="space-y-5 text-sm">
-                                    <PersonList
-                                        people={members}
-                                        ownerId={group.owner_id}
-                                        actions={(person) => {
-                                            const isOther = person.user_handle !== myHandle;
-                                            if (person.user_handle === group.owner_id)
-                                                return isOther && <MessageButton handle={person.user_handle} variant="ghost" />;
+                                <CardContent className="text-sm">
+                                    <ul className="divide-y">
+                                        {members.map((person) => {
+                                            const role = person.user_handle === group.owner_id ? 'owner' : person.role;
+
                                             return (
-                                                <>
-                                                    {isOther && <MessageButton handle={person.user_handle} variant="ghost" />}
-                                                    {me.isOwner && (
-                                                        <Button
-                                                            variant="ghost"
-                                                            size="sm"
-                                                            onClick={() => setMember(person, person.role === 'admin' ? 'demote' : 'promote')}
-                                                        >
-                                                            {person.role === 'admin' ? t('Make member') : t('Make admin')}
-                                                        </Button>
-                                                    )}
-                                                    {me.isAdmin && (me.isOwner || person.role === 'member') && (
-                                                        <Button variant="ghost" size="sm" onClick={() => removeMember(person)}>
-                                                            {t('Remove')}
-                                                        </Button>
-                                                    )}
-                                                </>
+                                                <li key={person.user_handle} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                                                    <span className="min-w-0 break-words">
+                                                        <bdi>{person.name}</bdi> <bdi className="text-muted-foreground">@{person.user_handle}</bdi>{' '}
+                                                        {role !== 'member' && <Badge variant="secondary">{t(ROLES[role])}</Badge>}
+                                                    </span>
+                                                    {person.user_handle !== myHandle && <MessageButton handle={person.user_handle} variant="ghost" />}
+                                                </li>
                                             );
-                                        }}
-                                    />
-                                    {me.isAdmin && (
-                                        <>
-                                            {pending.length > 0 && (
-                                                <section className="border-t pt-4">
-                                                    <h3 className="mb-2 font-medium">{t('Waiting')}</h3>
-                                                    <PersonList
-                                                        people={pending}
-                                                        ownerId={group.owner_id}
-                                                        actions={(person) => (
-                                                            <>
-                                                                {person.status === 'requested' && (
-                                                                    <Button size="sm" onClick={() => setMember(person, 'approve')}>
-                                                                        {t('Accept')}
-                                                                    </Button>
-                                                                )}
-                                                                <Button variant="ghost" size="sm" onClick={() => removeMember(person)}>
-                                                                    {person.status === 'requested' ? t('Refuse') : t('Cancel')}
-                                                                </Button>
-                                                            </>
-                                                        )}
-                                                    />
-                                                </section>
-                                            )}
-                                            <form onSubmit={sendInvite} className="space-y-3 border-t pt-4">
-                                                <InputField
-                                                    label={t('Invite by user handle')}
-                                                    value={invite.data.user_handle}
-                                                    onChange={(e) => invite.setData('user_handle', e.target.value)}
-                                                    error={invite.errors.user_handle}
-                                                    autoComplete="off"
-                                                    required
-                                                />
-                                                <Button type="submit" size="sm" disabled={invite.processing}>
-                                                    {t('Invite')}
-                                                </Button>
-                                            </form>
-                                        </>
-                                    )}
+                                        })}
+                                    </ul>
                                 </CardContent>
                             </Card>
                         )}
@@ -323,27 +258,5 @@ export default function GroupShow({ group, me, canSee, tab, posts, events, ranki
                 )}
             </div>
         </AppLayout>
-    );
-}
-
-function PersonList({ people, ownerId, actions }: { people: Person[]; ownerId: string; actions: (person: Person) => React.ReactNode }) {
-    return (
-        <ul className="divide-y">
-            {people.map((person) => (
-                <li key={person.user_handle} className="flex flex-wrap items-center justify-between gap-2 py-2">
-                    <span className="min-w-0 break-words">
-                        {person.name} <span className="text-muted-foreground">@{person.user_handle}</span>{' '}
-                        {person.user_handle === ownerId ? (
-                            <Badge>{t('Owner')}</Badge>
-                        ) : person.status !== 'active' ? (
-                            <Badge variant="outline">{person.status === 'invited' ? t('Invited') : t('Asked to join')}</Badge>
-                        ) : (
-                            person.role === 'admin' && <Badge variant="secondary">{t('Admin')}</Badge>
-                        )}
-                    </span>
-                    <span className="flex gap-1">{actions(person)}</span>
-                </li>
-            ))}
-        </ul>
     );
 }

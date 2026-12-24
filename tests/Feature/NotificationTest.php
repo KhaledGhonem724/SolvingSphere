@@ -51,7 +51,7 @@ test('groups tell their admins about requests and people about invitations and a
     $this->actingAs($this->user)->post("/groups/{$group->id}/join");
     expect(($this->kinds)($this->owner))->toBe(['group_request']);
 
-    $this->actingAs($this->owner)->patch("/groups/{$group->id}/members/{$this->user->user_handle}", ['action' => 'approve']);
+    $this->actingAs($this->owner)->post("/groups/{$group->id}/manage/requests", ['handles' => [$this->user->user_handle]]);
     $this->post("/groups/{$group->id}/invite", ['user_handle' => $this->third->user_handle])->assertSessionHasNoErrors();
     expect(($this->kinds)($this->user))->toBe(['group_joined'])->and(($this->kinds)($this->third))->toBe(['group_invite']);
 });

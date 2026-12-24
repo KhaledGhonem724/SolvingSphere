@@ -58,7 +58,7 @@ export default function EventForm({ group, event, type }: EventFormProps) {
     return (
         <AppLayout
             breadcrumbs={[
-                { title: t('Groups'), href: '/groups' },
+                { title: t('Communities'), href: '/communities' },
                 { title: group.name, href: `${url}?tab=events` },
                 { title, href: event ? `${url}/events/${event.id}/edit` : `${url}/events/create?type=${type}` },
             ]}

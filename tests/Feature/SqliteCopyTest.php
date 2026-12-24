@@ -1,6 +1,5 @@
 <?php
 
-use App\Models\User;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 
@@ -33,7 +32,8 @@ test('everything moves from the file, and only to an empty database', function (
     DB::connection('old')->table('sessions')->insert(['id' => 's', 'user_id' => 'first-person', 'payload' => '', 'last_activity' => 1]);
 
     $this->artisan('app:copy-from-sqlite', ['file' => $this->file])->expectsOutput('3 rows were copied.')->assertSuccessful();
-    expect(User::sole())->name->toBe('أول شخص')->created_at->format('Y-m-d H:i')->toBe('2026-04-24 00:30')
+    // The time as it is written: Egypt skipped this hour, so reading it as a date would give the next one
+    expect(DB::table('users')->sole())->name->toBe('أول شخص')->created_at->toBe('2026-04-24 00:30:00')
         ->and(DB::table('blogs')->sole())->id->toBe(7)->content->toBe($long)
         ->and(DB::table('sessions')->value('user_id'))->toBe('first-person');
 

@@ -28,7 +28,7 @@ export default function Notifications({ items }: { items: Paginated<Notification
                 </div>
                 {items.data.length === 0 && (
                     <p className="text-muted-foreground rounded-lg border p-8 text-center text-sm">
-                        {t('Replies, group invitations, badges and announcements will show up here.')}
+                        {t('Replies, community invitations, badges and announcements will show up here.')}
                     </p>
                 )}
                 {items.data.length > 0 && (

@@ -24,8 +24,6 @@ class GroupEventController extends Controller
 {
     public function create(Request $request, Group $group): Response
     {
-        $this->adminOnly($request, $group);
-
         return Inertia::render('groups/EventForm', [
             'group' => $group->only(['id', 'name']),
             'event' => null,
@@ -35,7 +33,6 @@ class GroupEventController extends Controller
 
     public function store(Request $request, Group $group): RedirectResponse
     {
-        $this->adminOnly($request, $group);
         [$data, $problems] = $this->validated($request, null);
 
         $event = DB::transaction(function () use ($request, $group, $data, $problems) {
@@ -56,11 +53,10 @@ class GroupEventController extends Controller
     public function show(Request $request, Group $group, GroupEvent $event, GroupScores $scores): Response
     {
         $user = $request->user();
-        abort_unless($group->canBeReadBy($user), 404);
-        $isAdmin = $group->roleOf($user) === 'admin';
+        $isCoach = $user->can('coach', $group);
 
         // The problems of a contest are a surprise
-        $canSee = $isAdmin || $event->type === 'assignment' || $event->state() !== 'upcoming';
+        $canSee = $isCoach || $event->type === 'assignment' || $event->state() !== 'upcoming';
 
         return Inertia::render('groups/Event', [
             'group' => $group->only(['id', 'name']),
@@ -68,14 +64,12 @@ class GroupEventController extends Controller
             'problems' => $canSee ? $event->problems->map->only(['problem_handle', 'title', 'difficulty']) : [],
             'canSeeProblems' => $canSee,
             'results' => $canSee ? $scores->results($event) : [],
-            'isAdmin' => $isAdmin,
+            'isCoach' => $isCoach,
         ]);
     }
 
-    public function edit(Request $request, Group $group, GroupEvent $event): Response
+    public function edit(Group $group, GroupEvent $event): Response
     {
-        $this->adminOnly($request, $group);
-
         return Inertia::render('groups/EventForm', [
             'group' => $group->only(['id', 'name']),
             'event' => $event->only(['id', 'title', 'description', 'starts_at', 'ends_at']) + ['problems' => $event->problems->pluck('problem_handle')],
@@ -85,7 +79,6 @@ class GroupEventController extends Controller
 
     public function update(Request $request, Group $group, GroupEvent $event): RedirectResponse
     {
-        $this->adminOnly($request, $group);
         [$data, $problems] = $this->validated($request, $event);
 
         DB::transaction(function () use ($event, $data, $problems) {
@@ -96,9 +89,8 @@ class GroupEventController extends Controller
         return to_route('groups.events.show', [$group, $event])->with('success', 'Changes saved.');
     }
 
-    public function destroy(Request $request, Group $group, GroupEvent $event): RedirectResponse
+    public function destroy(Group $group, GroupEvent $event): RedirectResponse
     {
-        $this->adminOnly($request, $group);
         $event->delete();
 
         return to_route('groups.show', [$group, 'tab' => 'events'])->with('success', $event->type === 'contest' ? 'Contest deleted.' : 'Assignment deleted.');
@@ -144,10 +136,5 @@ class GroupEventController extends Controller
         unset($data['problems']);
 
         return [$data, $order];
-    }
-
-    private function adminOnly(Request $request, Group $group): void
-    {
-        abort_unless($group->roleOf($request->user()) === 'admin', 403);
     }
 }

@@ -27,9 +27,9 @@ test('the creator owns the group and is its admin, and only the owner edits or d
     $this->delete("/groups/{$group->id}")->assertForbidden();
 
     $this->actingAs($this->owner)->get("/groups/{$group->id}/edit")->assertOk();
-    $this->put("/groups/{$group->id}", ['name' => 'New', 'membership' => 'apply'])->assertRedirect("/groups/{$group->id}");
+    $this->put("/groups/{$group->id}", ['name' => 'New', 'membership' => 'apply'])->assertRedirect("/groups/{$group->id}/edit");
     expect($group->fresh()->name)->toBe('New');
-    $this->delete("/groups/{$group->id}")->assertRedirect('/groups');
+    $this->delete("/groups/{$group->id}")->assertRedirect('/communities');
     expect(Group::count())->toBe(0);
 });
 
@@ -51,30 +51,30 @@ test('a request waits for a group admin and shows nothing until then', function 
     $this->actingAs($this->user)->post("/groups/{$group->id}/join");
     expect(($this->status)($group, $this->user))->toBe('requested');
     $this->get("/groups/{$group->id}")->assertOk()
-        ->assertInertia(fn ($page) => $page->where('canSee', false)->where('members', [])->where('pending', [])->where('items', []));
+        ->assertInertia(fn ($page) => $page->where('canSee', false)->where('members', [])->where('requests', 0)->where('items', []));
 
     // Not even the person who asked can accept it
-    $url = "/groups/{$group->id}/members/{$this->user->user_handle}";
-    $this->patch($url, ['action' => 'approve'])->assertForbidden();
+    $url = "/groups/{$group->id}/manage/requests";
+    $this->post($url, ['handles' => [$this->user->user_handle]])->assertForbidden();
 
-    $this->actingAs($this->owner)->get("/groups/{$group->id}")->assertInertia(fn ($page) => $page->has('pending', 1));
-    $this->patch($url, ['action' => 'approve'])->assertRedirect();
-    $this->actingAs($this->user)->get("/groups/{$group->id}")->assertInertia(fn ($page) => $page->where('canSee', true)->has('members', 2));
+    $this->actingAs($this->owner)->get("/groups/{$group->id}")->assertInertia(fn ($page) => $page->where('requests', 1));
+    $this->post($url, ['handles' => [$this->user->user_handle]])->assertRedirect();
+    $this->actingAs($this->user)->get("/groups/{$group->id}?tab=members")->assertInertia(fn ($page) => $page->where('canSee', true)->has('members', 2));
 });
 
 test('a private group is invisible and closed without an invitation', function () {
     $group = ($this->make)('invite');
 
-    $this->actingAs($this->user)->get('/groups')->assertInertia(fn ($page) => $page->has('groups.data', 0));
+    $this->actingAs($this->user)->get('/communities')->assertInertia(fn ($page) => $page->has('groups.data', 0));
     $this->get("/groups/{$group->id}")->assertNotFound();
     $this->post("/groups/{$group->id}/join")->assertNotFound();
-    $this->post("/groups/{$group->id}/invite", ['user_handle' => $this->user->user_handle])->assertForbidden();
+    $this->post("/groups/{$group->id}/invite", ['user_handle' => $this->user->user_handle])->assertNotFound();
 
     $this->actingAs($this->owner)->post("/groups/{$group->id}/invite", ['user_handle' => 'nobody'])->assertSessionHasErrors('user_handle');
     $this->post("/groups/{$group->id}/invite", ['user_handle' => $this->user->user_handle])->assertSessionHasNoErrors();
     expect(($this->status)($group, $this->user))->toBe('invited');
 
-    $this->actingAs($this->user)->get('/groups')->assertInertia(fn ($page) => $page->where('groups.data.0.my_status', 'invited'));
+    $this->actingAs($this->user)->get('/communities')->assertInertia(fn ($page) => $page->where('groups.data.0.my_status', 'invited'));
     $this->post("/groups/{$group->id}/join");
     expect(($this->status)($group, $this->user))->toBe('active');
 });
@@ -86,10 +86,10 @@ test('only the owner changes admins, and admins remove members only', function (
     }
     $url = fn (User $user) => "/groups/{$group->id}/members/{$user->user_handle}";
 
-    $this->patch($url($this->third), ['action' => 'promote'])->assertForbidden();
-    $this->actingAs($this->owner)->patch($url($this->user), ['action' => 'promote'])->assertRedirect();
+    $this->patch($url($this->third), ['role' => 'admin'])->assertForbidden();
+    $this->actingAs($this->owner)->patch($url($this->user), ['role' => 'admin'])->assertRedirect();
 
-    $this->actingAs($this->user)->patch($url($this->third), ['action' => 'promote'])->assertForbidden();
+    $this->actingAs($this->user)->patch($url($this->third), ['role' => 'admin'])->assertForbidden();
     $this->delete($url($this->owner))->assertForbidden();
     $this->delete($url($this->third))->assertRedirect();
     expect(($this->status)($group, $this->third))->toBeNull();

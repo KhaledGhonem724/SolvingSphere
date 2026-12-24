@@ -75,7 +75,7 @@ export default function Chat({ conversations, open, batch, blocked }: ChatProps)
                     </form>
                     {conversations.length === 0 && (
                         <p className="text-muted-foreground p-6 text-center text-sm">
-                            {t('No chats yet. Write to someone, or open the chat of one of your groups.')}
+                            {t('No chats yet. Write to someone, or open the chat of one of your communities.')}
                         </p>
                     )}
                     <ul>
@@ -88,7 +88,7 @@ export default function Chat({ conversations, open, batch, blocked }: ChatProps)
                                 >
                                     <span className="min-w-0 flex-1">
                                         <span className={cn('flex items-center gap-1 text-sm', chat.unread > 0 ? 'font-bold' : 'font-medium')}>
-                                            {chat.isGroup && <Users className="size-4 shrink-0" aria-label={t('Group')} />}
+                                            {chat.isGroup && <Users className="size-4 shrink-0" aria-label={t('Community name')} />}
                                             <bdi className="truncate">{chat.title}</bdi>
                                         </span>
                                         {chat.last && (

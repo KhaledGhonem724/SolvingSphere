@@ -52,6 +52,7 @@ class RegisteredUserController extends Controller
 
         Auth::login($user);
 
-        return to_route('dashboard');
+        // A visitor who came to join a community goes back to it
+        return redirect()->intended(route('dashboard', absolute: false));
     }
 }

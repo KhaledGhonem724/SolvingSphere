@@ -13,7 +13,7 @@ export function NavMain({ groups }: { groups: NavGroup[] }) {
                     {group.title && <SidebarGroupLabel>{t(group.title)}</SidebarGroupLabel>}
                     <SidebarMenu>
                         {group.items.map((item) => {
-                            const active = path === item.href || path.startsWith(`${item.href}/`);
+                            const active = [item.href, ...(item.also ?? [])].some((href) => path === href || path.startsWith(`${href}/`));
                             return (
                                 <SidebarMenuItem key={item.href}>
                                     <SidebarMenuButton asChild isActive={active} tooltip={{ children: t(item.title) }}>

@@ -45,3 +45,11 @@ export function timeAgo(date: string): string {
 
     return new Intl.RelativeTimeFormat(intl, { numeric: 'auto' }).format(unit ? -Math.floor(seconds / unit[1]) : 0, unit?.[0] ?? 'second');
 }
+
+/** '3 hours', '1.5 hours' or '2 days', with the right Arabic plural */
+export function formatLength(from: string, to: string): string {
+    const hours = (new Date(to).getTime() - new Date(from).getTime()) / 3600000;
+    const [amount, unit] = hours >= 48 ? [hours / 24, 'day'] : hours >= 1 ? [hours, 'hour'] : [hours * 60, 'minute'];
+
+    return new Intl.NumberFormat(intl, { style: 'unit', unit, unitDisplay: 'long', maximumFractionDigits: 1 }).format(amount);
+}

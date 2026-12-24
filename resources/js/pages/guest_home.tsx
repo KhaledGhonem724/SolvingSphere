@@ -129,6 +129,9 @@ export default function Home() {
                   {t('Register')}
                 </Link>
               </div>
+              <Link href="/communities" className="mt-6 inline-block text-gray-200 underline underline-offset-4 animate-fadeIn">
+                {t('See the communities')}
+              </Link>
             </>
           )}
         </div>
