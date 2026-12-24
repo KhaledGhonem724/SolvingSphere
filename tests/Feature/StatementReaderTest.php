@@ -134,7 +134,8 @@ test('a problem whose site does not answer is added and completed later', functi
     $external = ExternalProblem::create(['website' => 'Codeforces', 'code' => '9B', 'title' => 'Ours', 'link' => 'https://codeforces.com/problemset/problem/9/B', 'tags' => ['math']]);
     Http::fakeSequence()->push('busy', 503)->push('busy', 503)->push(codeforcesPage());
 
-    $this->post("/sources/{$external->id}/add")->assertRedirect('/problems/codeforces-9b')->assertSessionHas('error');
+    $this->post("/sources/{$external->id}/add")->assertRedirect('/problems/codeforces-9b')
+        ->assertSessionHas('success', 'Problem added. The steps below bring its text.')->assertSessionMissing('error');
     $this->get('/problems/codeforces-9b')->assertInertia(fn ($page) => $page->where('canComplete', true));
     $this->post('/problems/codeforces-9b/text')->assertSessionHas('error');
     $this->post('/problems/codeforces-9b/text')->assertSessionHas('success');

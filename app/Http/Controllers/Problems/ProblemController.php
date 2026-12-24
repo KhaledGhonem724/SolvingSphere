@@ -164,7 +164,18 @@ class ProblemController extends Controller
     /** @return array{string, string} What to tell the user about a problem that was just added */
     public static function added(Problem $problem): array
     {
+        if (self::needsBrowser($problem)) {
+            // Not a failure: the page of the problem shows how to go on
+            return ['success', 'Problem added. The steps below bring its text.'];
+        }
+
         return ProblemCatalog::canComplete($problem) ? ['error', 'The problem was added with its link only, because its site did not let us read the text.'] : ['success', 'Problem added.'];
+    }
+
+    /** Its text is missing, and only a person can open its page. */
+    private static function needsBrowser(Problem $problem): bool
+    {
+        return trim($problem->statement) === '' && in_array($problem->website, StatementReader::FROM_BROWSER, true);
     }
 
     /** Brings the text of a problem that was added without it. */
@@ -172,7 +183,7 @@ class ProblemController extends Controller
     {
         return $catalog->complete($problem)
             ? back()->with('success', 'The problem is complete now.')
-            : back()->with('error', 'The other site did not let us read the problem. Try again later.');
+            : back()->with('error', self::needsBrowser($problem) ? 'The other site still does not let us read it. The steps below bring its text.' : 'The other site did not let us read the problem. Try again later.');
     }
 
     /** For staff, when the source does not say how hard a problem is or says it wrong. */
@@ -228,7 +239,7 @@ class ProblemController extends Controller
             'hiddenTests' => count($problem->hiddenTests()),
             'judgeable' => $problem->canBeJudged(),
             'languages' => $problem->languages(),
-            'fromBrowser' => trim($problem->statement) === '' && in_array($problem->website, StatementReader::FROM_BROWSER, true),
+            'fromBrowser' => self::needsBrowser($problem),
             'limits' => $problem->isQuiz() || ! $problem->isOwn() ? null : array_map($problem->limits(...), array_combine($problem->languages(), $problem->languages())),
             'own' => $problem->isOwn(),
             'canComplete' => $canComplete,

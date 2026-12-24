@@ -1,13 +1,13 @@
+import BrowserButtonSteps from '@/components/browser-button-steps';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import AppLayout from '@/layouts/app-layout';
-import { browserButton, readSentPage, RECEIVE_PATH, type SentPage } from '@/lib/browser-button';
-import { copyText } from '@/lib/clipboard';
+import { readSentPage, RECEIVE_PATH, type SentPage } from '@/lib/browser-button';
 import { t } from '@/lib/i18n';
 import { Head, router, usePage } from '@inertiajs/react';
-import { BookmarkPlus, ClipboardCopy, Plus } from 'lucide-react';
-import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { Plus } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
 
 const SITES = 'LeetCode, Codeforces';
 
@@ -74,14 +74,6 @@ function Received({ page }: { page: SentPage }) {
 }
 
 function Setup() {
-    const link = useRef<HTMLAnchorElement>(null);
-    const [pressed, setPressed] = useState(false);
-    const [copied, setCopied] = useState<boolean | null>(null);
-    const code = useMemo(() => browserButton(window.location.origin), []);
-
-    // React does not write addresses that hold code
-    useEffect(() => link.current?.setAttribute('href', code), [code]);
-
     return (
         <Card>
             <CardHeader>
@@ -93,56 +85,7 @@ function Setup() {
                 </p>
             </CardHeader>
             <CardContent>
-                <ol className="grid gap-5">
-                    <Step n={1} title={t('Put the button in your bookmarks, one time only')}>
-                        <a
-                            ref={link}
-                            draggable
-                            onClick={(e) => {
-                                e.preventDefault();
-                                setPressed(true);
-                            }}
-                            className="bg-primary text-primary-foreground inline-flex cursor-grab items-center gap-2 justify-self-start rounded-md px-4 py-2 text-sm font-medium"
-                        >
-                            <BookmarkPlus className="size-4" aria-hidden />
-                            {t('Add to SolvingSphere')}
-                        </a>
-                        <p>{t('Drag it with the mouse to the bookmarks bar. If the bar is hidden, press Ctrl+Shift+B first.')}</p>
-                        {pressed && (
-                            <p role="status" className="font-medium">
-                                {t('It works from the bookmarks bar, on the page of the problem. Drag it there.')}
-                            </p>
-                        )}
-                        <details>
-                            <summary className="text-muted-foreground cursor-pointer">{t('I cannot drag it, or I am on a phone')}</summary>
-                            <div className="mt-2 grid justify-items-start gap-2">
-                                <p>
-                                    {t(
-                                        'Copy the code, save any page in your bookmarks, then edit that bookmark and paste the code in place of its address.',
-                                    )}
-                                </p>
-                                <Button size="sm" variant="outline" onClick={async () => setCopied(await copyText(code))}>
-                                    <ClipboardCopy />
-                                    {t('Copy the code of the button')}
-                                </Button>
-                                <p role="status" className="empty:hidden">
-                                    {copied === true && t('Copied!')}
-                                    {copied === false && t('The browser did not let us copy. Select the code and copy it yourself.')}
-                                </p>
-                            </div>
-                        </details>
-                    </Step>
-                    <Step n={2} title={t('Open the problem on its site')}>
-                        <p>{t('Wait until its text is on the screen.')}</p>
-                    </Step>
-                    <Step n={3} title={t('Press the button in your bookmarks')}>
-                        <p>
-                            {t('This page opens with the problem in it. Press “{button}”, and it is here for everybody.', {
-                                button: t('Add the problem'),
-                            })}
-                        </p>
-                    </Step>
-                </ol>
+                <BrowserButtonSteps />
                 <p className="text-muted-foreground mt-5 border-t pt-4 text-xs leading-5">
                     {t(
                         'The button works only when you press it. It takes the text of the problem, its name and its link, and nothing of your account there.',
@@ -150,19 +93,5 @@ function Setup() {
                 </p>
             </CardContent>
         </Card>
-    );
-}
-
-function Step({ n, title, children }: { n: number; title: string; children: ReactNode }) {
-    return (
-        <li className="flex gap-3">
-            <span aria-hidden className="bg-muted flex size-7 shrink-0 items-center justify-center rounded-full text-sm font-semibold">
-                {n}
-            </span>
-            <div className="grid min-w-0 flex-1 gap-2 text-sm leading-6">
-                <h2 className="font-semibold">{title}</h2>
-                {children}
-            </div>
-        </li>
     );
 }

@@ -1,6 +1,7 @@
 import AnswerForm from '@/components/answer-form';
 import { Block } from '@/components/arena/attempt-card';
 import DifficultyBadge from '@/components/arena/difficulty-badge';
+import BrowserButtonSteps from '@/components/browser-button-steps';
 import CodeEditor from '@/components/code-editor';
 import { Markdown } from '@/components/markdown';
 import { Statement } from '@/components/statement';
@@ -13,7 +14,7 @@ import { formatDay, t, timeAgo } from '@/lib/i18n';
 import { isQuiz, PROBLEM_TYPES, topicTags } from '@/lib/problems';
 import { cn } from '@/lib/utils';
 import { Head, Link, router, usePage, usePoll } from '@inertiajs/react';
-import { BookmarkPlus, Check, Download, ExternalLink, Link2, Pencil, RefreshCw } from 'lucide-react';
+import { Check, Download, ExternalLink, Link2, Pencil, RefreshCw } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
 interface ShowProblemProps {
@@ -351,11 +352,13 @@ function Solve({ problem, url, samples, hiddenTests, languages, limits, external
 function NoStatement({
     problem_handle,
     website,
+    link,
     canComplete,
     fromBrowser,
 }: {
     problem_handle: string;
     website: string;
+    link: string;
     canComplete: boolean;
     fromBrowser: boolean;
 }) {
@@ -369,31 +372,24 @@ function NoStatement({
         );
 
     return (
-        <div className="grid justify-items-start gap-3 text-sm leading-6">
+        <div className="grid grid-cols-1 gap-4 text-sm leading-6">
             <p>
                 {fromBrowser
-                    ? t('{site} did not let us read its text. If you have it open in your browser, a button there brings it here for everybody.', {
-                          site: website,
-                      })
+                    ? t('{site} opens only for people, so its text is not here yet. Bring it from your browser:', { site: website })
                     : t('Its text is not here yet. Read it on {site} with the link above.', { site: website })}
             </p>
-            {user && (
-                <div className="flex flex-wrap gap-2">
-                    {fromBrowser && (
-                        <Button asChild>
-                            <Link href="/sources/browser">
-                                <BookmarkPlus />
-                                {t('Bring it from my browser')}
-                            </Link>
-                        </Button>
-                    )}
-                    {canComplete && (
-                        <Button variant={fromBrowser ? 'outline' : 'default'} disabled={loading} onClick={bring}>
-                            <Download className={cn(loading && 'animate-pulse')} />
-                            {loading ? t('Bringing the problem…') : fromBrowser ? t('Try to read it again') : t('Bring the whole problem here')}
-                        </Button>
-                    )}
-                </div>
+            {user && fromBrowser && <BrowserButtonSteps problem={{ website, link }} />}
+            {user && canComplete && (
+                <Button
+                    variant={fromBrowser ? 'ghost' : 'default'}
+                    size={fromBrowser ? 'sm' : 'default'}
+                    className="justify-self-start"
+                    disabled={loading}
+                    onClick={bring}
+                >
+                    <Download className={cn(loading && 'animate-pulse')} />
+                    {loading ? t('Bringing the problem…') : fromBrowser ? t('Try to read it again') : t('Bring the whole problem here')}
+                </Button>
             )}
         </div>
     );

@@ -1334,8 +1334,8 @@ const ar = {
     'Open the problem on its site': 'فتح المسألة على موقعها',
     'Wait until its text is on the screen.': 'مع الانتظار حتى يظهر نصها على الشاشة.',
     'Press the button in your bookmarks': 'الضغط على الزر في الإشارات المرجعية',
-    'This page opens with the problem in it. Press “{button}”, and it is here for everybody.':
-        'تُفتح هذه الصفحة وفيها المسألة. بعد الضغط على «{button}» تصبح هنا للجميع.',
+    'A page opens here with the problem in it. Press “{button}”, and it is here for everybody.':
+        'تُفتح صفحة هنا وفيها المسألة. بعد الضغط على «{button}» تصبح هنا للجميع.',
     'The button works only when you press it. It takes the text of the problem, its name and its link, and nothing of your account there.':
         'لا يعمل الزر إلا عند الضغط عليه. يأخذ نص المسألة واسمها ورابطها، ولا يأخذ شيئًا من الحساب هناك.',
     'The text came from the browser of {name}': 'النص من متصفح {name}',
@@ -1346,15 +1346,17 @@ const ar = {
         'يصححها {site} على اختباراته المخفية، ولا يُظهر لنا إلا عدد المسائل المحلولة. لذلك يُرسل حل واحد في كل مرة، مع انتظار نتيجته هنا.',
     '{site} judges it on its hidden tests. Link your account there one time, and results come here by themselves.':
         'يصححها {site} على اختباراته المخفية. بعد ربط الحساب هناك مرة واحدة، تصل النتائج هنا وحدها.',
-    '{site} did not let us read its text. If you have it open in your browser, a button there brings it here for everybody.':
-        'لم يسمح لنا {site} بقراءة نصها. إذا كانت مفتوحة في المتصفح، فهناك زر يحضرها هنا للجميع.',
+    '{site} opens only for people, so its text is not here yet. Bring it from your browser:':
+        'لا يفتح {site} إلا للأشخاص، لذلك نصها ليس هنا بعد. إحضاره من المتصفح:',
     'Its text is not here yet. Read it on {site} with the link above.': 'نصها ليس هنا بعد. يمكن قراءته على {site} من الرابط في الأعلى.',
-    'Bring it from my browser': 'إحضارها من متصفحي',
     'Try to read it again': 'محاولة قراءتها مرة أخرى',
     'Link your account on {site}': 'ربط الحساب على {site}',
     'I solved it before, check my account': 'حللتها من قبل، تحقق من حسابي',
     'Mark it as solved, without points': 'وضع علامة «محلولة»، بدون نقاط',
     'The code of this solution is on the other site.': 'كود هذا الحل على الموقع الآخر.',
+    'Problem added. The steps below bring its text.': 'أُضيفت المسألة. الخطوات في الأسفل تحضر نصها.',
+    'The other site still does not let us read it. The steps below bring its text.':
+        'ما زال الموقع الآخر لا يسمح لنا بقراءتها. الخطوات في الأسفل تحضر نصها.',
 };
 
 export default ar;

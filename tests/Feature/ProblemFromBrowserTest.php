@@ -63,7 +63,7 @@ test('a LeetCode problem comes with its level and topics', function () {
 });
 
 test('the text completes a problem that was added with its link only', function () {
-    $this->post('/problems/create', ['problem-url' => 'https://leetcode.com/problems/add-two/']);
+    $this->post('/problems/create', ['problem-url' => 'https://leetcode.com/problems/add-two/'])->assertSessionHas('success', 'Problem added. The steps below bring its text.');
     $problem = Problem::sole();
     $this->get("/problems/{$problem->problem_handle}")->assertInertia(fn (Page $page) => $page->where('fromBrowser', true)->where('broughtBy', null));
 
