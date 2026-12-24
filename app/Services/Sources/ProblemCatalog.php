@@ -143,12 +143,15 @@ class ProblemCatalog
 
         $external = $this->find($website, $code) ?? $this->remember($website, $code, $url, $page['title']);
         $problem = $external->problem;
-        $by = $problem?->judge['brought_by'] ?? null;
-        if ($problem && trim($problem->statement) !== '' && ! ($by && ($by === $user->user_handle || $user->hasAuthority('manage_problems')))) {
+        $judge = $problem?->judge ?? [];
+        $by = $judge['brought_by'] ?? null;
+        // The archive has no pictures, so staff can put the whole page in its place
+        $canReplace = $by === $user->user_handle || (($by || isset($judge['archive'])) && $user->hasAuthority('manage_problems'));
+        if ($problem && trim($problem->statement) !== '' && ! $canReplace) {
             return $problem;
         }
         $problem ? $this->fill($problem, $page) : $problem = $this->add($external, $page);
-        $problem->update(['judge' => ['brought_by' => $user->user_handle] + ($problem->judge ?? [])]);
+        $problem->update(['judge' => ['brought_by' => $user->user_handle] + Arr::except($problem->judge ?? [], 'archive')]);
 
         return $problem;
     }
@@ -193,6 +196,7 @@ class ProblemCatalog
                 // A name made from the link is only a guess
                 'title' => isset(self::LINK_ONLY[$external->website]) ? mb_substr($page['title'] ?? $external->title, 0, 255) : $external->title,
                 'difficulty' => $page['difficulty'] ?? $external->difficulty,
+                'judge' => Arr::only($page, 'archive') ?: null,
             ] + Arr::only($page, self::TEXT) + ['timelimit' => '', 'memorylimit' => '', 'statement' => '', 'testcases' => '[]']);
             if ($problem->wasRecentlyCreated) {
                 $this->tag($problem, [...($page['tags'] ?? []), ...($external->tags ?? [])]);
@@ -230,7 +234,9 @@ class ProblemCatalog
         // A name made from the link is only a guess
         $title = isset(self::LINK_ONLY[$problem->website]) ? ['title' => mb_substr($page['title'], 0, 255)] : [];
 
-        $problem->update($new + $title + ['difficulty' => $problem->difficulty ?? $page['difficulty']]);
+        $judge = isset($page['archive']) ? ['judge' => ['archive' => $page['archive']] + ($problem->judge ?? [])] : [];
+
+        $problem->update($new + $title + $judge + ['difficulty' => $problem->difficulty ?? $page['difficulty']]);
         if ($problem->tags()->doesntExist()) {
             $this->tag($problem, $page['tags']);
         }

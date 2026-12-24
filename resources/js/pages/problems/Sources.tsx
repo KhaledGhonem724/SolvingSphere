@@ -22,6 +22,8 @@ interface ExternalProblem {
     difficulty: string | null;
     rating: number | null;
     tags: string[];
+    /** Its text is here, or comes when it is added */
+    ready: boolean;
     /** Set when it has a page here */
     handle: string | null;
     solved: boolean;
@@ -143,6 +145,7 @@ export default function Sources({ problems, filters: applied, websites, tags, ac
 
                     <p role="status" className="text-muted-foreground text-sm">
                         {t('Problems found: {n}', { n: problems.total })}
+                        {applied.website === 'Codeforces' && ` · ${t('Those with their text come first')}`}
                     </p>
 
                     {problems.data.length > 0 ? (
@@ -200,6 +203,11 @@ function Row({ problem }: { problem: ExternalProblem }) {
                 </div>
                 <div className="text-muted-foreground mt-1 flex flex-wrap items-center gap-1 text-xs">
                     <bdi className="me-1">{problem.code}</bdi>
+                    {!problem.ready && (
+                        <Badge variant="outline" className="font-normal" title={t('After it is added, its page shows how to bring the text.')}>
+                            {t('Without its text')}
+                        </Badge>
+                    )}
                     {problem.tags.slice(0, 3).map((tag) => (
                         <Badge key={tag} variant="secondary" className="hidden font-normal sm:inline-flex">
                             <bdi>{tag}</bdi>
@@ -234,7 +242,8 @@ function AddByLink() {
 
     const submit = (e: FormEvent) => {
         e.preventDefault();
-        post('/problems/create', { preserveScroll: true });
+        // The page of the problem opens from its top
+        post('/problems/create', { preserveScroll: 'errors' });
     };
 
     return (
@@ -261,7 +270,7 @@ function AddByLink() {
                     <p className="text-muted-foreground text-xs leading-5">
                         {t('Works with {sites}.', { sites: 'LeetCode, HackerRank, Codeforces, AtCoder, HackerEarth' })}{' '}
                         {t(
-                            'AtCoder, HackerEarth and HackerRank give the whole problem. LeetCode, and often Codeforces, open only for people: bring those with the button below.',
+                            'AtCoder, HackerEarth, HackerRank and most problems of Codeforces come whole. LeetCode and the newest of Codeforces open only for people: bring those with the button below.',
                         )}
                     </p>
                     <Link href="/sources/browser" className="text-sm font-medium underline">

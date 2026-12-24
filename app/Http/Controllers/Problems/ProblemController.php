@@ -245,6 +245,8 @@ class ProblemController extends Controller
             'canComplete' => $canComplete,
             // Whose browser the text came from, when we could not read it ourselves
             'broughtBy' => ($by = $problem->judge['brought_by'] ?? null) ? User::find($by)?->name ?? $by : null,
+            // How the text was written in the archive that it came from
+            'archive' => $problem->judge['archive'] ?? null,
             // Judged on another site
             'external' => $external ? [
                 'id' => $external->id,

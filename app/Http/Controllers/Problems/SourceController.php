@@ -8,6 +8,7 @@ use App\Models\LinkedAccount;
 use App\Models\ExternalProblem;
 use App\Models\ExternalSolve;
 use App\Models\Problem;
+use App\Services\Sources\CodeforcesArchive;
 use App\Services\Sources\ProblemCatalog;
 use App\Support\Like;
 use Illuminate\Http\Request;
@@ -17,7 +18,7 @@ use Inertia\Inertia;
 /** Problems on other sites: search them, add them here, and mark the solved ones. */
 class SourceController extends Controller
 {
-    public function index(Request $request, ProblemCatalog $catalog)
+    public function index(Request $request, ProblemCatalog $catalog, CodeforcesArchive $archive)
     {
         $user = $request->user()->user_handle;
         $website = in_array($request->website, ProblemCatalog::SEARCHABLE, true) ? $request->website : ProblemCatalog::SEARCHABLE[0];
@@ -36,6 +37,8 @@ class SourceController extends Controller
             ->when($filters['state'] === 'solved', fn ($query) => $query->whereHas('solves', $mine))
             ->when($filters['state'] === 'todo', fn ($query) => $query->whereDoesntHave('solves', $mine))
             ->with(['problem:id,problem_handle', 'solves' => $mine])
+            // The others give us the text when a problem is added
+            ->when($website === 'Codeforces', fn ($query) => $query->readyFirst($archive->codes()))
             // The easiest first, and the newest of the same rating
             ->orderByRaw('rating IS NULL')->orderBy('rating')
             // HackerEarth has levels and no ratings
@@ -44,6 +47,7 @@ class SourceController extends Controller
             ->paginate(20)->withQueryString()
             ->through(fn (ExternalProblem $problem) => $problem->only(['id', 'code', 'title', 'link', 'difficulty', 'rating']) + [
                 'tags' => $problem->tags ?? [],
+                'ready' => (bool) ($problem->ready ?? true),
                 'handle' => $problem->problem?->problem_handle,
                 'solved' => $problem->solves->isNotEmpty(),
             ]);

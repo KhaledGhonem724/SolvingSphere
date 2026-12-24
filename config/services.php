@@ -54,6 +54,11 @@ return [
         'timeout' => (int) env('ARENA_SANDBOX_TIMEOUT', 60),
     ],
 
+    // The texts of its problems, in a file of their own. See docs/codeforces-archive.md.
+    'codeforces' => [
+        'archive' => env('CODEFORCES_ARCHIVE', storage_path('app/private/codeforces.sqlite')),
+    ],
+
     // For C, C++, Java, C# and Go. See docs/languages.md.
     'languages' => [
         'tools' => env('LANGUAGE_TOOLS'),

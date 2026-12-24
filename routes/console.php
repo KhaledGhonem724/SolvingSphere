@@ -4,6 +4,7 @@ use App\Models\Problem;
 use App\Models\Role;
 use App\Models\User;
 use App\Services\HackerEarthImporter;
+use App\Services\Sources\CodeforcesArchive;
 use App\Services\Sources\ProblemCatalog;
 use App\Services\SqliteCopy;
 use Database\Seeders\BadgeSeeder;
@@ -97,6 +98,13 @@ Artisan::command('app:fetch-statements', function (ProblemCatalog $catalog) {
 
     $this->info("{$found} of {$problems->count()} problems now have their text here.");
 })->purpose('Bring the text of the problems from other sites that were added without it');
+
+Artisan::command('app:import-codeforces {file}', function (CodeforcesArchive $archive, string $file) {
+    [$kept, $left] = $archive->import($file);
+    $this->info("{$kept} problems are in the archive. {$left} were left out, because their text is not complete.");
+
+    return $kept ? 0 : 1;
+})->purpose('Fill the archive of Codeforces texts from a downloaded file (docs/codeforces-archive.md)');
 
 Artisan::command('app:refresh-sources {website?}', function (ProblemCatalog $catalog, ?string $website = null) {
     $failed = 0;

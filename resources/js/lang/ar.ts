@@ -1306,8 +1306,8 @@ const ar = {
     // Solving on other sites, and problems from the browser of a user
     'Find a problem and add it. When its site allows it, the text, samples and limits come with it, so you can read it here. Its own site judges it.':
         'ابحث عن مسألة وأضفها. إذا سمح موقعها، يأتي معها نصها وأمثلتها وحدودها، فتُقرأ هنا، ويصححها موقعها.',
-    'AtCoder, HackerEarth and HackerRank give the whole problem. LeetCode, and often Codeforces, open only for people: bring those with the button below.':
-        'تأتي المسألة كاملة من AtCoder وHackerEarth وHackerRank. أما LeetCode، وCodeforces في أغلب الأحيان، فلا يفتحان إلا للأشخاص، ومسائلهما تأتي بالزر في الأسفل.',
+    'AtCoder, HackerEarth, HackerRank and most problems of Codeforces come whole. LeetCode and the newest of Codeforces open only for people: bring those with the button below.':
+        'تأتي المسألة كاملة من AtCoder وHackerEarth وHackerRank، ومعظم مسائل Codeforces كذلك. أما LeetCode وأحدث مسائل Codeforces فلا تُفتح إلا للأشخاص، ويحضرها الزر في الأسفل.',
     'Another language': 'لغة أخرى',
     Accepted: 'مقبول',
     'Runtime error': 'خطأ أثناء التشغيل',
@@ -1353,8 +1353,15 @@ const ar = {
         'يصححها {site} على اختباراته المخفية، ولا يُظهر لنا إلا عدد المسائل المحلولة. لذلك يُرسل حل واحد في كل مرة، مع انتظار نتيجته هنا.',
     '{site} judges it on its hidden tests. Link your account there one time, and results come here by themselves.':
         'يصححها {site} على اختباراته المخفية. بعد ربط الحساب هناك مرة واحدة، تصل النتائج هنا وحدها.',
-    '{site} opens only for people, so its text is not here yet. Bring it from your browser:':
-        'لا يفتح {site} إلا للأشخاص، لذلك نصها ليس هنا بعد. إحضاره من المتصفح:',
+    '{site} opens only for people, and this text is not here yet. Bring it one time from your browser, and it stays here for everybody:':
+        'لا يفتح {site} إلا للأشخاص، ونص هذه المسألة ليس هنا بعد. يكفي إحضاره من المتصفح مرة واحدة ليبقى هنا للجميع:',
+    'Those with their text come first': 'المسائل التي نصها متوفر تظهر أولًا',
+    'Without its text': 'بدون النص',
+    'After it is added, its page shows how to bring the text.': 'بعد إضافتها تشرح صفحتها طريقة إحضار النص.',
+    'This is an old problem, and small raised or lowered numbers may look normal in it: x² can be written x2.':
+        'هذه مسألة قديمة، وقد تظهر فيها الأرقام الصغيرة المرفوعة أو المنخفضة كأرقام عادية: قد تُكتب x² هكذا x2.',
+    'The text is from an open archive, with small changes. Its pictures are only on {site}.':
+        'النص من أرشيف مفتوح مع تعديلات بسيطة. الصور موجودة على {site} فقط.',
     'Its text is not here yet. Read it on {site} with the link above.': 'نصها ليس هنا بعد. يمكن قراءته على {site} من الرابط في الأعلى.',
     'Try to read it again': 'محاولة قراءتها مرة أخرى',
     'Link your account on {site}': 'ربط الحساب على {site}',
