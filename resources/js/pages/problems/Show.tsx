@@ -1,3 +1,4 @@
+import { AddToList } from '@/components/add-to-list';
 import AnswerForm from '@/components/answer-form';
 import { Block } from '@/components/arena/attempt-card';
 import DifficultyBadge from '@/components/arena/difficulty-badge';
@@ -14,7 +15,7 @@ import { formatDay, t, timeAgo } from '@/lib/i18n';
 import { isQuiz, PROBLEM_TYPES, topicTags } from '@/lib/problems';
 import { cn } from '@/lib/utils';
 import { Head, Link, router, usePage, usePoll } from '@inertiajs/react';
-import { Check, Download, ExternalLink, Link2, Pencil, RefreshCw } from 'lucide-react';
+import { Check, Download, ExternalLink, Link2, ListPlus, Pencil, RefreshCw } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
 interface ShowProblemProps {
@@ -103,14 +104,24 @@ export default function ShowProblem({ mySubmissions, ...props }: ShowProblemProp
                             <h1 className="min-w-0 text-2xl font-bold">
                                 <bdi>{problem.title}</bdi>
                             </h1>
-                            {canEdit && (
-                                <Button asChild variant="outline" size="sm">
-                                    <Link href={`/staff/problems/${problem.problem_handle}/edit`}>
-                                        <Pencil />
-                                        {t('Edit')}
-                                    </Link>
-                                </Button>
-                            )}
+                            <div className="flex flex-wrap gap-2">
+                                {user && (
+                                    <AddToList problems={[problem.problem_handle]} name={problem.title}>
+                                        <Button variant="outline" size="sm">
+                                            <ListPlus />
+                                            {t('Add to')}
+                                        </Button>
+                                    </AddToList>
+                                )}
+                                {canEdit && (
+                                    <Button asChild variant="outline" size="sm">
+                                        <Link href={`/staff/problems/${problem.problem_handle}/edit`}>
+                                            <Pencil />
+                                            {t('Edit')}
+                                        </Link>
+                                    </Button>
+                                )}
+                            </div>
                         </div>
                         <div className="flex flex-wrap items-center gap-2">
                             {problem.difficulty && !canEdit && <DifficultyBadge difficulty={problem.difficulty} />}

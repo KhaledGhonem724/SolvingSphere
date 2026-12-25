@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Containers;
 
 use App\Http\Controllers\Controller;
-use App\Models\Problem;
 use App\Models\Sheet;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -57,7 +56,7 @@ class SheetController extends Controller
             'visibility' => 'required|in:public,private',
         ]);
 
-        Sheet::create([
+        $sheet = Sheet::create([
             'title' => $validated['title'],
             'description' => $validated['description'] ?? null,
             'visibility' => $validated['visibility'],
@@ -65,55 +64,9 @@ class SheetController extends Controller
             'share_token' => $validated['visibility'] === 'private' ? Str::uuid() : null,
         ]);
 
-        return redirect()->route('sheet.index')->with('success', 'Sheet created successfully.');
+        // Its owner goes on by adding problems there
+        return redirect()->route('sheet.show', $sheet->id)->with('success', 'Sheet created successfully.');
     }
-    // public function add_problem(Request $request, Sheet $sheet)
-    // {
-    //     $sheet->problems()->sync($request->problems);
-    //     return 'sucss';
-    // }
-    public function add_problem(Request $request)
-    {
-        $validated = $request->validate([
-            'sheet_id' => 'required|exists:sheets,id',
-            'problem_handles' => 'required|array',
-            'problem_handles.*' => 'required|string|exists:problems,problem_handle',
-        ], [
-            'problem_handles.*.required' => 'Choose a problem.',
-            'problem_handles.*.exists' => 'There is no problem with this handle. Type a part of its title and choose it from the list.',
-        ]);
-
-        $sheet = Sheet::findOrFail($validated['sheet_id']);
-        abort_unless($sheet->owner_id === auth()->user()->user_handle, 403);
-
-        // جيب المشاكل الموجودة فعليًا
-        $existingProblemIds = $sheet->problems()->pluck('problems.id')->toArray();
-
-        // جيب المشاكل من الـ handles
-        $problems = Problem::whereIn('problem_handle', $validated['problem_handles'])->get();
-
-        $newProblems = [];
-        $alreadyInSheet = [];
-
-        foreach ($problems as $problem) {
-            if (in_array($problem->id, $existingProblemIds)) {
-                $alreadyInSheet[] = $problem->problem_handle;
-            } else {
-                $newProblems[] = $problem->id;
-            }
-        }
-
-        if (!empty($newProblems)) {
-            $sheet->problems()->attach($newProblems);
-        }
-
-        return redirect()->route('sheet.show', $sheet->id)->with([
-            'success' => !empty($newProblems) ? 'Problems added.' : null,
-            'warning' => !empty($alreadyInSheet) ? 'Some of these problems were already in the list.' : null,
-        ]);
-    }
-
-
     public function post(Request $request, Sheet $sheet)
     {
         abort_unless($sheet->visibility === 'public' || $sheet->owner_id === auth()->user()->user_handle, 403);
@@ -132,21 +85,6 @@ class SheetController extends Controller
         abort(403, 'You do not have permission to view this sheet.');
     }
     
-    public function removeProblem($sheetId, $problemId)
-    {
-        $sheet = Sheet::findOrFail($sheetId);
-        $problem = Problem::findOrFail($problemId);
-
-        if ($sheet->owner_id !== auth()->user()->user_handle) {
-            abort(403, 'Unauthorized');
-        }
-
-        $sheet->problems()->detach($problem->id);
-
-        return back()->with('success', 'Problem removed from sheet.');
-    }
-
-
     public function shared($token)
     {
         $sheet = Sheet::where('share_token', $token)->with(self::PROBLEM_COLUMNS)->firstOrFail();

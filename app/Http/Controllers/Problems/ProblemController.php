@@ -68,16 +68,7 @@ class ProblemController extends Controller
 
         // Filter by the user's status in SQL, so pagination counts stay correct
         if ($user && in_array($request->state, ['solved', 'attempted', 'todo'], true)) {
-            $mine = fn ($query) => $query->where('owner_id', $user->user_handle);
-            $succeeded = fn ($query) => $mine($query)->where('result', 'succeeded');
-
-            $elsewhere = fn ($query) => $query->where('user_id', $user->user_handle);
-
-            match ($request->state) {
-                'solved' => $problems->where(fn ($either) => $either->whereHas('submissions', $succeeded)->orWhereHas('external.solves', $elsewhere)),
-                'attempted' => $problems->whereHas('submissions', $mine)->whereDoesntHave('submissions', $succeeded),
-                'todo' => $problems->whereDoesntHave('submissions', $mine)->whereDoesntHave('external.solves', $elsewhere),
-            };
+            $problems->inState($user, $request->state);
         }
 
         // The list does not show statements or test cases, so they are not loaded
@@ -130,6 +121,37 @@ class ProblemController extends Controller
     /**
      * Suggestions for the "add problem" forms.
      */
+    /** Problems to choose from for a sheet, a week or a contest. With "handles" it gives just those, for a list that is there already. */
+    public function pick(Request $request)
+    {
+        $data = $request->validate([
+            'q' => 'nullable|string|max:200',
+            'difficulty' => ['nullable', Rule::in(Problem::DIFFICULTIES)],
+            'tag' => 'nullable|integer',
+            'todo' => 'nullable|boolean',
+            'judged' => 'nullable|boolean',
+            'handles' => 'nullable|array|max:100',
+            'handles.*' => 'string|max:255',
+        ]);
+        $user = $request->user();
+
+        $problems = Problem::query()->select(['id', 'problem_handle', 'title', 'website', 'difficulty'])
+            ->when($data['handles'] ?? null, fn ($query, $handles) => $query->whereIn('problem_handle', $handles))
+            ->when(trim($data['q'] ?? ''), fn ($query, $term) => Like::any($query, ['title', 'problem_handle'], $term))
+            ->when($data['difficulty'] ?? null, fn ($query, $difficulty) => $query->where('difficulty', $difficulty))
+            ->when($data['tag'] ?? null, fn ($query, $tag) => $query->whereHas('tags', fn ($tags) => $tags->where('tags.id', $tag)))
+            ->when($data['todo'] ?? false, fn ($query) => $query->inState($user, 'todo'))
+            ->when($data['judged'] ?? false, fn ($query) => $query->withResult())
+            ->orderBy('title')->orderBy('id')->simplePaginate(isset($data['handles']) ? 100 : 12);
+        $states = $this->statusByHandle($problems->getCollection(), $user->user_handle);
+
+        return response()->json([
+            'problems' => $problems->getCollection()->map(fn (Problem $problem) => $problem->only(['problem_handle', 'title', 'website', 'difficulty'])
+                + ['state' => $states[$problem->problem_handle]['result'] ?? null]),
+            'more' => $problems->hasMorePages(),
+        ]);
+    }
+
     public function search(Request $request)
     {
         $term = trim($request->string('q'));

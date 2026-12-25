@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Containers;
 
 use App\Http\Controllers\Controller;
-use App\Models\Problem;
 use App\Models\Topic;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -53,7 +52,8 @@ class TopicController extends Controller
             'share_token' => $validated['visibility'] === 'private' ? Str::random(32) : null,
         ]);
 
-        return redirect()->route('topics.index')->with('success', 'Topic created successfully.');
+        // Its owner goes on by adding problems there
+        return redirect()->route('topics.show', $topic->id)->with('success', 'Topic created successfully.');
     }
 
 
@@ -79,73 +79,11 @@ class TopicController extends Controller
         return redirect()->route('topics.index')->with('success', 'Topic deleted successfully.');
     }
 
-    public function add_problem(Request $request)
-    {
-        $validated = $request->validate([
-            'topic_id' => 'required|exists:topics,id',
-            'problems' => 'required|array',
-            'problems.*.handle' => 'required|string|exists:problems,problem_handle',
-            'problems.*.external_link' => 'nullable|string|url:http,https|max:2048',
-        ], [
-            'problems.*.handle.required' => 'Choose a problem.',
-            'problems.*.handle.exists' => 'There is no problem with this handle. Type a part of its title and choose it from the list.',
-            'problems.*.external_link.url' => 'Write the full link, starting with https://',
-        ]);
-
-        $topic = Topic::findOrFail($validated['topic_id']);
-        abort_unless($topic->owner_id === auth()->user()->user_handle, 403);
-
-        $existingProblemIds = $topic->problems()->pluck('problems.id')->toArray();
-
-        $newProblems = [];
-        $alreadyInTopic = [];
-
-        foreach ($validated['problems'] as $item) {
-            $problem = Problem::where('problem_handle', $item['handle'])->first();
-
-            if (!$problem) continue;
-
-            if (in_array($problem->id, $existingProblemIds)) {
-                $alreadyInTopic[] = $problem->problem_handle;
-            } else {
-                $newProblems[$problem->id] = [
-                    'external_link' => $item['external_link'] ?? null,
-                ];
-            }
-        }
-
-        if (!empty($newProblems)) {
-            $topic->problems()->attach($newProblems);
-        }
-
-        return redirect()->route('topics.show', $topic->id)->with([
-            'success' => !empty($newProblems) ? 'Problems added.' : null,
-            'warning' => !empty($alreadyInTopic) ? 'Some of these problems were already in the list.' : null,
-        ]);
-    }
-
-
-
     public function post(Request $request, Topic $topic)
     {
         abort_unless($topic->visibility === 'public' || $topic->owner_id === auth()->user()->user_handle, 403);
 
         return $topic->load('problems');
-    }
-
-    public function removeProblem($topicId, $problemHandle)
-    {
-        $topic = Topic::findOrFail($topicId);
-
-        if ($topic->owner_id !== auth()->user()->user_handle) {
-            abort(403);
-        }
-
-        $problem = Problem::where('problem_handle', $problemHandle)->firstOrFail();
-        $topic->problems()->detach($problem->id);
-
-
-        return back()->with('success', 'Problem removed from topic.');
     }
 
     public function shared($token)

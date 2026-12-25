@@ -1,9 +1,11 @@
+import { AddToList } from '@/components/add-to-list';
 import DifficultyBadge from '@/components/arena/difficulty-badge';
 import { SelectField } from '@/components/field';
 import { FilterDialog, TagPicker } from '@/components/filter-dialog';
 import { Pagination } from '@/components/pagination';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import AppLayout from '@/layouts/app-layout';
 import { activeFilters } from '@/lib/filters';
@@ -11,7 +13,7 @@ import { t } from '@/lib/i18n';
 import { PROBLEM_TYPES, topicTags } from '@/lib/problems';
 import { type Paginated } from '@/types';
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import { Check, CircleDashed, Globe, Pencil, Plus, Search } from 'lucide-react';
+import { Check, CircleDashed, Globe, ListPlus, Pencil, Plus, Search } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 
 interface Problem {
@@ -38,6 +40,8 @@ interface ProblemsIndexProps {
 
 const NONE: Filters = { title: '', website: '', difficulty: '', state: '', type: '', tags: [], match_all_tags: false };
 const STATES = { solved: 'Solved', attempted: 'Tried', todo: 'Not tried' };
+/** How many problems one request may add */
+const MOST = 100;
 const LEVELS = { easy: 'Easy', medium: 'Medium', hard: 'Hard' };
 
 const options = (labels: Record<string, string>) => Object.entries(labels).map(([value, label]) => ({ value, label: t(label) }));
@@ -45,6 +49,12 @@ const options = (labels: Record<string, string>) => Object.entries(labels).map((
 export default function ProblemsIndex({ problems, allTags, websites, filters: applied, userSubmissions }: ProblemsIndexProps) {
     const { user, authorities } = usePage().props.auth;
     const [filters, setFilters] = useState(applied);
+    // Handles, kept while going through the pages and filters
+    const [chosen, setChosen] = useState<string[]>([]);
+    const here = problems.data.map((problem) => problem.problem_handle);
+    const chosenHere = here.filter((handle) => chosen.includes(handle)).length;
+    const choose = (handles: string[], on: boolean) =>
+        setChosen((now) => [...now.filter((handle) => !handles.includes(handle)), ...(on ? handles : [])].slice(0, MOST));
     const change = (values: Partial<Filters>) => setFilters((now) => ({ ...now, ...values }));
     const count = [applied.website, applied.difficulty, applied.state, applied.type].filter(Boolean).length + applied.tags.length;
 
@@ -152,16 +162,41 @@ export default function ProblemsIndex({ problems, allTags, websites, filters: ap
                         <table className="w-full text-sm">
                             <thead className="bg-muted/50 text-muted-foreground text-xs">
                                 <tr>
+                                    {user && (
+                                        <th className="w-10 py-2 ps-3">
+                                            <Checkbox
+                                                className="block"
+                                                aria-label={t('Choose all on this page')}
+                                                checked={chosenHere === here.length}
+                                                onCheckedChange={(on) => choose(here, on === true)}
+                                            />
+                                        </th>
+                                    )}
                                     {user && <th className="w-12 px-3 py-2 text-start font-medium">{t('Status')}</th>}
                                     <th className="px-3 py-2 text-start font-medium">{t('Problem')}</th>
                                     <th className="px-3 py-2 text-start font-medium">{t('Difficulty')}</th>
                                     <th className="hidden px-3 py-2 text-start font-medium lg:table-cell">{t('Tags')}</th>
                                     <th className="hidden px-3 py-2 text-start font-medium sm:table-cell">{t('Source')}</th>
+                                    {user && (
+                                        <th className="w-12 px-1 py-2">
+                                            <span className="sr-only">{t('Add to')}</span>
+                                        </th>
+                                    )}
                                 </tr>
                             </thead>
                             <tbody className="divide-y">
                                 {problems.data.map((problem) => (
                                     <tr key={problem.id} className="hover:bg-accent/50">
+                                        {user && (
+                                            <td className="py-2 ps-3">
+                                                <Checkbox
+                                                    className="block"
+                                                    aria-label={t('Choose {name}', { name: problem.title })}
+                                                    checked={chosen.includes(problem.problem_handle)}
+                                                    onCheckedChange={(on) => choose([problem.problem_handle], on === true)}
+                                                />
+                                            </td>
+                                        )}
                                         {user && (
                                             <td className="px-3 py-2">
                                                 <StatusIcon state={userSubmissions[problem.problem_handle]?.result} />
@@ -212,6 +247,20 @@ export default function ProblemsIndex({ problems, allTags, websites, filters: ap
                                             </div>
                                         </td>
                                         <td className="text-muted-foreground hidden px-3 py-2 sm:table-cell">{problem.website}</td>
+                                        {user && (
+                                            <td className="px-1 py-1">
+                                                <AddToList problems={[problem.problem_handle]} name={problem.title}>
+                                                    <Button
+                                                        variant="ghost"
+                                                        size="icon"
+                                                        title={t('Add to')}
+                                                        aria-label={t('Add {name} to a sheet or topic', { name: problem.title })}
+                                                    >
+                                                        <ListPlus />
+                                                    </Button>
+                                                </AddToList>
+                                            </td>
+                                        )}
                                     </tr>
                                 ))}
                             </tbody>
@@ -231,7 +280,25 @@ export default function ProblemsIndex({ problems, allTags, websites, filters: ap
                         )}
                     </div>
                 )}
-                <Pagination page={problems} />
+                <Pagination page={problems} keep />
+                {chosen.length > 0 && (
+                    <div className="bg-background sticky bottom-3 z-10 flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3 shadow-lg">
+                        <p role="status" className="text-sm font-medium">
+                            {t('Chosen problems: {n}', { n: chosen.length })}
+                        </p>
+                        <div className="flex gap-2">
+                            <Button variant="ghost" size="sm" onClick={() => setChosen([])}>
+                                {t('Clear')}
+                            </Button>
+                            <AddToList problems={chosen} name={t('Chosen problems: {n}', { n: chosen.length })}>
+                                <Button size="sm">
+                                    <ListPlus />
+                                    {t('Add to')}
+                                </Button>
+                            </AddToList>
+                        </div>
+                    </div>
+                )}
             </div>
         </AppLayout>
     );

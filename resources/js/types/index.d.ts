@@ -90,18 +90,21 @@ interface Container {
     share_token: string | null;
 }
 
-interface ProblemLink {
+/** A problem in a sheet or topic */
+export interface ListedProblem {
     id: number;
     problem_handle: string;
     title: string;
+    /** Only topics have the link */
+    pivot: { position: number; external_link?: string | null };
 }
 
 export interface Sheet extends Container {
-    problems: ProblemLink[];
+    problems: ListedProblem[];
 }
 
 export interface Topic extends Container {
-    problems: Array<ProblemLink & { pivot?: { external_link: string | null } }>;
+    problems: ListedProblem[];
 }
 
 export interface Roadmap extends Container {

@@ -142,6 +142,20 @@ class Problem extends Model
         $query->where(fn ($either) => $either->judgeable()->orWhereIn('problems.website', array_keys(LinkedAccount::HANDLES)));
     }
 
+    /** What the user did with it: solved (here or on its site), attempted here, or todo. */
+    public function scopeInState(Builder $query, User $user, string $state): void
+    {
+        $mine = fn ($submissions) => $submissions->where('owner_id', $user->user_handle);
+        $succeeded = fn ($submissions) => $mine($submissions)->where('result', 'succeeded');
+        $elsewhere = fn ($solves) => $solves->where('user_id', $user->user_handle);
+
+        match ($state) {
+            'solved' => $query->where(fn ($either) => $either->whereHas('submissions', $succeeded)->orWhereHas('external.solves', $elsewhere)),
+            'attempted' => $query->whereHas('submissions', $mine)->whereDoesntHave('submissions', $succeeded),
+            'todo' => $query->whereDoesntHave('submissions', $mine)->whereDoesntHave('external.solves', $elsewhere),
+        };
+    }
+
     /** @return list<string> Languages an answer may be written in */
     public function languages(): array
     {
