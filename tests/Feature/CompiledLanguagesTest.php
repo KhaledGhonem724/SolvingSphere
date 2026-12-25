@@ -9,10 +9,13 @@ use App\Services\Arena\Languages;
 /** The tools of these languages are big, so they are not on every computer. */
 beforeEach(function () {
     config(['services.languages' => ['tools' => env('LANGUAGE_TOOLS', 'C:/solvingsphere-tools'), 'dotnet' => env('DOTNET_FOLDER', 'C:/dotnet')]]);
-    $this->runs = function (string $language, string $code, array $inputs = ["1 2\n", "20 22\n"], float $seconds = 5, int $megabytes = 256) {
+    $this->needs = function (string $language) {
         if (! in_array($language, Languages::available(), true)) {
             $this->markTestSkipped("The tools of {$language} are not on this computer.");
         }
+    };
+    $this->runs = function (string $language, string $code, array $inputs = ["1 2\n", "20 22\n"], float $seconds = 5, int $megabytes = 256) {
+        ($this->needs)($language);
 
         return Languages::sandbox($language)->run($code, $inputs, $seconds, $megabytes);
     };
@@ -35,6 +38,7 @@ test('a program reads its input and prints, and starts fresh for each test', fun
 ]);
 
 test('code that does not compile says why', function (string $language, string $code, string $message) {
+    ($this->needs)($language); // Before expect(), which would take the skip for the wrong error
     expect(fn () => ($this->runs)($language, $code))->toThrow(CompileError::class, $message);
 })->with([
     'C++' => ['cpp', 'int main() { return x; }', "main.cpp:1:21: error: use of undeclared identifier 'x'"],
@@ -85,6 +89,7 @@ test('a program reaches no file, network or process', function (string $language
 ]);
 
 test('the compilers keep to the code itself', function (string $language, string $code) {
+    ($this->needs)($language); // Before expect(), which would take the skip for the wrong error
     expect(fn () => ($this->runs)($language, $code))->toThrow(CompileError::class);
 })->with([
     'C++ reads a file here' => ['cpp', '#include "C:/Windows/win.ini"'."\nint main() {}"],
