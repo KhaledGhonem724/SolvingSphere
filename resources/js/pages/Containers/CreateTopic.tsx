@@ -20,7 +20,7 @@ export default function CreateTopic() {
   };
 
   return (
-    <AppLayout breadcrumbs={[{ title: t('Create Topic'), href: '/topic/create' }]}>
+    <AppLayout breadcrumbs={[{ title: t('Create Topic'), href: '/topics/create' }]}>
       <Head title={t('Create Topic')} />
       <form onSubmit={handleSubmit} className="p-4 space-y-4">
         <Card>

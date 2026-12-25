@@ -96,8 +96,17 @@ export interface ListedProblem {
     problem_handle: string;
     title: string;
     difficulty?: string | null;
-    /** Topics have the link, and sheets have the section and the note */
-    pivot: { position: number; external_link?: string | null; section_id?: number | null; note?: string | null };
+    /** Topics have the link and the level, and sheets have the section and the note */
+    pivot: { position: number; external_link?: string | null; level?: Level | null; section_id?: number | null; note?: string | null };
+}
+
+export type Level = 'easy' | 'medium' | 'hard';
+
+/** A video or an article of a topic */
+export interface Resource {
+    type: 'video' | 'article';
+    title: string;
+    url: string;
 }
 
 /** What the user did with a problem */
@@ -110,6 +119,10 @@ export interface Sheet extends Container {
 
 export interface Topic extends Container {
     problems: ListedProblem[];
+    resources: Resource[] | null;
+    tag_id: number | null;
+    /** The explanation in Markdown, only for its owner */
+    lesson?: string | null;
 }
 
 export interface Roadmap extends Container {

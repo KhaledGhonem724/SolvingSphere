@@ -1,5 +1,6 @@
 import { api } from '@/lib/api';
 import { type Layout } from '@/lib/sheet-layout';
+import { type Level, type Resource } from '@/types';
 
 export type ListType = 'sheet' | 'topic';
 
@@ -26,7 +27,7 @@ export const createList = (list: { type: ListType; title: string; public: boolea
 /** In a sheet they go to the last section when none is given */
 export const addToList = (list: ListId, problems: string[], section?: number) => api<MyList>(path(list), 'POST', { problems, section });
 export const removeFromList = (list: ListId, problems: string[]) => api<MyList>(path(list), 'DELETE', { problems });
-type Place = { position: number; external_link?: string | null; section?: number | null; note?: string | null };
+type Place = { position: number; external_link?: string | null; section?: number | null; note?: string | null; level?: Level | null };
 
 export const restoreInList = (list: ListId, problem: string, place: Place) =>
     api<MyList>(`${path(list)}/restore`, 'POST', { problems: [problem], ...place });
@@ -39,3 +40,8 @@ export const setTopicLink = (topic: number, problem: string, external_link: stri
 export const arrangeSheet = (sheet: number, [loose, ...sections]: Layout) =>
     api(`/sheet/${sheet}/order`, 'PUT', { problems: loose.problems, sections });
 export const setSheetNote = (sheet: number, problem: string, note: string) => api(`/sheet/${sheet}/note`, 'PUT', { problem, note });
+
+/** Saves the order and the levels of a whole topic */
+export const arrangeTopic = (topic: number, levels: Partial<Record<Level | 'none', string[]>>) => api(`/topics/${topic}/order`, 'PUT', { levels });
+/** Saves all the videos and articles of a topic */
+export const setTopicResources = (topic: number, resources: Resource[]) => api(`/topics/${topic}/resources`, 'PUT', { resources });

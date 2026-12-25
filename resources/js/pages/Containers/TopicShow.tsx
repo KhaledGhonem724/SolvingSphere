@@ -1,21 +1,31 @@
+import { EditList } from '@/components/edit-list';
 import { ListProblems } from '@/components/list-problems';
-import { TopicProblems } from '@/components/topic-problems';
+import { ListProgress } from '@/components/list-progress';
+import { TopicLesson } from '@/components/topic-lesson';
+import { levelsOf, type Suggestion, Suggestions, TopicProblems } from '@/components/topic-problems';
+import { TopicResources } from '@/components/topic-resources';
 import { Button } from '@/components/ui/button';
 import AppLayout from '@/layouts/app-layout';
 import { t } from '@/lib/i18n';
-import { type Topic } from '@/types';
-import { Head, useForm, usePage } from '@inertiajs/react';
+import { type ProblemState, type Topic } from '@/types';
+import { Head, Link, router, usePage } from '@inertiajs/react';
+import { Trash2 } from 'lucide-react';
 
-export default function TopicShow({ topic }: { topic: Topic }) {
-    const { delete: destroy } = useForm();
+interface TopicShowProps {
+    topic: Topic;
+    /** The explanation, ready to show */
+    html: string | null;
+    /** What the visitor did with each problem, by handle */
+    states: Record<string, ProblemState>;
+    /** The tag it is about */
+    subject: { id: number; name: string } | null;
+    /** These two are for its owner */
+    suggestions: Suggestion[];
+    tags: Array<{ id: number; name: string }>;
+}
+
+export default function TopicShow({ topic, html, states, subject, suggestions, tags }: TopicShowProps) {
     const user = usePage().props.auth?.user;
-
-    const handleDeleteTopic = () => {
-        if (confirm(t('Are you sure you want to delete this entire topic?'))) {
-            destroy(route('topics.destroy', topic.id));
-        }
-    };
-
     const isOwner = user?.user_handle === topic.owner_id;
 
     return (
@@ -27,28 +37,67 @@ export default function TopicShow({ topic }: { topic: Topic }) {
         >
             <Head title={topic.title} />
 
-            <div className="space-y-6 p-4">
-                <div className="flex items-center justify-between">
-                    <h1 className="text-2xl font-bold">{topic.title}</h1>
-                    {isOwner && (
-                        <div className="flex gap-2">
-                            <Button variant="destructive" onClick={handleDeleteTopic}>
-                                {t('Delete Topic')}
-                            </Button>
-                        </div>
-                    )}
-                </div>
-
-                <p className="text-muted-foreground">{topic.description}</p>
-
-                {topic.visibility === 'private' && topic.share_token && (
-                    <div className="text-muted-foreground text-sm">
-                        {t('Private Link:')} <span className="break-all">{`${window.location.origin}/topics/shared/${topic.share_token}`}</span>
+            <div className="grid grid-cols-1 gap-8 p-4">
+                <header className="grid grid-cols-1 gap-3">
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                        <h1 className="min-w-0 text-2xl font-bold break-words">
+                            <bdi>{topic.title}</bdi>
+                        </h1>
+                        {isOwner && (
+                            <div className="flex flex-wrap gap-2">
+                                <EditList type="topic" list={topic} tags={tags} />
+                                <Button
+                                    variant="outline"
+                                    size="sm"
+                                    className="text-red-700 dark:text-red-400"
+                                    onClick={() =>
+                                        confirm(t('Are you sure you want to delete this entire topic?')) && router.delete(`/topics/${topic.id}`)
+                                    }
+                                >
+                                    <Trash2 /> {t('Delete')}
+                                </Button>
+                            </div>
+                        )}
                     </div>
-                )}
+                    {topic.description && (
+                        <p className="text-muted-foreground max-w-3xl break-words whitespace-pre-line">
+                            <bdi>{topic.description}</bdi>
+                        </p>
+                    )}
+                    {topic.visibility === 'private' && topic.share_token && (
+                        <p className="text-muted-foreground text-sm">
+                            {t('Private Link:')} <bdi className="break-all">{`${window.location.origin}/topics/shared/${topic.share_token}`}</bdi>
+                        </p>
+                    )}
+                </header>
 
+                <TopicLesson topic={topic} html={html} canEdit={isOwner} />
+                <TopicResources topic={topic} canEdit={isOwner} />
+
+                {user && topic.problems.length > 0 && (
+                    <ListProgress
+                        problems={topic.problems}
+                        order={levelsOf(topic.problems).flatMap((level) => level.problems)}
+                        states={states}
+                        startLabel={t('Start solving')}
+                        doneLabel={t('You solved the whole topic.')}
+                    />
+                )}
                 <ListProblems type="topic" id={topic.id} problems={topic.problems} canEdit={isOwner}>
-                    {(rows) => <TopicProblems topic={topic.id} {...rows} />}
+                    {(rows) => (
+                        <>
+                            <TopicProblems topic={topic.id} states={states} {...rows} />
+                            {subject && (
+                                <Link
+                                    href={`/problems?tags[]=${subject.id}`}
+                                    className="w-fit text-sm text-blue-700 hover:underline dark:text-blue-400"
+                                >
+                                    {t('All the problems about {name}', { name: subject.name })}
+                                </Link>
+                            )}
+                            {isOwner && <Suggestions subject={subject} suggestions={suggestions} add={rows.add} />}
+                        </>
+                    )}
                 </ListProblems>
             </div>
         </AppLayout>

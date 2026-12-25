@@ -1,5 +1,7 @@
-import { InputField, SelectField, TextareaField } from '@/components/field';
+import { EditList } from '@/components/edit-list';
+import { InputField } from '@/components/field';
 import { ListProblems } from '@/components/list-problems';
+import { ListProgress } from '@/components/list-progress';
 import { SheetProblems } from '@/components/sheet-problems';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
@@ -7,8 +9,8 @@ import AppLayout from '@/layouts/app-layout';
 import { t } from '@/lib/i18n';
 import { layoutOf } from '@/lib/sheet-layout';
 import { type ProblemState, type Sheet } from '@/types';
-import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
-import { Copy, Pencil, Trash2 } from 'lucide-react';
+import { Head, router, useForm, usePage } from '@inertiajs/react';
+import { Copy, Trash2 } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 
 interface SheetShowProps {
@@ -37,7 +39,7 @@ export default function SheetShow({ sheet, states }: SheetShowProps) {
                             <bdi>{sheet.title}</bdi>
                         </h1>
                         <div className="flex flex-wrap gap-2">
-                            {isOwner && <EditSheet sheet={sheet} />}
+                            {isOwner && <EditList type="sheet" list={sheet} />}
                             {user && <CopySheet key={sheet.title} sheet={sheet} isOwner={isOwner} />}
                             {isOwner && (
                                 <Button
@@ -65,129 +67,21 @@ export default function SheetShow({ sheet, states }: SheetShowProps) {
                     )}
                 </header>
 
-                {user && sheet.problems.length > 0 && <Progress sheet={sheet} states={states} />}
+                {user && sheet.problems.length > 0 && (
+                    <ListProgress
+                        problems={sheet.problems}
+                        order={layoutOf(sheet).flatMap((section) => section.problems)}
+                        states={states}
+                        startLabel={t('Start the sheet')}
+                        doneLabel={t('You solved the whole sheet.')}
+                    />
+                )}
 
                 <ListProblems type="sheet" id={sheet.id} problems={sheet.problems} sections={sheet.sections} canEdit={isOwner}>
                     {(rows) => <SheetProblems sheet={sheet} states={states} {...rows} />}
                 </ListProblems>
             </div>
         </AppLayout>
-    );
-}
-
-/** How much of the sheet the visitor solved, and the way to go on. */
-function Progress({ sheet, states }: SheetShowProps) {
-    const total = sheet.problems.length;
-    const solved = sheet.problems.filter((problem) => states[problem.problem_handle] === 'solved').length;
-    // In the order of the page
-    const handle = layoutOf(sheet)
-        .flatMap((group) => group.problems)
-        .find((other) => states[other] !== 'solved');
-    const next = sheet.problems.find((problem) => problem.problem_handle === handle);
-
-    return (
-        <section aria-label={t('Your progress')} className="flex flex-wrap items-center justify-between gap-4 rounded-lg border p-4">
-            <div className="grid min-w-52 flex-1 gap-2">
-                <p className="flex justify-between gap-3 text-sm">
-                    <span className="font-medium">{t('Solved: {n} of {total}', { n: solved, total })}</span>
-                    <span className="text-muted-foreground tabular-nums">{Math.floor((solved / total) * 100)}%</span>
-                </p>
-                <div
-                    role="progressbar"
-                    aria-label={t('Your progress')}
-                    aria-valuenow={solved}
-                    aria-valuemin={0}
-                    aria-valuemax={total}
-                    className="bg-muted h-2 overflow-hidden rounded-full"
-                >
-                    <div className="h-full rounded-full bg-green-600" style={{ width: `${(solved / total) * 100}%` }} />
-                </div>
-            </div>
-            {next ? (
-                <div className="flex min-w-0 flex-wrap items-center gap-3">
-                    <p className="text-muted-foreground min-w-0 text-sm break-words">
-                        <bdi>{next.title}</bdi>
-                    </p>
-                    <Button asChild>
-                        <Link href={`/problems/${next.problem_handle}`}>{t(solved === 0 ? 'Start the sheet' : 'Next problem')}</Link>
-                    </Button>
-                </div>
-            ) : (
-                <p className="text-sm font-medium text-green-700 dark:text-green-400">{t('You solved the whole sheet.')}</p>
-            )}
-        </section>
-    );
-}
-
-function EditSheet({ sheet }: { sheet: Sheet }) {
-    const [open, setOpen] = useState(false);
-    const { data, setData, put, processing, errors, reset, clearErrors } = useForm({
-        title: sheet.title,
-        description: sheet.description ?? '',
-        visibility: sheet.visibility,
-    });
-
-    const submit = (e: FormEvent) => {
-        e.preventDefault();
-        put(`/sheet/${sheet.id}`, { preserveScroll: true, onSuccess: () => setOpen(false) });
-    };
-
-    return (
-        <Dialog
-            open={open}
-            onOpenChange={(next) => {
-                setOpen(next);
-                // What was typed and not saved is forgotten
-                if (next) setData({ title: sheet.title, description: sheet.description ?? '', visibility: sheet.visibility });
-                else reset();
-                clearErrors();
-            }}
-        >
-            <DialogTrigger asChild>
-                <Button variant="outline" size="sm">
-                    <Pencil /> {t('Edit')}
-                </Button>
-            </DialogTrigger>
-            <DialogContent className="max-h-[85svh] overflow-y-auto">
-                <DialogTitle>{t('Edit the sheet')}</DialogTitle>
-                <DialogDescription className="sr-only">{t('Its name, its text and who can see it.')}</DialogDescription>
-                <form onSubmit={submit} className="grid gap-4">
-                    <InputField
-                        label={t('Name')}
-                        dir="auto"
-                        value={data.title}
-                        onChange={(e) => setData('title', e.target.value)}
-                        error={errors.title}
-                        maxLength={255}
-                        required
-                    />
-                    <TextareaField
-                        label={t('Description')}
-                        rows={4}
-                        value={data.description}
-                        onChange={(e) => setData('description', e.target.value)}
-                        error={errors.description}
-                        maxLength={5000}
-                    />
-                    <SelectField
-                        label={t('Who can see it')}
-                        options={[
-                            { value: 'public', label: t('Everybody') },
-                            { value: 'private', label: t('You, and those who have its link') },
-                        ]}
-                        value={data.visibility}
-                        onChange={(value) => setData('visibility', value as Sheet['visibility'])}
-                        error={errors.visibility}
-                    />
-                    {sheet.visibility === 'public' && data.visibility === 'private' && (
-                        <p className="text-muted-foreground text-sm">{t('It gets a new link, and only those you send it to can open the sheet.')}</p>
-                    )}
-                    <Button type="submit" disabled={processing} className="justify-self-start">
-                        {t('Save changes')}
-                    </Button>
-                </form>
-            </DialogContent>
-        </Dialog>
     );
 }
 

@@ -61,6 +61,12 @@ Route::middleware('auth')->group(function () {
 
     Route::redirect('/topics/{topic}/add-problem', '/topics/{topic}');
 
+    // What the owner changes on the page of the topic
+    Route::put('/topics/{topic}', [TopicController::class, 'update'])->name('topics.update');
+    Route::put('/topics/{topic}/lesson', [TopicController::class, 'lesson'])->name('topics.lesson');
+    Route::put('/topics/{topic}/resources', [TopicController::class, 'resources'])->name('topics.resources');
+    Route::put('/topics/{topic}/order', [TopicController::class, 'arrange'])->name('topics.arrange');
+
     // 🔹 Load full topic (if needed for post functionality)
     Route::post('/topics/{topic}', [TopicController::class, 'post'])->name('topics.post');
 

@@ -27,6 +27,7 @@ export interface RowsProps {
     /** Those that are not being taken out */
     problems: ListedProblem[];
     canEdit: boolean;
+    add: (handle: string) => Promise<void>;
     remove: (handle: string) => void;
     /** Brings the page up to date after a change */
     refresh: () => Promise<void>;
@@ -46,7 +47,10 @@ export function ListProblems({ type, id, problems, canEdit, sections = [], child
     const chosen = problems.map((problem) => problem.problem_handle).filter((handle) => pending[handle] !== false);
     chosen.push(...Object.keys(pending).filter((handle) => pending[handle] && !chosen.includes(handle)));
 
-    const refresh = () => new Promise<void>((resolve) => router.reload({ only: [type, 'states'], onFinish: () => resolve() }));
+    const refresh = () =>
+        new Promise<void>((resolve) =>
+            router.reload({ only: [type, 'states', ...(type === 'topic' ? ['subject', 'suggestions'] : [])], onFinish: () => resolve() }),
+        );
 
     const save = async (handle: string, add: boolean, change: () => Promise<unknown>) => {
         setError('');
@@ -72,8 +76,8 @@ export function ListProblems({ type, id, problems, canEdit, sections = [], child
         if (!removed) return;
         const { problem_handle, pivot } = removed;
         setRemoved(null);
-        const { position, external_link, section_id, note } = pivot;
-        void save(problem_handle, true, () => restoreInList(list, problem_handle, { position, external_link, section: section_id, note }));
+        const { position, external_link, section_id, note, level } = pivot;
+        void save(problem_handle, true, () => restoreInList(list, problem_handle, { position, external_link, section: section_id, note, level }));
     };
 
     const shown = problems.filter((problem) => pending[problem.problem_handle] !== false);
@@ -131,7 +135,7 @@ export function ListProblems({ type, id, problems, canEdit, sections = [], child
                 )}
             </div>
 
-            {children({ problems: shown, canEdit, remove, refresh })}
+            {children({ problems: shown, canEdit, add, remove, refresh })}
         </section>
     );
 }

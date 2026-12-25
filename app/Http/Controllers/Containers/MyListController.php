@@ -11,6 +11,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 
 /** Adds problems to the user's sheets and topics from any page. The answers are JSON, so the page stays as it is. */
 class MyListController extends Controller
@@ -73,12 +74,12 @@ class MyListController extends Controller
     public function restore(Request $request, string $type, int $id): JsonResponse
     {
         $list = $this->mine($request, $type, $id);
-        $data = $request->validate(['position' => 'required|integer|min:0|max:65535', 'note' => 'nullable|string|max:1000', ...$this->linkRules()]);
+        $data = $request->validate(['position' => 'required|integer|min:0|max:65535', 'note' => 'nullable|string|max:1000', 'level' => ['nullable', Rule::in(Problem::DIFFICULTIES)], ...$this->linkRules()]);
         $problems = $this->problems($request, required: true);
         $list->addProblems(collect($problems->modelKeys()));
         $list->problems()->updateExistingPivot($problems->sole()->id, ['position' => $data['position']]
             + ($type === 'topic'
-                ? ['external_link' => $data['external_link'] ?? null]
+                ? ['external_link' => $data['external_link'] ?? null, 'level' => $data['level'] ?? null]
                 : ['note' => $data['note'] ?? null] + ($this->place($request, $list) ?? ['section_id' => null])));
 
         return response()->json($this->fresh($type, $list, $problems));

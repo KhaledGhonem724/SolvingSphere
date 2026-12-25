@@ -3,7 +3,6 @@
 namespace App\Models;
 
 use App\Models\Concerns\HoldsProblems;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -36,29 +35,10 @@ class Sheet extends Model
         return $this->hasMany(SheetSection::class)->orderBy('position')->orderBy('id');
     }
 
-    public function scopeVisibleTo(Builder $query, User $user): void
-    {
-        $query->where(fn ($either) => $either->where('visibility', 'public')->orWhere('owner_id', $user->user_handle));
-    }
-
-    public function isVisibleTo(?User $user): bool
-    {
-        return $this->visibility === 'public' || $this->isOwnedBy($user);
-    }
-
     /** Problems that are added without saying where go to the end, so they are in the last section. */
     protected function placeForNew(): array
     {
         return ['section_id' => $this->sections()->reorder()->orderByDesc('position')->orderByDesc('id')->value('id')];
-    }
-
-    /** Changes who can see it. A sheet that was public gets a new link, because others may know the old one. */
-    public function setVisibility(string $visibility): void
-    {
-        if ($visibility === 'private' && $this->visibility !== 'private') {
-            $this->share_token = (string) Str::uuid();
-        }
-        $this->visibility = $visibility;
     }
 
     /**
@@ -71,31 +51,22 @@ class Sheet extends Model
     public function arrange(array $loose, array $sections): bool
     {
         return DB::transaction(function () use ($loose, $sections) {
-            static::whereKey($this->id)->lockForUpdate()->first();
-            $ids = $this->problems()->pluck('problems.id', 'problem_handle');
-            $given = [...$loose, ...array_merge(...array_column($sections, 'problems'))];
-            if (count($given) !== $ids->count() || $ids->diffKeys(array_flip($given))->isNotEmpty()) {
+            $ids = $this->lockProblems([...$loose, ...array_merge(...array_column($sections, 'problems'))]);
+            if (! $ids) {
                 return false;
             }
 
             $kept = [];
-            $rows = [];
-            $place = function (array $handles, ?int $section) use (&$rows, $ids) {
-                foreach ($handles as $handle) {
-                    $rows[] = ['sheet_id' => $this->id, 'problem_id' => $ids[$handle], 'section_id' => $section, 'position' => count($rows) + 1];
-                }
-            };
-            $place($loose, null);
+            $rows = array_map(fn ($handle) => [$ids[$handle], ['section_id' => null]], $loose);
             foreach ($sections as $position => $section) {
                 $values = ['title' => $section['title'], 'position' => $position];
                 $row = $this->sections()->find($section['id'] ?? 0);
                 $row ? $row->update($values) : $row = $this->sections()->create($values);
                 $kept[] = $row->id;
-                $place($section['problems'], $row->id);
+                array_push($rows, ...array_map(fn ($handle) => [$ids[$handle], ['section_id' => $row->id]], $section['problems']));
             }
-            DB::table('sheet_problem')->upsert($rows, ['sheet_id', 'problem_id'], ['section_id', 'position']);
+            $this->savePlaces($rows);
             $this->sections()->whereNotIn('id', $kept)->delete();
-            $this->touch();
 
             return true;
         });
