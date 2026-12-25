@@ -203,7 +203,7 @@ class ProblemController extends Controller
                 'tags',
                 'submissions' => fn ($query) => $query
                     ->select(['id', 'problem_id', 'owner_id', 'status', 'result', 'language', 'created_at'])
-                    ->latest('id')->limit(5),
+                    ->withoutHidden(Auth::user())->latest('id')->limit(5),
                 'submissions.owner:user_handle,name',
             ])
             ->withCount('submissions')

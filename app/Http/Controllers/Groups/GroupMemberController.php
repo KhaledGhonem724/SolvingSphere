@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Groups;
 use App\Http\Controllers\Controller;
 use App\Models\Blog;
 use App\Models\Group;
+use App\Models\Team;
 use App\Models\User;
 use App\Notifications\SiteNotification;
 use Illuminate\Http\RedirectResponse;
@@ -61,6 +62,7 @@ class GroupMemberController extends Controller
 
         $status = $this->statusOf($group, $user->user_handle);
         $group->people()->detach($user);
+        Team::removeEverywhere($group, $user->user_handle);
 
         return to_route('communities.index')->with('success', match ($status) {
             'requested' => 'Your request was cancelled.',
@@ -107,6 +109,7 @@ class GroupMemberController extends Controller
         abort_if($isAdmin && $request->user()->cannot('own', $group), 403);
 
         $group->people()->detach($user);
+        Team::removeEverywhere($group, $user->user_handle);
 
         return back()->with('success', 'Member removed.');
     }

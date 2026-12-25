@@ -8,6 +8,8 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 /** One level of the training of a community: weeks with a sheet and a session, and the students who take it. */
 class Training extends Model
@@ -55,6 +57,15 @@ class Training extends Model
         return $this->enrolled()->whereExists(fn ($query) => $query->selectRaw('1')->from('group_members')
             ->whereColumn('group_members.user_id', 'users.user_handle')
             ->where('group_members.group_id', $this->group_id)->where('group_members.status', 'active'));
+    }
+
+    /** @return Collection<string, int> the highest level that each person takes in a community now, by handle */
+    public static function levels(int $groupId): Collection
+    {
+        return DB::table('training_enrollments')->join('trainings', 'trainings.id', '=', 'training_enrollments.training_id')
+            ->where('trainings.group_id', $groupId)->where('trainings.status', '!=', 'draft')->whereNull('training_enrollments.finished_at')
+            ->groupBy('training_enrollments.user_id')->selectRaw('training_enrollments.user_id as handle, MAX(trainings.level) as level')
+            ->pluck('level', 'handle')->map(fn ($level) => (int) $level);
     }
 
     /** What a list shows of it. */

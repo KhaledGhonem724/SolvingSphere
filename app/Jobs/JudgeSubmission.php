@@ -57,7 +57,7 @@ class JudgeSubmission implements ShouldQueue
         try {
             $runs = $judge->run($language, $this->submission->code, array_column($tests, 'input'), $problem->details['schema'] ?? '', $problem->limits($language));
         } catch (CompileError $e) {
-            return [false, 'The code does not compile', [['passed' => false, 'compiler' => true, 'output' => '', 'error' => $e->getMessage(), 'ms' => null, 'mb' => null]]];
+            return [false, Submission::NOT_COMPILED, [['passed' => false, 'compiler' => true, 'output' => '', 'error' => $e->getMessage(), 'ms' => null, 'mb' => null]]];
         }
 
         $results = [];

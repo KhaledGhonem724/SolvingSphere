@@ -6,12 +6,11 @@ use App\Http\Controllers\Controller;
 use App\Models\Group;
 use App\Models\GroupEvent;
 use App\Models\User;
-use App\Services\GroupScores;
+use App\Services\ContestBoard;
 use App\Support\Like;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -58,7 +57,7 @@ class CommunityController extends Controller
         ]);
     }
 
-    public function show(Request $request, Group $group, GroupScores $scores): Response
+    public function show(Request $request, Group $group, ContestBoard $board): Response
     {
         $user = $request->user();
         $me = $user ? $group->people()->find($user->user_handle)?->pivot : null;
@@ -79,7 +78,7 @@ class CommunityController extends Controller
             // The topics of each level, for everybody who may see the names of the contests too
             'trainings' => $showsEvents ? $group->trainings()->where('status', '!=', 'draft')->with('weeks:id,training_id,title,opens_at')->get()->map->outline() : [],
             'next' => $next ? $this->event($next) + ['problems_count' => $next->problems_count] : null,
-            'last' => $last ? $this->event($last) + ['problems_count' => $last->problems_count] + $this->standing($last, $scores, $canRead) : null,
+            'last' => $last ? $this->event($last) + ['problems_count' => $last->problems_count] + $this->standing($last, $board, $canRead) : null,
         ]);
     }
 
@@ -125,14 +124,11 @@ class CommunityController extends Controller
     }
 
     /** How many took part, and for those who may read the community also the first three. */
-    private function standing(GroupEvent $event, GroupScores $scores, bool $canRead): array
+    private function standing(GroupEvent $event, ContestBoard $board, bool $canRead): array
     {
-        $results = Cache::remember("group-event-top:{$event->id}", 30, function () use ($event, $scores) {
-            $rows = $scores->results($event);
+        $rows = $board->rows($event);
+        $top = array_map(fn ($row) => array_intersect_key($row, array_flip(['rank', 'name', 'solved'])), array_slice($rows, 0, 3));
 
-            return ['people' => $rows->count(), 'top' => $rows->take(3)->map(fn ($row) => array_intersect_key($row, array_flip(['rank', 'name', 'solved'])))->values()->all()];
-        });
-
-        return ['people' => $results['people'], 'top' => $canRead ? $results['top'] : []];
+        return ['people' => count($rows), 'top' => $canRead ? $top : [], 'for_teams' => $event->for_teams];
     }
 }

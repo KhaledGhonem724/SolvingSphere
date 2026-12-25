@@ -15,7 +15,7 @@ interface ShowProps {
     trainings: TrainingOutline[];
     next: Contest | null;
     /** Running, or the last that ended. "top" is empty for people who may not see the names of the members. */
-    last: (Contest & { people: number; top: Array<{ rank: number; name: string; solved: number }> }) | null;
+    last: (Contest & { people: number; for_teams: boolean; top: Array<{ rank: number; name: string; solved: number }> }) | null;
 }
 
 export default function CommunityShow({ group, me, trainings, next, last }: ShowProps) {
@@ -133,7 +133,8 @@ export default function CommunityShow({ group, me, trainings, next, last }: Show
                                         : t('Last contest: {title}', { title: last.title })}
                                 </h2>
                                 <p className="text-muted-foreground text-sm">
-                                    {t('Took part: {n}', { n: last.people })} · {t('Problems: {n}', { n: last.problems_count })}
+                                    {last.for_teams ? t('Teams: {n}', { n: last.people }) : t('Took part: {n}', { n: last.people })} ·{' '}
+                                    {t('Problems: {n}', { n: last.problems_count })}
                                 </p>
                                 {last.top.length > 0 && (
                                     <ol className="divide-y text-sm">

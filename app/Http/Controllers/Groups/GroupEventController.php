@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Group;
 use App\Models\GroupEvent;
 use App\Notifications\SiteNotification;
+use App\Services\ContestBoard;
 use App\Services\GroupScores;
 use App\Support\Markdown;
 use Illuminate\Http\RedirectResponse;
@@ -50,21 +51,19 @@ class GroupEventController extends Controller
         return to_route('groups.events.show', [$group, $event])->with('success', $event->type === 'contest' ? 'Contest created.' : 'Assignment created.');
     }
 
+    /** The page of an assignment. A contest has more pages: see ContestController. */
     public function show(Request $request, Group $group, GroupEvent $event, GroupScores $scores): Response
     {
-        $user = $request->user();
-        $isCoach = $user->can('coach', $group);
-
-        // The problems of a contest are a surprise
-        $canSee = $isCoach || $event->type === 'assignment' || $event->state() !== 'upcoming';
+        if ($event->type === 'contest') {
+            return app(ContestController::class)->show($request, $group, $event);
+        }
 
         return Inertia::render('groups/Event', [
             'group' => $group->only(['id', 'name']),
             'event' => $event->only(['id', 'type', 'title', 'starts_at', 'ends_at']) + ['state' => $event->state(), 'html' => Markdown::html($event->description)],
-            'problems' => $canSee ? $event->problems->map->only(['problem_handle', 'title', 'difficulty']) : [],
-            'canSeeProblems' => $canSee,
-            'results' => $canSee ? $scores->results($event) : [],
-            'isCoach' => $isCoach,
+            'problems' => $event->problems->map->only(['problem_handle', 'title', 'difficulty']),
+            'results' => $scores->results($event),
+            'isCoach' => $request->user()->can('coach', $group),
         ]);
     }
 
@@ -72,7 +71,9 @@ class GroupEventController extends Controller
     {
         return Inertia::render('groups/EventForm', [
             'group' => $group->only(['id', 'name']),
-            'event' => $event->only(['id', 'title', 'description', 'starts_at', 'ends_at']) + ['problems' => $event->problems->pluck('problem_handle')],
+            'event' => $event->only(['id', 'title', 'description', 'starts_at', 'ends_at', 'for_teams', 'freeze_minutes']) + [
+                'problems' => $event->problems->pluck('problem_handle'), 'hasTeams' => $event->entries()->exists(),
+            ],
             'type' => $event->type,
         ]);
     }
@@ -82,9 +83,14 @@ class GroupEventController extends Controller
         [$data, $problems] = $this->validated($request, $event);
 
         DB::transaction(function () use ($event, $data, $problems) {
-            $event->update($data);
+            // The places are counted again, and a new freeze hides the results again
+            $event->fill($data);
+            $event->settled_at = null;
+            $event->revealed_at = $event->isDirty(['ends_at', 'freeze_minutes']) ? null : $event->revealed_at;
+            $event->save();
             $event->problems()->sync($problems);
         });
+        ContestBoard::forget($event->id);
 
         return to_route('groups.events.show', [$group, $event])->with('success', 'Changes saved.');
     }
@@ -99,12 +105,16 @@ class GroupEventController extends Controller
     /** @return array{0: array<string, mixed>, 1: array<int, array{position: int}>} the fields, and the problems by id */
     private function validated(Request $request, ?GroupEvent $event): array
     {
+        $isContest = ($event->type ?? $request->input('type')) === 'contest';
         $data = $request->validate([
             'type' => [$event ? 'exclude' : 'required', Rule::in(GroupEvent::TYPES)],
             'title' => 'required|string|max:150',
             'description' => 'nullable|string|max:5000',
-            'starts_at' => [($event->type ?? $request->input('type')) === 'contest' ? 'required' : 'exclude', 'date'],
+            'starts_at' => [$isContest ? 'required' : 'exclude', 'date'],
             'ends_at' => ['required', 'date', ...($event ? [] : ['after:now'])],
+            // Teams that are in the contest already would be lost
+            'for_teams' => [$isContest && ! $event?->entries()->exists() ? 'sometimes' : 'exclude', 'boolean'],
+            'freeze_minutes' => [$isContest ? 'sometimes' : 'exclude', 'integer', 'min:0', 'max:600'],
             'problems' => 'required|array|min:1|max:20',
             'problems.*' => 'required|string|distinct|exists:problems,problem_handle',
         ], self::PROBLEM_MESSAGES);
@@ -117,6 +127,10 @@ class GroupEventController extends Controller
         $data['starts_at'] ??= $event->starts_at ?? now();
         if ($data['ends_at']->lte($data['starts_at'])) {
             throw ValidationException::withMessages(['ends_at' => 'The end must be after the start.']);
+        }
+
+        if (($data['freeze_minutes'] ?? 0) >= $data['starts_at']->diffInMinutes($data['ends_at'])) {
+            throw ValidationException::withMessages(['freeze_minutes' => 'The freeze must be shorter than the contest.']);
         }
 
         $order = $this->problemOrder($data['problems']);

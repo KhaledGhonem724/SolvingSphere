@@ -17,6 +17,8 @@ class TrainingProgress
     /** What pages show of a problem, without its text and never its hidden tests. */
     private const PROBLEMS = 'weeks.problems:id,problem_handle,title,difficulty,website';
 
+    public function __construct(private ContestBoard $board) {}
+
     /**
      * One row for each student, or only for one of them. What they solved before the training counts too.
      *
@@ -26,7 +28,7 @@ class TrainingProgress
      */
     public function rows(Training $training, ?User $only = null): Collection
     {
-        $training->loadMissing([self::PROBLEMS, 'finalEvent.problems:id']);
+        $training->loadMissing([self::PROBLEMS, 'finalEvent.group']);
         $students = $training->students()->when($only, fn ($query) => $query->whereKey($only->user_handle))
             ->orderBy('users.name')->get(['users.user_handle', 'users.name']);
         if ($students->isEmpty()) {
@@ -44,8 +46,7 @@ class TrainingProgress
         $last = $tries($sheets)->groupBy('owner_id')->selectRaw('owner_id, MAX(created_at) as at')->toBase()->pluck('at', 'owner_id');
         $came = DB::table('training_attendances')->whereIn('training_week_id', $weeks->pluck('id'))->whereIn('user_id', $handles)
             ->get(['training_week_id', 'user_id'])->groupBy('user_id')->map(fn ($rows) => $rows->pluck('training_week_id', 'training_week_id'));
-        $took = $final ? $tries($final->problems->pluck('id'))->whereBetween('created_at', [$final->starts_at, $final->ends_at])
-            ->distinct()->toBase()->pluck('owner_id', 'owner_id') : collect();
+        $took = $final ? array_flip($this->board->tookPart($final)) : [];
 
         return $students->map(function (User $student) use ($weeks, $asked, $final, $solved, $last, $came, $took) {
             $handle = $student->user_handle;

@@ -10,7 +10,17 @@ import { type FormEvent } from 'react';
 
 interface EventFormProps {
     group: { id: number; name: string };
-    event: { id: number; title: string; description: string | null; starts_at: string; ends_at: string; problems: string[] } | null;
+    event: {
+        id: number;
+        title: string;
+        description: string | null;
+        starts_at: string;
+        ends_at: string;
+        problems: string[];
+        for_teams: boolean;
+        freeze_minutes: number;
+        hasTeams: boolean;
+    } | null;
     type: 'assignment' | 'contest';
 }
 
@@ -27,6 +37,8 @@ export default function EventForm({ group, event, type }: EventFormProps) {
         starts_at: event ? toLocal(new Date(event.starts_at)) : inHours(1),
         ends_at: event ? toLocal(new Date(event.ends_at)) : inHours(isContest ? 3 : 24 * 7),
         problems: event?.problems ?? [''],
+        for_teams: event?.for_teams ?? false,
+        freeze_minutes: String(event?.freeze_minutes ?? 30),
     });
 
     const submit = (e: FormEvent) => {
@@ -89,6 +101,46 @@ export default function EventForm({ group, event, type }: EventFormProps) {
                         required
                     />
                 </div>
+                {isContest && (
+                    <>
+                        <fieldset className="grid gap-2 text-sm" disabled={event?.hasTeams}>
+                            <legend className="mb-2 font-medium">{t('Who plays')}</legend>
+                            {[false, true].map((teams) => (
+                                <label key={String(teams)} className="flex cursor-pointer items-center gap-3">
+                                    <input
+                                        type="radio"
+                                        name="for_teams"
+                                        className="accent-primary size-4"
+                                        checked={data.for_teams === teams}
+                                        onChange={() => setData('for_teams', teams)}
+                                    />
+                                    {teams ? t('Teams of three') : t('Each on their own')}
+                                </label>
+                            ))}
+                            {event?.hasTeams && (
+                                <p className="text-muted-foreground">{t('Teams are in this contest already, so this cannot change.')}</p>
+                            )}
+                        </fieldset>
+                        <div className="grid gap-1">
+                            <InputField
+                                label={t('Freeze the scoreboard: minutes before the end')}
+                                type="number"
+                                min={0}
+                                max={600}
+                                value={data.freeze_minutes}
+                                onChange={(e) => setData('freeze_minutes', e.target.value)}
+                                error={errors.freeze_minutes}
+                                className="max-w-xs"
+                                required
+                            />
+                            <p className="text-muted-foreground text-xs">
+                                {t(
+                                    'From then on nobody sees the results of others, until a coach shows them after the contest. Zero means no freeze.',
+                                )}
+                            </p>
+                        </div>
+                    </>
+                )}
                 <ProblemListField value={data.problems} onChange={(problems) => setData('problems', problems)} errors={errors} max={20} />
                 <MarkdownEditor
                     label={t('Notes (optional)')}

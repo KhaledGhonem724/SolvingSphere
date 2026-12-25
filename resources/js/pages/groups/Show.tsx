@@ -3,6 +3,7 @@ import { SelectField } from '@/components/field';
 import { GroupEvents, type GroupEventSummary, GroupRanking, type RankingRow } from '@/components/group-events';
 import { GroupPosts, type PostPage } from '@/components/group-posts';
 import { MessageButton } from '@/components/message-button';
+import { Teams, type TeamsData } from '@/components/teams';
 import { type MyTraining, MyTrainingCard, type TrainingOutline, TrainingOutlines } from '@/components/training';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -43,17 +44,28 @@ interface ShowProps {
     /** The levels I take now */
     mine: MyTraining[];
     events: GroupEventSummary[];
+    /** Only when its tab is open */
+    teams: TeamsData | null;
     ranking: RankingRow[];
     period: 'week' | 'month' | 'all';
     items: Item[];
     shareable: Pick<Item, 'type' | 'id' | 'title'>[];
 }
 
-const TABS = { posts: 'Posts', training: 'Training', events: 'Assignments and contests', ranking: 'Ranking', shared: 'Shared', members: 'Members' };
+const TABS = {
+    posts: 'Posts',
+    training: 'Training',
+    events: 'Assignments and contests',
+    teams: 'Teams',
+    ranking: 'Ranking',
+    shared: 'Shared',
+    members: 'Members',
+};
 const typeLabels = { sheets: 'Sheet', topics: 'Topic', blogs: 'Blog' };
 
 export default function GroupShow(props: ShowProps) {
-    const { group, me, needsNumber, canSee, tab, posts, trainings, mine, events, ranking, period, members, requests, items, shareable } = props;
+    const { group, me, needsNumber, canSee, tab, posts, trainings, mine, events, teams, ranking, period, members, requests, items, shareable } =
+        props;
     const url = `/groups/${group.id}`;
     const myHandle = usePage().props.auth.user.user_handle;
     const [chosen, setChosen] = useState('');
@@ -198,6 +210,7 @@ export default function GroupShow(props: ShowProps) {
                             />
                         )}
                         {tab === 'events' && <GroupEvents url={url} events={events} isCoach={me.isCoach} />}
+                        {tab === 'teams' && teams && <Teams url={url} data={teams} color={group.color} isCoach={me.isCoach} />}
                         {tab === 'ranking' && <GroupRanking url={url} rows={ranking} period={period} />}
                         {tab === 'shared' && (
                             <Card className="max-w-3xl">

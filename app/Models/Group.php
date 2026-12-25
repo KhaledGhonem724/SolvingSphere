@@ -59,7 +59,7 @@ class Group extends Model
     public function people(): BelongsToMany
     {
         return $this->belongsToMany(User::class, 'group_members', 'group_id', 'user_id')
-            ->withPivot('role', 'status', 'university_number')->withTimestamps();
+            ->withPivot('role', 'status', 'university_number', 'seeking_team_at', 'seeking_note')->withTimestamps();
     }
 
     public function members(): BelongsToMany
@@ -95,6 +95,11 @@ class Group extends Model
     public function events(): HasMany
     {
         return $this->hasMany(GroupEvent::class);
+    }
+
+    public function teams(): HasMany
+    {
+        return $this->hasMany(Team::class);
     }
 
     /** From the first level up. */

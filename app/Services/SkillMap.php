@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Problem;
 use App\Models\Submission;
 use App\Models\User;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /** How much of each skill a user has practised, read from the tags of the problems. */
@@ -26,12 +27,7 @@ class SkillMap
     /** @return list<array{name: string, solved: int, total: int, next: ?string}> skills that have problems here */
     public function for(User $user): array
     {
-        $rows = DB::table('problem_tag')
-            ->join('tags', 'tags.id', '=', 'problem_tag.tag_id')
-            ->join('problems', 'problems.id', '=', 'problem_tag.problem_id')
-            ->whereIn('problems.id', Problem::withResult()->select('problems.id'))
-            ->whereIn(DB::raw('LOWER(tags.name)'), array_merge(...array_values(self::SKILLS)))
-            ->get(['problems.id', 'problems.problem_handle', 'problems.difficulty', DB::raw('LOWER(tags.name) as tag')]);
+        $rows = $this->problems(Problem::withResult()->select('problems.id'));
 
         $solved = Submission::where('owner_id', $user->user_handle)->where('status', 'done')->where('result', 'succeeded')
             ->distinct()->pluck('problem_id')->flip();
@@ -53,5 +49,66 @@ class SkillMap
                 ])->first()?->problem_handle,
             ];
         })->where('total', '>', 0)->values()->all();
+    }
+
+    /**
+     * How much of each skill some people solved together, of these problems only.
+     *
+     * @param  Collection<int, int>  $problems  ids
+     * @param  list<string>  $people
+     * @return list<array{name: string, solved: int, total: int, percent: int, next: ?string}> the strongest first
+     */
+    public function together(Collection $problems, array $people): array
+    {
+        $rows = $this->problems($problems);
+        $solved = $this->solved($problems, $people)->flatten()->flip();
+
+        return collect(self::SKILLS)->map(function (array $tags, string $name) use ($rows, $solved) {
+            $mine = $rows->whereIn('tag', $tags)->unique('id');
+            [$done, $open] = $mine->partition(fn ($problem) => $solved->has($problem->id));
+
+            return [
+                'name' => $name, 'solved' => $done->count(), 'total' => $mine->count(),
+                'percent' => $mine->isEmpty() ? 0 : (int) round(100 * $done->count() / $mine->count()),
+                'next' => $open->first()?->problem_handle,
+            ];
+        })->where('total', '>', 0)->sortBy([['percent', 'desc'], ['solved', 'desc'], ['name', 'asc']])->values()->all();
+    }
+
+    /**
+     * The skill in which each person solved the most of these problems.
+     *
+     * @param  Collection<int, int>  $problems  ids
+     * @param  list<string>  $people
+     * @return Collection<string, string> by handle, without those who solved nothing
+     */
+    public function strongest(Collection $problems, array $people): Collection
+    {
+        $rows = $this->problems($problems);
+
+        return $this->solved($problems, $people)->map(function ($ids) use ($rows) {
+            $tags = $rows->whereIn('id', $ids)->groupBy('tag');
+
+            return collect(self::SKILLS)->map(fn ($names) => $tags->only($names)->flatten(1)->unique('id')->count())->filter()->sortDesc()->keys()->first();
+        })->filter();
+    }
+
+    /** @return Collection<string, Collection<int, int>> ids of the problems that each person solved */
+    private function solved(Collection $problems, array $people): Collection
+    {
+        return Submission::whereIn('owner_id', $people)->whereIn('problem_id', $problems)->where('status', 'done')->where('result', 'succeeded')
+            ->distinct()->toBase()->get(['owner_id', 'problem_id'])->groupBy('owner_id')->map->pluck('problem_id');
+    }
+
+    /** One row for each problem and tag that says something about a skill. */
+    private function problems(mixed $ids): Collection
+    {
+        return DB::table('problem_tag')
+            ->join('tags', 'tags.id', '=', 'problem_tag.tag_id')
+            ->join('problems', 'problems.id', '=', 'problem_tag.problem_id')
+            ->whereIn('problems.id', $ids)
+            ->whereIn(DB::raw('LOWER(tags.name)'), array_merge(...array_values(self::SKILLS)))
+            ->orderBy('problems.id')
+            ->get(['problems.id', 'problems.problem_handle', 'problems.difficulty', DB::raw('LOWER(tags.name) as tag')]);
     }
 }

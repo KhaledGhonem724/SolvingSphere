@@ -75,15 +75,15 @@ test('admins make assignments and contests, and the times are stored in the zone
         ->and($this->ali->notifications()->count())->toBe(1);
 
     // Members wait for the problems
-    $this->get("{$this->url}/events/{$event->id}")->assertInertia(fn ($page) => $page->has('problems', 2));
+    $this->get("{$this->url}/events/{$event->id}")->assertInertia(fn ($page) => $page->has('contest.problems', 2));
     $this->actingAs($this->ali)->get("{$this->url}/events/{$event->id}")
-        ->assertInertia(fn ($page) => $page->has('problems', 0)->where('canSeeProblems', false))->assertDontSee($this->a->problem_handle);
+        ->assertInertia(fn ($page) => $page->has('contest.problems', 0))->assertDontSee($this->a->problem_handle);
     $this->put("{$this->url}/events/{$event->id}", $data)->assertForbidden();
     $this->delete("{$this->url}/events/{$event->id}")->assertForbidden();
     $this->actingAs($this->stranger)->get("{$this->url}/events/{$event->id}")->assertNotFound();
 
     $this->travel(2)->hours();
-    $this->actingAs($this->ali)->get("{$this->url}/events/{$event->id}")->assertInertia(fn ($page) => $page->has('problems', 2)->where('event.state', 'running'));
+    $this->actingAs($this->ali)->get("{$this->url}/events/{$event->id}")->assertInertia(fn ($page) => $page->has('contest.problems', 2)->where('contest.state', 'running'));
     $this->actingAs($this->admin)->put("{$this->url}/events/{$event->id}", ['title' => 'New', 'problems' => [$this->a->problem_handle]] + $data)->assertSessionHasNoErrors();
     expect($event->refresh()->title)->toBe('New')->and($event->problems)->toHaveCount(1);
     $this->delete("{$this->url}/events/{$event->id}")->assertRedirect("{$this->url}?tab=events");
@@ -111,10 +111,10 @@ test('a contest ranks by solved problems, then by time and wrong tries', functio
     ($this->submit)($this->ali, $this->a, 'succeeded', $start->copy()->addMinutes(10));
     ($this->submit)($this->mona, $this->a, 'succeeded', $start->copy()->addMinutes(25));
 
-    $this->actingAs($this->ali)->get("{$this->url}/events/{$event->id}")->assertInertia(fn ($page) => $page
-        ->has('results', 2)
-        ->where('results.0.name', 'Mona')->where('results.0.penalty', 25)
-        ->where('results.1.name', 'Ali')->where('results.1.penalty', 30)->where('results.1.cells.0.wrong', 1));
+    $this->actingAs($this->ali)->get("{$this->url}/events/{$event->id}/scoreboard")->assertInertia(fn ($page) => $page
+        ->has('rows', 2)
+        ->where('rows.0.name', 'Mona')->where('rows.0.penalty', 25)
+        ->where('rows.1.name', 'Ali')->where('rows.1.penalty', 30)->where('rows.1.cells.0.wrong', 1));
 });
 
 test('during a contest there are no hints and no reading of the code of others', function () {

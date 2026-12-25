@@ -36,5 +36,7 @@ Route::prefix('problems')->group(function () {
     // not used yet
     Route::get('/{problem}/submissions', [SubmissionController::class, 'index_by_problem'])->middleware('auth')->name('problem.submissions');
     Route::post('/{problem}/submissions/create', [SubmissionController::class, 'store'])->middleware(['auth', 'throttle:20,1'])->name('submissions.store');
+    Route::post('/{problem}/run', [SubmissionController::class, 'run'])->middleware(['auth', 'throttle:20,1'])->name('problems.run');
+    Route::get('/{problem}/run/{run}', [SubmissionController::class, 'ran'])->middleware('auth')->whereUuid('run')->name('problems.ran');
     Route::get('/{problem}/submissions/create', [SubmissionController::class, 'create'])->middleware('auth')->name('submissions.create');
 });

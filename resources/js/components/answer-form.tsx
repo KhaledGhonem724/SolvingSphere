@@ -1,12 +1,15 @@
+import { Block } from '@/components/arena/attempt-card';
 import CodeEditor from '@/components/code-editor';
 import { SelectField, TextareaField } from '@/components/field';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
+import { api } from '@/lib/api';
 import { copyText } from '@/lib/clipboard';
 import { t } from '@/lib/i18n';
 import { LANGUAGES } from '@/lib/problems';
+import { cn } from '@/lib/utils';
 import { useForm } from '@inertiajs/react';
-import { RotateCcw, Send } from 'lucide-react';
+import { LoaderCircle, Play, RotateCcw, Send } from 'lucide-react';
 import { type FormEvent, type ReactNode, useState } from 'react';
 
 interface AnswerFormProps {
@@ -22,6 +25,11 @@ interface AnswerFormProps {
     draftKey: string;
     /** Set for a problem of another site. The user sends the code there, and we wait for its result when there is one. */
     elsewhere?: { website: string; url: string; result: boolean };
+    /** The contest it is sent from, whose page shows the result */
+    contest?: number;
+    /** Where code runs on the samples without being sent */
+    runUrl?: string;
+    samples?: Array<{ input: string; output: string }>;
 }
 
 export default function AnswerForm(props: AnswerFormProps) {
@@ -39,7 +47,7 @@ function SendButton({ processing, empty, children }: { processing: boolean; empt
     );
 }
 
-function CodeForm({ url, languages, limits, details, last, draftKey, elsewhere }: AnswerFormProps) {
+function CodeForm({ url, languages, limits, details, last, draftKey, elsewhere, contest, runUrl, samples = [] }: AnswerFormProps) {
     const [copied, setCopied] = useState<boolean | null>(null);
     const preferred = localStorage.getItem('code-language') ?? '';
     const [first] = [last?.language, preferred, languages[0]].filter((language) => language && languages.includes(language));
@@ -48,7 +56,7 @@ function CodeForm({ url, languages, limits, details, last, draftKey, elsewhere }
     const start = (language: string) =>
         localStorage.getItem(storageKey(language)) ?? (last?.language === language ? last.code : (details?.starter ?? ''));
 
-    const { data, setData, post, processing, errors } = useForm({ code: start(first!), language: first! });
+    const { data, setData, post, processing, errors } = useForm({ code: start(first!), language: first!, contest });
     // Not a form field, but the server can complain about it
     const problemError = (errors as Record<string, string>).problem_handle;
 
@@ -67,7 +75,7 @@ function CodeForm({ url, languages, limits, details, last, draftKey, elsewhere }
     };
     const choose = (language: string) => {
         remember('code-language', language);
-        setData({ language, code: start(language) });
+        setData((form) => ({ ...form, language, code: start(language) }));
     };
 
     const submit = async (e: FormEvent) => {
@@ -111,6 +119,7 @@ function CodeForm({ url, languages, limits, details, last, draftKey, elsewhere }
                 )}
             </p>
             <InputError message={errors.code ?? errors.language ?? problemError} />
+            {runUrl && <SampleRun url={runUrl} code={data.code} language={data.language} samples={samples} />}
             <div className="flex flex-wrap justify-end gap-2">
                 {details?.starter && data.code !== details.starter && (
                     <Button type="button" variant="outline" onClick={() => confirm(t('Go back to the first code?')) && write(details.starter!)}>
@@ -126,6 +135,79 @@ function CodeForm({ url, languages, limits, details, last, draftKey, elsewhere }
     );
 }
 
+interface RunResult {
+    status: 'waiting' | 'done' | 'error';
+    /** What the compiler said, when it did not compile */
+    compiler: string | null;
+    runs: Array<{ passed: boolean; output: string; error: string | null }>;
+}
+
+const WAIT = 1500;
+const MOST_WAITS = 60;
+
+/** Tries the code on the samples. Nothing is sent, so it is not a wrong try. */
+function SampleRun({
+    url,
+    code,
+    language,
+    samples,
+}: {
+    url: string;
+    code: string;
+    language: string;
+    samples: Array<{ input: string; output: string }>;
+}) {
+    const [busy, setBusy] = useState(false);
+    const [result, setResult] = useState<RunResult | null>(null);
+
+    const run = async () => {
+        setBusy(true);
+        setResult(null);
+        let last: RunResult = { status: 'error', compiler: null, runs: [] };
+        try {
+            const { run: name } = await api<{ run: string }>(url, 'POST', { code, language });
+            for (let count = 0; count < MOST_WAITS; count++) {
+                await new Promise((resolve) => setTimeout(resolve, WAIT));
+                const answer = await api<RunResult>(`${url}/${name}`);
+                if (answer.status !== 'waiting') {
+                    last = answer;
+                    break;
+                }
+            }
+        } catch {
+            // Said below, like a run that went wrong
+        }
+        setResult(last);
+        setBusy(false);
+    };
+
+    return (
+        <div className="grid gap-3">
+            <Button type="button" variant="outline" disabled={busy || !code.trim()} onClick={run} className="justify-self-start">
+                {busy ? <LoaderCircle className="animate-spin" /> : <Play className="rtl:-scale-x-100" />}
+                {busy ? t('Running') : t('Try it on the samples')}
+            </Button>
+            <div role="status" className="grid gap-3 text-sm empty:hidden">
+                {result?.status === 'error' && <p>{t('It could not run now. Try again in a moment.')}</p>}
+                {result?.compiler && <Block label={t('What the compiler said')}>{result.compiler}</Block>}
+                {result?.runs.map((one, index) => (
+                    <div key={index} className="grid gap-2">
+                        <p className={cn('font-medium', one.passed ? 'text-green-700 dark:text-green-400' : 'text-red-600 dark:text-red-400')}>
+                            {t('Sample {n}', { n: index + 1 })}: {one.passed ? t('Right') : t('Wrong')}
+                        </p>
+                        {!one.passed && (
+                            <div className="grid gap-3 md:grid-cols-2">
+                                <Block label={t('Expected')}>{samples[index]?.output}</Block>
+                                <Block label={t('Your program')}>{one.error ?? (one.output || t('(no output)'))}</Block>
+                            </div>
+                        )}
+                    </div>
+                ))}
+            </div>
+        </div>
+    );
+}
+
 export const LANGUAGE_HELP: Record<string, string> = {
     python: 'Read with input() and print the answer. Only the standard library is available.',
     javascript: 'Read a line with readline(), or everything with require("fs").readFileSync(0, "utf8"). Print with console.log().',
@@ -137,8 +219,8 @@ export const LANGUAGE_HELP: Record<string, string> = {
     sql: 'Write one SELECT query, for SQLite. The names of the columns do not matter.',
 };
 
-function OutputForm({ url }: AnswerFormProps) {
-    const { data, setData, post, processing, errors } = useForm({ code: '', language: 'text' });
+function OutputForm({ url, contest }: AnswerFormProps) {
+    const { data, setData, post, processing, errors } = useForm({ code: '', language: 'text', contest });
 
     const submit = (e: FormEvent) => {
         e.preventDefault();
@@ -164,14 +246,14 @@ function OutputForm({ url }: AnswerFormProps) {
     );
 }
 
-function ChoiceForm({ url, details }: AnswerFormProps) {
+function ChoiceForm({ url, details, contest }: AnswerFormProps) {
     const [picked, setPicked] = useState<number[]>([]);
     const { transform, post, processing, errors } = useForm({ answers: [] as number[] });
     const several = !!details?.several;
 
     const submit = (e: FormEvent) => {
         e.preventDefault();
-        transform(() => ({ answers: picked }));
+        transform(() => ({ answers: picked, contest }) as never);
         post(url, { preserveScroll: true });
     };
     const toggle = (index: number) =>

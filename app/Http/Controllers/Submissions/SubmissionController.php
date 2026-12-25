@@ -3,15 +3,19 @@
 namespace App\Http\Controllers\Submissions;
 
 use App\Http\Controllers\Controller;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Bus;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 
 use App\Jobs\FetchVerdict;
 use App\Jobs\JudgeSubmission;
+use App\Jobs\RunSamples;
 use App\Jobs\WriteSubmissionHint;
 
 use App\Models\GroupEvent;
@@ -64,6 +68,7 @@ class SubmissionController extends Controller
         $submissions = $submissions
             ->select(['id', 'language', 'status', 'result', 'original_link', 'owner_id', 'problem_id', 'created_at'])
             ->with(['problem:id,problem_handle,title,website', 'owner:user_handle,name'])
+            ->withoutHidden($user)
             ->latest('id')
             ->paginate(20)
             ->withQueryString();
@@ -117,12 +122,13 @@ class SubmissionController extends Controller
         return to_route('submissions.show', $submission->id);
     }
 
-    // From the problem page, which shows the result next to the code
+    // From the problem page or a contest, which show the result next to the code
     public function store(Request $request, Problem $problem)
     {
         $this->submit($request, $problem);
+        $event = GroupEvent::runningWith($problem->id)->find($request->integer('contest'));
 
-        return to_route('problems.show', $problem);
+        return $event ? to_route('groups.contest.problem', [$event->group_id, $event, $problem]) : to_route('problems.show', $problem);
     }
 
     // Store a new submission; the judge runs it in the background
@@ -132,10 +138,7 @@ class SubmissionController extends Controller
             return $this->sendElsewhere($request, $problem);
         }
 
-        $validated = $problem->type === 'choice' ? $this->chosen($request, $problem) : $request->validate([
-            'code' => 'required|string|max:65000',
-            'language' => ['required', Rule::in($problem->languages())],
-        ], ['language.in' => 'This problem cannot be solved in this language.']);
+        $validated = $problem->type === 'choice' ? $this->chosen($request, $problem) : $this->code($request, $problem);
 
         if (! $problem->canBeJudged()) {
             throw ValidationException::withMessages(['problem_handle' => 'This problem has no sample tests, so it cannot be judged here.']);
@@ -151,6 +154,37 @@ class SubmissionController extends Controller
         $problem->isQuiz() ? Bus::dispatchNow(new JudgeSubmission($submission)) : JudgeSubmission::dispatch($submission);
 
         return $submission;
+    }
+
+    /** @return array{code: string, language: string} */
+    private function code(Request $request, Problem $problem): array
+    {
+        return $request->validate([
+            'code' => 'required|string|max:65000',
+            'language' => ['required', Rule::in($problem->languages())],
+        ], ['language.in' => 'This problem cannot be solved in this language.']);
+    }
+
+    /** Runs the code on the samples, which is not a try. The page asks for the result with the name it gets here. */
+    public function run(Request $request, Problem $problem): JsonResponse
+    {
+        abort_unless($problem->canBeJudged() && ! $problem->isQuiz(), 422);
+        $data = $this->code($request, $problem);
+        $run = (string) Str::uuid();
+        RunSamples::dispatch($this->runKey($run), $problem, $data['language'], $data['code']);
+
+        return response()->json(['run' => $run]);
+    }
+
+    public function ran(Problem $problem, string $run): JsonResponse
+    {
+        return response()->json(Cache::get($this->runKey($run), ['status' => 'waiting']));
+    }
+
+    /** Nobody finds the run of somebody else. */
+    private function runKey(string $run): string
+    {
+        return 'sample-run:'.Auth::user()->user_handle.":{$run}";
     }
 
     /** The user sends it on the site of the problem. We keep the code and wait for what the judge there says. */
@@ -201,9 +235,11 @@ class SubmissionController extends Controller
     {
         $submission = Submission::with(['owner:user_handle,name', 'problem'])->findOrFail($id);
         $isOwner = $submission->owner_id === Auth::user()->user_handle;
+        // Its result is a surprise until the results of the contest are shown
+        abort_if(Submission::whereKey($submission->id)->withoutHidden(Auth::user())->doesntExist(), 404);
 
         // Nobody copies during a contest
-        $locked = ! $isOwner && (GroupEvent::inContest(Auth::user(), $submission->problem_id)
+        $locked = ! $isOwner && (GroupEvent::hidesCode(Auth::user(), $submission)
             // The answer of a quiz is only for who solved it
             || ($submission->problem->isQuiz() && ! Submission::where('owner_id', Auth::user()->user_handle)
                 ->where('problem_id', $submission->problem_id)->where('status', 'done')->where('result', 'succeeded')->exists()));

@@ -13,6 +13,7 @@ import {
     MessagesSquare,
     Reply,
     UserPlus,
+    Users,
 } from 'lucide-react';
 
 export interface NotificationItem {
@@ -34,6 +35,9 @@ const KINDS = {
     group_joined: { icon: Check, text: 'You are now a member of "{subject}"' },
     group_post: { icon: MessagesSquare, text: '{actor} posted in the community "{subject}"' },
     group_event: { icon: CalendarClock, text: '{actor} added "{subject}" to your community' },
+    team_invite: { icon: Users, text: '{actor} invited you to the team "{subject}"' },
+    team_joined: { icon: Users, text: '{actor} joined your team "{subject}"' },
+    contest_answer: { icon: MessageSquare, text: '{actor} answered a question of your side in "{subject}"' },
     training: { icon: GraduationCap, text: '{actor} added you to the training "{subject}"' },
     training_done: { icon: GraduationCap, text: 'You finished the training "{subject}"' },
     badge: { icon: Award, text: 'You earned the badge "{subject}"' },

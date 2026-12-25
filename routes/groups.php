@@ -1,11 +1,14 @@
 <?php
 
 use App\Http\Controllers\Groups\CommunityController;
+use App\Http\Controllers\Groups\ContestController;
+use App\Http\Controllers\Groups\ContestQuestionController;
 use App\Http\Controllers\Groups\GroupController;
 use App\Http\Controllers\Groups\GroupEventController;
 use App\Http\Controllers\Groups\GroupManageController;
 use App\Http\Controllers\Groups\GroupMemberController;
 use App\Http\Controllers\Groups\GroupPostController;
+use App\Http\Controllers\Groups\TeamController;
 use App\Http\Controllers\Groups\TrainingController;
 use App\Http\Controllers\Groups\TrainingManageController;
 use App\Http\Controllers\Groups\TrainingWeekController;
@@ -42,6 +45,20 @@ Route::middleware('auth')->group(function () {
         Route::post('groups/{group}/items', [GroupMemberController::class, 'share'])->name('groups.items.store');
         Route::post('groups/{group}/trainings/{training}/enroll', [TrainingController::class, 'enroll'])->middleware('throttle:20,1')->name('groups.trainings.enroll');
         Route::delete('groups/{group}/trainings/{training}/enroll', [TrainingController::class, 'leave'])->name('groups.trainings.leave');
+
+        // Who may change a team, its captain or a coach, is checked in the controller
+        Route::controller(TeamController::class)->prefix('groups/{group}')->group(function () {
+            Route::put('seeking', 'seek')->name('groups.seeking');
+            Route::post('teams', 'store')->middleware('throttle:20,1')->name('groups.teams.store');
+            Route::patch('teams/{team}', 'update')->name('groups.teams.update');
+            Route::delete('teams/{team}', 'destroy')->name('groups.teams.destroy');
+            Route::post('teams/{team}/members', 'invite')->middleware('throttle:30,1')->name('groups.teams.invite');
+            Route::post('teams/{team}/accept', 'accept')->name('groups.teams.accept');
+            Route::delete('teams/{team}/members/{member}', 'remove')->name('groups.teams.remove');
+        });
+        Route::put('groups/{group}/events/{event}/entry', [ContestController::class, 'enter'])->name('groups.contest.enter');
+        Route::delete('groups/{group}/events/{event}/entry/{entry}', [ContestController::class, 'withdraw'])->name('groups.contest.withdraw');
+        Route::post('groups/{group}/events/{event}/questions', [ContestQuestionController::class, 'ask'])->middleware('throttle:10,1')->name('groups.contest.ask');
     });
     // People take back what is their own, also after they left. Coaches remove anything, and the staff of the site any post.
     Route::delete('groups/{group}/items/{type}/{id}', [GroupMemberController::class, 'unshare'])->whereNumber('id')->name('groups.items.destroy');
@@ -54,6 +71,9 @@ Route::middleware('auth')->group(function () {
         Route::delete('groups/{group}/manage/requests/{user}', [GroupManageController::class, 'refuse'])->withoutScopedBindings()->name('groups.requests.refuse');
         Route::patch('groups/{group}/posts/{post}/pin', [GroupPostController::class, 'pin'])->name('groups.posts.pin');
         Route::resource('groups.events', GroupEventController::class)->except(['index', 'show']);
+        Route::post('groups/{group}/events/{event}/reveal', [ContestController::class, 'reveal'])->name('groups.contest.reveal');
+        Route::post('groups/{group}/events/{event}/announcements', [ContestQuestionController::class, 'announce'])->name('groups.contest.announce');
+        Route::patch('groups/{group}/events/{event}/questions/{question}', [ContestQuestionController::class, 'answer'])->name('groups.contest.answer');
         Route::prefix('groups/{group}/manage/trainings')->name('groups.trainings.')->group(function () {
             Route::controller(TrainingManageController::class)->group(function () {
                 Route::get('', 'index')->name('index');
@@ -83,6 +103,13 @@ Route::middleware('auth')->group(function () {
     // After "create" above, which would be read as the id of an event
     Route::get('groups/{group}/events/{event}', [GroupEventController::class, 'show'])
         ->middleware('can:read,group')->scopeBindings()->name('groups.events.show');
+    Route::prefix('groups/{group}/events/{event}')->middleware('can:read,group')->scopeBindings()->name('groups.contest.')->group(function () {
+        Route::get('problems/{problem}', [ContestController::class, 'problem'])->name('problem');
+        Route::get('scoreboard', [ContestController::class, 'scoreboard'])->name('scoreboard');
+        Route::get('screen', [ContestController::class, 'screen'])->name('screen');
+        Route::get('submissions', [ContestController::class, 'submissions'])->name('submissions');
+        Route::get('questions', [ContestQuestionController::class, 'index'])->name('questions');
+    });
     Route::get('groups/{group}/trainings/{training}', [TrainingController::class, 'show'])
         ->middleware('can:read,group')->scopeBindings()->name('groups.trainings.show');
     Route::get('trainings', [TrainingController::class, 'index'])->name('trainings.index');

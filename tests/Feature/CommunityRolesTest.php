@@ -47,6 +47,27 @@ dataset('community routes', [
     'groups.events.update' => ['PUT', '/groups/{id}/events/{event}', ['title' => 'B', 'starts_at' => '2099-01-01', 'ends_at' => '2100-01-01', 'problems' => ['p-1']], [302, 403, 403, 200, 200, 200]],
     'groups.events.destroy' => ['DELETE', '/groups/{id}/events/{event}', [], [302, 403, 403, 200, 200, 200]],
 
+    'groups.contest.scoreboard' => ['GET', '/groups/{id}/events/{event}/scoreboard', [], [302, 404, 200, 200, 200, 200]],
+    'groups.contest.screen' => ['GET', '/groups/{id}/events/{event}/screen', [], [302, 404, 200, 200, 200, 200]],
+    'groups.contest.problem' => ['GET', '/groups/{id}/events/{event}/problems/p-1', [], [302, 404, 200, 200, 200, 200]],
+    'groups.contest.submissions' => ['GET', '/groups/{id}/events/{event}/submissions', [], [302, 404, 200, 200, 200, 200]],
+    'groups.contest.questions' => ['GET', '/groups/{id}/events/{event}/questions', [], [302, 404, 200, 200, 200, 200]],
+    'groups.contest.enter' => ['PUT', '/groups/{id}/events/{event}/entry', ['team_id' => '{team}'], [302, 403, 403, 200, 200, 200]],
+    'groups.contest.withdraw' => ['DELETE', '/groups/{id}/events/{event}/entry/{entry}', [], [302, 403, 403, 200, 200, 200]],
+    'groups.contest.ask' => ['POST', '/groups/{id}/events/{running}/questions', ['question' => 'Why?'], [302, 403, 200, 200, 200, 200]],
+    'groups.contest.announce' => ['POST', '/groups/{id}/events/{event}/announcements', ['answer' => 'Hi'], [302, 403, 403, 200, 200, 200]],
+    'groups.contest.answer' => ['PATCH', '/groups/{id}/events/{event}/questions/{question}', ['answer' => 'Yes', 'is_public' => true], [302, 403, 403, 200, 200, 200]],
+    'groups.contest.reveal' => ['POST', '/groups/{id}/events/{ended}/reveal', [], [302, 403, 403, 200, 200, 200]],
+
+    'groups.seeking' => ['PUT', '/groups/{id}/seeking', ['looking' => true], [302, 403, 200, 200, 200, 200]],
+    'groups.teams.store' => ['POST', '/groups/{id}/teams', ['name' => 'New'], [302, 403, 200, 200, 200, 200]],
+    'groups.teams.update' => ['PATCH', '/groups/{id}/teams/{team}', ['name' => 'Other'], [302, 403, 403, 200, 200, 200]],
+    'groups.teams.destroy' => ['DELETE', '/groups/{id}/teams/{team}', [], [302, 403, 403, 200, 200, 200]],
+    'groups.teams.invite' => ['POST', '/groups/{id}/teams/{team}/members', ['user_handle' => 'member'], [302, 403, 403, 200, 200, 200]],
+    // Only for the invited person
+    'groups.teams.accept' => ['POST', '/groups/{id}/teams/{team}/accept', [], [302, 403, 403, 403, 403, 403]],
+    'groups.teams.remove' => ['DELETE', '/groups/{id}/teams/{team}/members/target', [], [302, 403, 403, 200, 200, 200]],
+
     'groups.trainings.show' => ['GET', '/groups/{id}/trainings/{training}', [], [302, 404, 200, 200, 200, 200]],
     'groups.trainings.enroll' => ['POST', '/groups/{id}/trainings/{training}/enroll', [], [302, 403, 200, 200, 200, 200]],
     'groups.trainings.leave' => ['DELETE', '/groups/{id}/trainings/{training}/enroll', [], [302, 403, 200, 200, 200, 200]],
@@ -97,7 +118,14 @@ beforeEach(function () {
     $training = $this->group->trainings()->create(['level' => 1, 'title' => 'L', 'status' => 'open']);
     $training->enrolled()->attach('target');
     $week = $training->weeks()->create(['opens_at' => now()->subWeek(), 'session_at' => now()->subDay()]);
-    $this->ids = ['{training}' => $training->id, '{week}' => $week->id, '{id}' => $this->group->id, '{event}' => $event->id, '{post}' => $post->id, '{blog}' => $blog->id];
+    $contest = fn ($start, $end, $teams) => $this->group->events()->create(['type' => 'contest', 'title' => 'E', 'user_id' => 'owner', 'for_teams' => $teams, 'starts_at' => $start, 'ends_at' => $end]);
+    [$running, $ended] = [$contest(now()->subHour(), now()->addHour(), false), $contest(now()->subDays(2), now()->subDay(), true)];
+    $event->update(['for_teams' => true]);
+    $team = $this->group->teams()->create(['name' => 'T', 'captain_id' => 'target']);
+    $team->people()->attach('target', ['status' => 'active']);
+    $entry = $event->entries()->create(['team_id' => $team->id, 'name' => 'T']);
+    $question = $event->questions()->create(['user_id' => 'target', 'question' => 'Why?']);
+    $this->ids = ['{running}' => $running->id, '{ended}' => $ended->id, '{team}' => $team->id, '{entry}' => $entry->id, '{question}' => $question->id, '{training}' => $training->id, '{week}' => $week->id, '{id}' => $this->group->id, '{event}' => $event->id, '{post}' => $post->id, '{blog}' => $blog->id];
 });
 
 test('each role gets only what is its own', function (string $method, string $address, array $data, array $answers) {
@@ -107,7 +135,7 @@ test('each role gets only what is its own', function (string $method, string $ad
         }
         // Each role finds the community as it was
         DB::beginTransaction();
-        $response = $this->flushSession()->call($method, strtr($address, $this->ids), $data);
+        $response = $this->flushSession()->call($method, strtr($address, $this->ids), array_map(fn ($value) => $value === '{team}' ? $this->ids['{team}'] : $value, $data));
         DB::rollBack();
         Storage::disk('local')->put('community-logos/x.png', 'x');
 
@@ -129,7 +157,7 @@ test('nobody outside a private community is told that it exists', function (stri
         return expect(true)->toBeTrue();
     }
 
-    $status = $this->actingAs($this->people['stranger'])->call($method, strtr($address, $this->ids), $data)->status();
+    $status = $this->actingAs($this->people['stranger'])->call($method, strtr($address, $this->ids), array_map(fn ($value) => $value === '{team}' ? $this->ids['{team}'] : $value, $data))->status();
     // Leaving says the same for every number, and the staff check comes before the community is looked at
     $same = str_ends_with($address, '/leave') ? 302 : (str_ends_with($address, '/toggle-status') ? 403 : 404);
     expect($status)->toBe($same);

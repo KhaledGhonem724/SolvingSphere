@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\ContestBoard;
 use App\Services\UserStats;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -35,6 +36,33 @@ class Submission extends Model
         'judge_results' => 'array',
         'hint_requested_at' => 'datetime',
     ];
+
+    /** The judge found nothing to run. In a contest that is not a wrong try. */
+    public const NOT_COMPILED = 'The code does not compile';
+
+    protected static function booted(): void
+    {
+        static::saved(function (Submission $submission) {
+            if ($submission->status === 'done' && ($submission->wasRecentlyCreated || $submission->wasChanged(['status', 'result']))) {
+                rescue(fn () => ContestBoard::changed($submission));
+            }
+        });
+    }
+
+    /** Without what the scoreboard of a contest hides from this person now. */
+    public function scopeWithoutHidden(Builder $query, ?User $viewer): void
+    {
+        foreach (GroupEvent::frozen() as $event) {
+            if ($viewer?->can('coach', $event->group)) {
+                continue;
+            }
+            $query->whereNot(fn ($hidden) => $hidden->whereIn('problem_id', $event->problems->modelKeys())
+                ->whereBetween('created_at', [$event->freezesAt(), $event->ends_at])
+                ->whereNotIn('owner_id', $viewer ? $event->side($viewer) : [])
+                ->whereIn('owner_id', fn ($members) => $members->select('user_id')->from('group_members')->where('group_id', $event->group_id)));
+        }
+    }
+
     // $table->enum('language',['cpp', 'java', 'python'])->default('cpp');
     // $table->enum('result',['solved', 'attempted', 'todo'])->default('todo');
 

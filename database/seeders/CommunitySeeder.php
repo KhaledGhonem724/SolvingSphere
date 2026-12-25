@@ -66,6 +66,63 @@ class CommunitySeeder extends Seeder
         if ($pharos && $pharos->trainings()->doesntExist()) {
             $this->trainings($pharos);
         }
+        if ($pharos && $pharos->teams()->doesntExist()) {
+            $this->teams($pharos);
+        }
+    }
+
+    /** Teams, a finished contest that gave them points, one that runs with its scoreboard frozen, and two people without a team. */
+    private function teams(Group $group): void
+    {
+        $people = $group->members()->wherePivot('role', '!=', 'coach')->where('users.user_handle', '!=', $group->owner_id)->pluck('users.user_handle');
+        $coach = $group->members()->wherePivot('role', 'coach')->first()?->user_handle ?? $group->owner_id;
+        $teams = collect(['Off By One', 'Lighthouse', 'Null Pointers', 'Two Pointers'])->zip($people->chunk(3)->map->values())
+            ->filter(fn ($pair) => $pair[1]?->count() === 3)
+            ->map(function ($pair) use ($group, $coach) {
+                $team = $group->teams()->create(['name' => $pair[0], 'captain_id' => $pair[1][0], 'coach_id' => $coach]);
+                $team->people()->attach($pair[1]->all(), ['status' => 'active']);
+
+                return $team;
+            });
+        foreach ($people->slice($teams->count() * 3)->take(2) as $handle) {
+            $group->people()->updateExistingPivot($handle, ['seeking_team_at' => now(), 'seeking_note' => 'Free on Saturdays']);
+        }
+
+        $problems = Problem::orderBy('id')->where('website', Problem::OWN_SITE)->limit(8)->pluck('id');
+        if ($problems->count() < 4 || $teams->isEmpty()) {
+            return;
+        }
+        $contest = function (string $title, Carbon $start, array $more) use ($group, $coach, $problems, $teams) {
+            $event = $group->events()->create($more + [
+                'type' => 'contest', 'title' => $title, 'user_id' => $coach, 'for_teams' => true, 'freeze_minutes' => 60,
+                'starts_at' => $start, 'ends_at' => $start->copy()->addHours(3),
+            ]);
+            $event->problems()->sync($problems->mapWithKeys(fn ($id, $place) => [$id => ['position' => $place]]));
+            foreach ($teams as $number => $team) {
+                $players = $team->members()->pluck('users.user_handle')->all();
+                $event->entries()->create(['team_id' => $team->id, 'name' => $team->name])->setPlayers($players);
+                // The first teams are faster and solve more
+                foreach ($problems->take(7 - $number) as $place => $problem) {
+                    $solved = $start->copy()->addMinutes(8 + $place * (18 + 4 * $number) + $number * 3);
+                    foreach (range(0, ($place + $number) % 3) as $left) {
+                        $at = $solved->copy()->subMinutes(5 * $left);
+                        if ($at->lt(now())) {
+                            Submission::forceCreate([
+                                'owner_id' => $players[$place % 3], 'problem_id' => $problem, 'code' => '', 'language' => 'other', 'status' => 'done',
+                                'result' => $left === 0 && $place < 6 - $number ? 'succeeded' : 'failed',
+                                'oj_response' => $left === 0 && $place < 6 - $number ? 'Accepted' : 'Wrong answer', 'created_at' => $at,
+                            ]);
+                        }
+                    }
+                }
+            }
+
+            return $event;
+        };
+        $contest('Team round 1', now()->subWeek()->setTime(18, 0), ['revealed_at' => now()->subWeek()->setTime(21, 30)]);
+        $running = $contest('Team round 2', now()->subMinutes(135)->startOfMinute(), []);
+        $running->questions()->create(['user_id' => $people[0], 'problem_id' => $problems[1], 'question' => 'Can the numbers be negative?', 'answer' => 'Yes, see the limits.', 'answered_at' => now()->subHour(), 'is_public' => true]);
+        $running->questions()->create(['user_id' => $people[3] ?? $people[0], 'question' => 'Is the order of the output important?']);
     }
 
     /** Three levels: one to join, one in its fourth week with students, and one that a coach fills. */

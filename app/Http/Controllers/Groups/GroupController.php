@@ -10,6 +10,7 @@ use App\Models\GroupPost;
 use App\Models\Training;
 use App\Models\User;
 use App\Services\GroupScores;
+use App\Services\TeamPages;
 use App\Services\TrainingProgress;
 use App\Support\Contrast;
 use App\Support\Markdown;
@@ -39,9 +40,9 @@ class GroupController extends Controller
         return to_route('groups.show', $group)->with('success', 'Community created.');
     }
 
-    private const TABS = ['posts', 'training', 'events', 'ranking', 'shared', 'members'];
+    private const TABS = ['posts', 'training', 'events', 'teams', 'ranking', 'shared', 'members'];
 
-    public function show(Request $request, Group $group, GroupScores $scores, TrainingProgress $progress): Response
+    public function show(Request $request, Group $group, GroupScores $scores, TrainingProgress $progress, TeamPages $teams): Response
     {
         $user = $request->user();
         $me = $group->people()->find($user->user_handle)?->pivot;
@@ -58,12 +59,13 @@ class GroupController extends Controller
             // Only the open tab is loaded
             'posts' => $canSee && $tab === 'posts' ? $this->posts($group) : null,
             'events' => $canSee && $tab === 'events' ? $this->events($group) : [],
+            'teams' => $canSee && $tab === 'teams' ? $teams->for($group, $user, $isMember, $isCoach, $request->integer('team') ?: null) : null,
             'trainings' => $canSee && $tab === 'training' ? $this->trainings($group, $user, $isCoach) : [],
             // The sheet of this week and the next session of the levels I take
             'mine' => $isMember && in_array($tab, ['posts', 'training'], true) ? $progress->mine($user, $group) : [],
             'period' => $period,
             'ranking' => $canSee && $tab === 'ranking'
-                ? $scores->ranking($group, ['week' => now()->subWeek(), 'month' => now()->subMonth(), 'all' => null][$period])->take(100) : [],
+                ? $scores->ranking($group, ['week' => now()->subWeek(), 'month' => now()->subMonth(), 'all' => null][$period], $user)->take(100) : [],
             'group' => $group->card() + $group->only(['description', 'owner_id']) + ['members_count' => $group->members()->count()],
             'me' => ['status' => $me?->status, 'isCoach' => $isCoach, 'isOwner' => $group->owner_id === $user->user_handle, 'isStaff' => $isStaff],
             'needsNumber' => $isMember && $group->asksUniversityNumber() && ! $me->university_number,
