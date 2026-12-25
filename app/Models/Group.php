@@ -19,7 +19,12 @@ class Group extends Model
     public const TYPES = ['university', 'club', 'study_group'];
 
     /** The drawings to choose from for the top of the public page. */
-    public const ART = ['balloons', 'lighthouse'];
+    /** Drawings on the public page: balloons, or a landmark of one governorate. The drawings are in community-landmarks.tsx. */
+    public const ART = [
+        'balloons', 'lighthouse', 'cairo', 'giza', 'qalyubia', 'sharqia', 'dakahlia', 'gharbia', 'monufia', 'beheira',
+        'kafr-el-sheikh', 'damietta', 'port-said', 'ismailia', 'suez', 'north-sinai', 'south-sinai', 'red-sea', 'matrouh',
+        'fayoum', 'beni-suef', 'minya', 'assiut', 'sohag', 'qena', 'luxor', 'aswan', 'new-valley',
+    ];
 
     /** From the most to the least. The owner is an admin whose handle is owner_id. */
     public const ROLES = ['admin', 'coach', 'member'];

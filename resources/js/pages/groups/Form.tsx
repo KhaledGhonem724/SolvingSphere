@@ -1,5 +1,6 @@
 import { CommunityLogo, type CommunityType, TYPES } from '@/components/community';
 import { CommunityArt } from '@/components/community-art';
+import { LANDMARKS } from '@/components/community-landmarks';
 import { InputField, SelectField, TextareaField } from '@/components/field';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
@@ -13,7 +14,7 @@ import { Head, router, useForm } from '@inertiajs/react';
 import { type FormEvent, useEffect, useId, useMemo } from 'react';
 
 interface FormProps {
-    group: (ManagedCommunity & { tagline: string | null; description: string | null; art: 'balloons' | 'lighthouse'; is_public: boolean }) | null;
+    group: (ManagedCommunity & { tagline: string | null; description: string | null; art: string; is_public: boolean }) | null;
 }
 
 const memberships = [
@@ -23,7 +24,9 @@ const memberships = [
 ];
 const drawings = [
     { value: 'balloons', label: t('Contest balloons') },
-    { value: 'lighthouse', label: t('Lighthouse of Alexandria') },
+    ...Object.entries(LANDMARKS)
+        .map(([value, { governorate, landmark }]) => ({ value, label: `${t(governorate)}: ${t(landmark)}` }))
+        .sort((a, b) => a.label.localeCompare(b.label)),
 ];
 
 /** All dark enough for white text, which the server checks too. */
@@ -202,19 +205,23 @@ export default function GroupForm({ group }: FormProps) {
             <SelectField
                 label={t('Drawing on the page')}
                 value={data.art}
-                onChange={(value) => setData('art', value as typeof data.art)}
+                onChange={(value) => setData('art', value)}
                 options={drawings}
                 error={errors.art}
             />
 
-            <figure aria-label={t('Preview')} style={{ backgroundColor: data.color }} className="flex items-center gap-4 rounded-lg p-5 text-white">
+            <figure
+                aria-label={t('Preview')}
+                style={{ backgroundColor: data.color }}
+                className="flex flex-wrap items-center gap-4 rounded-lg p-5 text-white"
+            >
                 <span className="rounded-lg bg-white p-1.5">
                     <CommunityLogo community={{ name: data.name || '?', logo, color: data.color }} className="size-12" />
                 </span>
-                <span className="min-w-0 flex-1 text-xl font-bold break-words" dir="auto">
+                <span className="min-w-0 flex-1 basis-44 text-xl font-bold break-words" dir="auto">
                     {data.tagline || data.name || t('Preview')}
                 </span>
-                <CommunityArt art={data.art} color={data.color} className="hidden w-32 shrink-0 sm:block" />
+                <CommunityArt art={data.art} color={data.color} className="mx-auto w-full max-w-56 shrink-0" />
             </figure>
 
             <Button type="submit" disabled={processing} className="justify-self-start">

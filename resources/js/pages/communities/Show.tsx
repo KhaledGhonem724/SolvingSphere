@@ -10,7 +10,7 @@ import { Head, Link, router } from '@inertiajs/react';
 type Contest = CommunityEvent & { problems_count: number };
 
 interface ShowProps {
-    group: Community & { tagline: string | null; description: string | null; art: 'balloons' | 'lighthouse'; members_count: number };
+    group: Community & { tagline: string | null; description: string | null; art: string; members_count: number };
     me: { status: MemberStatus; canRead: boolean; canManage: boolean };
     trainings: TrainingOutline[];
     next: Contest | null;

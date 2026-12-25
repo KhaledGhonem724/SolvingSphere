@@ -1,4 +1,5 @@
 import { BALLOONS, letterColor, letterOf } from '@/components/community';
+import { LANDMARKS } from '@/components/community-landmarks';
 import { t } from '@/lib/i18n';
 
 /** Where each balloon floats. The threads meet at KNOT. */
@@ -14,15 +15,15 @@ const PLACES = [
 ];
 const KNOT = [240, 196];
 
-/** Eight contest balloons on a band of the community's color, tied to a weight or to the lighthouse of Alexandria. */
-export function CommunityArt({ art, color, className }: { art: 'balloons' | 'lighthouse'; color: string; className?: string }) {
-    const lighthouse = art === 'lighthouse';
+/** Eight contest balloons on a band of the community's color, tied to a weight or to a landmark of its governorate. */
+export function CommunityArt({ art, color, className }: { art: string; color: string; className?: string }) {
+    const place = LANDMARKS[art];
 
     return (
         <svg
             role="img"
-            aria-label={lighthouse ? t('Contest balloons tied to the lighthouse of Alexandria') : t('Contest balloons')}
-            viewBox={lighthouse ? '0 -4 480 420' : '0 -4 480 270'}
+            aria-label={place ? t('Contest balloons above: {name}', { name: t(place.landmark) }) : t('Contest balloons')}
+            viewBox={place ? '0 -4 480 420' : '0 -4 480 270'}
             fill="none"
             className={className}
         >
@@ -40,27 +41,10 @@ export function CommunityArt({ art, color, className }: { art: 'balloons' | 'lig
                     </text>
                 </g>
             ))}
-            {lighthouse ? (
-                <>
-                    <g fill={color} stroke="#fff" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                        <path d="M184 372L193 296H287L296 372Z" />
-                        <path d="M186 296H294" />
-                        <path d="M208 296L213 250H267L272 296Z" />
-                        <path d="M206 250H274" />
-                        <path d="M224 250V220H256V250Z" />
-                        <path d="M219 220H261" />
-                        <path d="M225 220Q227 202 240 196Q253 202 255 220Z" />
-                        <path d="M231 372V350Q240 340 249 350V372Z" />
-                        <path d="M213 318V328M240 312V322M267 318V328M228 268V277M252 268V277M240 230V240" />
-                        <path d="M160 372H320V386H160Z" />
-                    </g>
-                    <path
-                        stroke="#fff"
-                        strokeWidth="2.5"
-                        strokeLinecap="round"
-                        d="M92 400Q107 390 122 400T152 400T182 400T212 400T242 400T272 400T302 400T332 400T362 400T392 400"
-                    />
-                </>
+            {place ? (
+                <g fill={color} stroke="#fff" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                    {place.scene}
+                </g>
             ) : (
                 <path d="M240 196V214M216 252L224 214H256L264 252Z" fill={color} stroke="#fff" strokeWidth="2.5" strokeLinejoin="round" />
             )}

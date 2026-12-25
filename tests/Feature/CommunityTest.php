@@ -221,3 +221,16 @@ test('leaving says what ended: a membership, a request or an invitation', functi
     ['requested', 'Your request was cancelled.'],
     ['invited', 'Invitation declined.'],
 ]);
+
+test('every governorate has a drawing, and the page and the server know the same ones', function () {
+    preg_match_all("/^    '?([a-z-]+)'?: \{\R        governorate: '([^']+)'/m", file_get_contents(resource_path('js/components/community-landmarks.tsx')), $drawn);
+    expect($drawn[1])->toHaveCount(27)->and(array_unique($drawn[2]))->toHaveCount(27)
+        ->and(['balloons', ...$drawn[1]])->toEqualCanonicalizing(Group::ART);
+
+    $group = ($this->community)();
+    $this->actingAs($this->owner);
+    foreach (Group::ART as $art) {
+        $this->put("/groups/{$group->id}", ['name' => 'G', 'slug' => 'g', 'type' => 'club', 'membership' => 'open', 'color' => '#1F4E79', 'art' => $art])->assertRedirect()->assertSessionHasNoErrors();
+        expect($group->refresh()->art)->toBe($art);
+    }
+});
