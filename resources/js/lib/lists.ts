@@ -47,7 +47,7 @@ export const arrangeTopic = (topic: number, levels: Partial<Record<Level | 'none
 /** Saves all the videos and articles of a topic */
 export const setTopicResources = (topic: number, resources: Resource[]) => api(`/topics/${topic}/resources`, 'PUT', { resources });
 
-export type TopicCard = Pick<MyList, 'id' | 'title' | 'visibility' | 'problems_count'>;
+export type TopicCard = Pick<MyList, 'id' | 'title' | 'visibility' | 'problems_count'> & { recommended_at: string | null };
 
 export const findTopics = (q: string, signal: AbortSignal) =>
     api<TopicCard[]>(`/topic-picker?${new URLSearchParams({ q })}`, 'GET', undefined, signal);

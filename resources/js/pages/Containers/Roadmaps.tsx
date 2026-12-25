@@ -1,4 +1,6 @@
 import { ProgressBar } from '@/components/progress-bar';
+import { RecommendedMark } from '@/components/recommended';
+import { SwitchField } from '@/components/switch-field';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -13,6 +15,7 @@ type Roadmap = {
     description: string;
     visibility: 'public' | 'private';
     owner_id: string;
+    recommended_at: string | null;
     share_token?: string | null;
     topics_count: number;
 };
@@ -27,11 +30,12 @@ type PageProps = {
 export default function RoadmapsPage({ roadmaps, authHandle, started }: PageProps) {
     const [search, setSearch] = useState('');
     const [onlyMine, setOnlyMine] = useState(false);
+    const [onlyGood, setOnlyGood] = useState(false);
 
     const filteredRoadmaps = roadmaps.filter((roadmap) => {
         const matchesSearch = roadmap.title.toLowerCase().includes(search.toLowerCase());
         const matchesOwner = onlyMine ? roadmap.owner_id === authHandle : true;
-        return matchesSearch && matchesOwner;
+        return matchesSearch && matchesOwner && (!onlyGood || roadmap.recommended_at);
     });
 
     return (
@@ -50,26 +54,9 @@ export default function RoadmapsPage({ roadmaps, authHandle, started }: PageProp
                         className="w-full max-w-md"
                     />
 
-                    <div className="flex w-full flex-col items-start gap-2 sm:w-auto sm:flex-row sm:items-center sm:gap-4">
-                        <div className="flex items-center gap-2 text-sm">
-                            <span aria-hidden="true">{t('Show only my roadmaps')}</span>
-                            <button
-                                type="button"
-                                role="switch"
-                                aria-checked={onlyMine}
-                                aria-label={t('Show only my roadmaps')}
-                                onClick={() => setOnlyMine(!onlyMine)}
-                                className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors duration-300 ${
-                                    onlyMine ? 'bg-green-600' : 'bg-gray-500'
-                                }`}
-                            >
-                                <span
-                                    className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform duration-300 ${
-                                        onlyMine ? 'translate-x-6 rtl:-translate-x-6' : 'translate-x-1 rtl:-translate-x-1'
-                                    }`}
-                                />
-                            </button>
-                        </div>
+                    <div className="flex w-full flex-col flex-wrap items-start gap-2 sm:w-auto sm:flex-row sm:items-center sm:gap-4">
+                        <SwitchField label={t('Only recommended')} checked={onlyGood} onChange={setOnlyGood} />
+                        <SwitchField label={t('Show only my roadmaps')} checked={onlyMine} onChange={setOnlyMine} />
 
                         <Link href={route('roadmaps.create')} className="w-full sm:w-auto">
                             <Button className="w-full sm:w-auto">{t('Create Roadmap')}</Button>
@@ -90,6 +77,7 @@ export default function RoadmapsPage({ roadmaps, authHandle, started }: PageProp
                         <Card key={roadmap.id}>
                             <CardHeader>
                                 <CardTitle>{roadmap.title}</CardTitle>
+                                {roadmap.recommended_at && <RecommendedMark />}
                             </CardHeader>
                             <CardContent>
                                 <p>{t('Topics: {n}', { n: roadmap.topics_count })}</p>

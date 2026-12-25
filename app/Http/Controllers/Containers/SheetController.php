@@ -22,7 +22,7 @@ class SheetController extends Controller
     public function index(Request $request)
     {
         return Inertia::render('Containers/sheet', [
-            'sheets' => Sheet::visibleTo($request->user())->withCount('problems')->get(),
+            'sheets' => Sheet::visibleTo($request->user())->withCount('problems')->recommendedFirst()->orderBy('id')->get(),
             'authHandle' => $request->user()->user_handle,
         ]);
     }
@@ -34,8 +34,8 @@ class SheetController extends Controller
 
         return response()->json(Sheet::visibleTo($request->user())->has('problems')->withCount('problems')
             ->when($term !== '', fn ($query) => Like::any($query, ['title'], $term))
-            ->orderByRaw('owner_id = ? desc', [$request->user()->user_handle])->latest('updated_at')->latest('id')
-            ->limit(20)->get(['id', 'title', 'visibility', 'owner_id']));
+            ->orderByRaw('owner_id = ? desc', [$request->user()->user_handle])->recommendedFirst()->latest('updated_at')->latest('id')
+            ->limit(20)->get(['id', 'title', 'visibility', 'owner_id', 'recommended_at']));
     }
 
     /** The problems of a sheet in order, for a week or a contest. Those whose result we cannot know are only counted. */

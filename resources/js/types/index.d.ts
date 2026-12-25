@@ -81,13 +81,15 @@ declare module '@inertiajs/core' {
     }
 }
 
-interface Container {
+export interface Container {
     id: number;
     title: string;
     description: string | null;
     visibility: 'public' | 'private';
     owner_id: string;
     share_token: string | null;
+    /** When the staff marked it as a good one */
+    recommended_at: string | null;
 }
 
 /** A problem in a sheet or topic */

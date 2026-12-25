@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Containers\MyListController;
+use App\Http\Controllers\Containers\RecommendationController;
 use App\Http\Controllers\Containers\RoadmapController;
 use App\Http\Controllers\Containers\SheetController;
 use App\Http\Controllers\Containers\TopicController;
@@ -40,6 +41,10 @@ Route::prefix('my-lists')->middleware('auth')->name('lists.')->group(function ()
         Route::post('paste', [MyListController::class, 'paste'])->middleware('throttle:40,1')->name('paste');
     });
 });
+
+// The mark that the staff put on a good sheet, topic or roadmap
+Route::put('/recommended/{type}/{id}', RecommendationController::class)->where(['type' => 'sheet|topic|roadmap', 'id' => '[0-9]+'])
+    ->middleware(['auth', 'can_authority:manage_containers'])->name('lists.recommend');
 
 // Public sheet viewer
 Route::get('/sheet/shared/{token}', [SheetController::class, 'shared'])->name('sheet.shared');

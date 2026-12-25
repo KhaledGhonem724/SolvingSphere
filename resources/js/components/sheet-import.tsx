@@ -1,4 +1,5 @@
 import InputError from '@/components/input-error';
+import { RecommendedMark } from '@/components/recommended';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
@@ -12,6 +13,7 @@ interface SheetCard {
     title: string;
     visibility: 'public' | 'private';
     problems_count: number;
+    recommended_at: string | null;
 }
 
 export type SheetProblem = { problem_handle: string; title: string };
@@ -106,6 +108,7 @@ function Sheets({ onChoose }: SheetImportProps) {
                             <span className="min-w-0 flex-1 truncate">
                                 <bdi>{sheet.title}</bdi>
                             </span>
+                            {sheet.recommended_at && <RecommendedMark />}
                             {sheet.visibility === 'private' && <Lock className="text-muted-foreground size-3.5 shrink-0" aria-label={t('Private')} />}
                             <span className="text-muted-foreground shrink-0 text-xs">{t('Problems: {n}', { n: sheet.problems_count })}</span>
                         </button>

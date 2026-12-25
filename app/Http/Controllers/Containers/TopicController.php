@@ -22,7 +22,7 @@ class TopicController extends Controller
     public function index(Request $request)
     {
         return Inertia::render('Containers/Topics', [
-            'topics' => Topic::visibleTo($request->user())->withCount('problems')->get(),
+            'topics' => Topic::visibleTo($request->user())->withCount('problems')->recommendedFirst()->orderBy('id')->get(),
             'authHandle' => $request->user()->user_handle,
         ]);
     }
@@ -34,8 +34,8 @@ class TopicController extends Controller
 
         return response()->json(Topic::visibleTo($request->user())->withCount('problems')
             ->when($term !== '', fn ($query) => Like::any($query, ['title'], $term))
-            ->orderByRaw('owner_id = ? desc', [$request->user()->user_handle])->latest('updated_at')->latest('id')
-            ->limit(20)->get(['id', 'title', 'visibility', 'owner_id']));
+            ->orderByRaw('owner_id = ? desc', [$request->user()->user_handle])->recommendedFirst()->latest('updated_at')->latest('id')
+            ->limit(20)->get(['id', 'title', 'visibility', 'owner_id', 'recommended_at']));
     }
 
     public function create()
