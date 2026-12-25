@@ -55,7 +55,8 @@ test('a wrong program gets partial credit and hidden tests stay hidden', functio
 
     expect($attempt['passed'])->toBe(1)->and($attempt['score'])->toBe(30)
         ->and($attempt['results'][1])->toMatchArray(['passed' => false, 'output' => null, 'error' => null]);
-    $page->assertDontSee('1554')->assertDontSee('777');
+    // Not the whole page: the version of its files is random letters and digits
+    expect(json_encode($page->viewData('page')['props']))->not->toContain('1554')->not->toContain('777');
 });
 
 test('a failure on our side does not count as an attempt', function () {
