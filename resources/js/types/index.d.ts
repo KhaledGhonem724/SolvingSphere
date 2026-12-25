@@ -1,8 +1,26 @@
+import type { LiveConfig } from '@/lib/live';
 import { LucideIcon } from 'lucide-react';
 import type { Config } from 'ziggy-js';
 
 export interface Auth {
+    /** null for visitors, but only the public pages have those */
     user: User;
+    authorities: string[];
+}
+
+export interface Flash {
+    success: string | null;
+    warning: string | null;
+    error: string | null;
+}
+
+export interface Paginated<T> {
+    data: T[];
+    current_page: number;
+    last_page: number;
+    prev_page_url: string | null;
+    next_page_url: string | null;
+    total: number;
 }
 
 export interface BreadcrumbItem {
@@ -18,6 +36,8 @@ export interface NavGroup {
 export interface NavItem {
     title: string;
     href: string;
+    /** Other addresses that belong to it */
+    also?: string[];
     icon?: LucideIcon | null;
     isActive?: boolean;
 }
@@ -26,6 +46,7 @@ export interface SharedData {
     name: string;
     quote: { message: string; author: string };
     auth: Auth;
+    flash: Flash;
     ziggy: Config & { location: string };
     sidebarOpen: boolean;
     [key: string]: unknown;
@@ -47,4 +68,42 @@ export interface User {
     created_at: string;
     updated_at: string;
     [key: string]: unknown; // This allows for additional properties...
+}
+
+// Every page receives the logged-in user
+declare module '@inertiajs/core' {
+    interface PageProps {
+        auth: Auth;
+        flash: Flash;
+        unreadNotifications?: number;
+        unreadChats?: number;
+        live?: LiveConfig | null;
+    }
+}
+
+interface Container {
+    id: number;
+    title: string;
+    description: string | null;
+    visibility: 'public' | 'private';
+    owner_id: string;
+    share_token: string | null;
+}
+
+interface ProblemLink {
+    id: number;
+    problem_handle: string;
+    title: string;
+}
+
+export interface Sheet extends Container {
+    problems: ProblemLink[];
+}
+
+export interface Topic extends Container {
+    problems: Array<ProblemLink & { pivot?: { external_link: string | null } }>;
+}
+
+export interface Roadmap extends Container {
+    topics: Array<Container & { problems_count: number }>;
 }

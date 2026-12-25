@@ -1,270 +1,192 @@
 <?php
 
 namespace App\Http\Controllers\Admins;
-use App\Http\Controllers\Controller;
-use App\Http\Middleware\CheckAuthority;
-
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Str;
-use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
-use Illuminate\Validation\Rule;
-
-use App\Models\Report;
-use App\Models\Task;
-use App\Models\Authority;
 
 use App\Enums\ReportStatus;
 use App\Enums\ReportType;
 use App\Enums\TaskStatus;
+use App\Http\Controllers\Controller;
+use App\Models\Authority;
+use App\Models\Report;
+use App\Models\Task;
 use App\Models\User;
-
-use Illuminate\Validation\Rules\Enum;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+use Inertia\Inertia;
+use Inertia\Response;
 
 class TaskController extends Controller
 {
-    public function index(Request $request)
+    public function index(Request $request): Response
     {
-        $query = Task::query();
-        $authorities = Authority::all();
-    
-        // Apply filters
-        if ($request->filled('status')) {
-            $query->where('status', $request->status);
+        $filters = array_map('strval', $request->only(['status', 'type', 'assignee_id', 'authority_id']));
+        $tasks = Task::query();
+        foreach (array_filter($filters, fn ($value) => $value !== '') as $column => $value) {
+            $tasks->where($column, $value);
         }
 
-        if ($request->filled('type')) {
-            $query->where('type', $request->type);
-        }
-
-        if ($request->filled('assignee_id')) {
-            $query->where('assignee_id', $request->assignee_id);
-        }
-
-        if ($request->filled('authority_id')) {
-            $query->where('authority_id', $request->authority_id);
-        }
-
-        $tasks = $query->with(['assignee', 'authority'])->paginate(10);
-
-        return view('admins.staff.tasks.index', [
-            'tasks' => $tasks,
-            'statuses' => TaskStatus::cases(),
-            'types' => ReportType::cases(),
-            'authorities' => $authorities,
-            'request' => $request,
-        ]);
+        return Inertia::render('staff/tasks/Index', [
+            'tasks' => $this->page($tasks),
+            'filters' => $filters,
+            'authority' => null,
+        ] + $this->options());
     }
 
-    public function byAuthority(Authority $authority)
+    public function byAuthority(Request $request, Authority $authority): Response
     {
-        $tasks = Task::where('authority_id', $authority->id)
-            ->with(['assignee', 'reporter']) // preload relations if needed
-            ->latest()
-            ->paginate(10);
+        $user = $request->user();
+        abort_unless($user->hasAuthority('manage_tasks') || $user->hasAuthority($authority->name), 403);
 
-        return view('admins.staff.tasks.by_authority', [
-            'authority' => $authority,
-            'tasks' => $tasks,
-        ]);
+        return Inertia::render('staff/tasks/Index', [
+            'tasks' => $this->page(Task::where('authority_id', $authority->id)),
+            'filters' => [],
+            'authority' => $authority->name,
+        ] + $this->options());
     }
-    public function create()
+
+    public function create(): Response
     {
-        $authorities = Authority::all();
-        $users = User::where('status', 'admin')->get(); // all admin users
-        $types = ReportType::cases();
-    
-        return view('admins.staff.tasks.create', compact('authorities', 'users', 'types'));
+        return Inertia::render('staff/tasks/Form', ['task' => null, 'report' => null] + $this->options());
     }
 
-    public function show($task_id)
+    public function createFromReport(int $report_id): Response
     {
-        $task = Task::findOrFail($task_id);
-        return view('admins.staff.tasks.show', compact('task'));
+        $report = Report::findOrFail($report_id);
+
+        return Inertia::render('staff/tasks/Form', [
+            'task' => null,
+            'report' => $report->only(['id', 'user_id', 'type', 'message']),
+        ] + $this->options());
     }
 
-    public function store(Request $request)
+    public function store(Request $request): RedirectResponse
     {
         $validated = $request->validate([
-            'title' => ['nullable', 'string', 'max:255'],
-            'user_id' => ['nullable', 'exists:users,user_handle'],
-            'authority_id' => ['required', 'exists:authorities,id'],
-            'report_id' => ['nullable', 'exists:reports,id'],
-            'type' => ['required', Rule::in(ReportType::casesEnumValues())],
-            'user_note' => ['nullable', 'string'],
-            'manager_note' => ['nullable', 'string'],
-            'assignee_id' => ['nullable', 'exists:users,user_handle'],
+            'title' => 'nullable|string|max:255',
+            'authority_id' => 'required|exists:authorities,id',
+            'report_id' => 'nullable|exists:reports,id',
+            'type' => ['required', Rule::enum(ReportType::class)],
+            'manager_note' => 'nullable|string',
+            'assignee_id' => ['nullable', $this->adminRule()],
         ]);
 
-
-        // Mark the related report as "reviewed" if provided
-        if (!empty($validated['report_id'])) {
-            $report = Report::find($validated['report_id']);
-            if ($report && !$report->status->isFinal()) {
-                $report->status = ReportStatus::REVIEWED;
-                $report->save();
-            }
+        $report = Report::find($validated['report_id'] ?? null);
+        if ($report && ! $report->status->isFinal()) {
+            $report->update(['status' => ReportStatus::REVIEWED]);
         }
-        $task = Task::create([
-            'title'           => $validated['title'] ?? null,
-            'user_id'         => $validated['user_id'] ,
-            'authority_id'    => $validated['authority_id'],
-            'report_id'       => $validated['report_id'] ?? null,
-            'type'            => ReportType::from($validated['type']),
-            'user_note'       => $validated['user_note'] ?? null,
-            'manager_note'    => $validated['manager_note'] ?? null,
-            'admin_note'      => null,
-            'assignee_id'     => $validated['assignee_id'] ?? null,
-            'status'          => $validated['assignee_id']
-                                    ? TaskStatus::Assigned
-                                    : TaskStatus::Free,
-            'reportable_type' => null,
-            'reportable_id'   => null,
+
+        $task = Task::create($validated + [
+            'user_id' => $report?->user_id ?? $request->user()->user_handle,
+            'user_note' => $report?->message,
+            'status' => empty($validated['assignee_id']) ? TaskStatus::Free : TaskStatus::Assigned,
+            'reportable_type' => $report?->reportable_type,
+            'reportable_id' => $report?->reportable_id,
         ]);
 
-        return redirect()
-            ->route('staff.tasks.show', $task->id)
-            ->with('success', 'Task has been created successfully.');
-    }
-    
-    public function edit($task_id)
-    {
-        $task = Task::findOrFail($task_id);
-        $authorities = Authority::all(); // for dropdowns
-        $users = User::all(); // for assigning
-
-        return view('admins.staff.tasks.edit', compact('task', 'authorities', 'users'));
+        return to_route('staff.tasks.show', $task->id)->with('success', 'Task has been created successfully.');
     }
 
-    public function update(Request $request, $task_id)
+    public function show(Request $request, int $task_id): Response
     {
-        $task = Task::findOrFail($task_id);
+        $task = Task::with('authority:id,name')->findOrFail($task_id);
+        $user = $request->user();
+        $isManager = $user->hasAuthority('manage_tasks');
+        $isAssignee = $task->assignee_id === $user->user_handle;
+        $canAccept = $task->assignee_id === null && $user->hasAuthority((string) $task->authority?->name);
+        abort_unless($isManager || $isAssignee || $user->hasAuthority((string) $task->authority?->name), 403);
 
+        return Inertia::render('staff/tasks/Show', [
+            'task' => $task,
+            'isManager' => $isManager,
+            'isAssignee' => $isAssignee,
+            'canAccept' => $canAccept,
+        ]);
+    }
 
-        $user = auth()->user();
+    public function edit(int $task_id): Response
+    {
+        return Inertia::render('staff/tasks/Form', ['task' => Task::findOrFail($task_id), 'report' => null] + $this->options());
+    }
 
-        // Lock edits if task is solved or dismissed and user is NOT a manager
-        if (in_array($task->status, [TaskStatus::Solved, TaskStatus::Dismissed])
-            && !$user->hasAuthority('manage_tasks')) {
-            return redirect()
-                ->back()
-                ->withErrors(['You are not allowed to edit a solved or dismissed task.']);
-        }
-
+    public function update(Request $request, int $task_id): RedirectResponse
+    {
         $validated = $request->validate([
-            'title' => ['nullable', 'string', 'max:255'],
-            'status' => ['required', new Enum(TaskStatus::class)],
-            'assignee_id' => ['nullable', 'exists:users,user_handle'],
-            'authority_id' => ['nullable', 'exists:authorities,id'],
-            'user_note' => ['nullable', 'string'],
-            'manager_note' => ['nullable', 'string'],
-            'admin_note' => ['nullable', 'string'],
+            'title' => 'nullable|string|max:255',
+            'status' => ['required', Rule::enum(TaskStatus::class)],
+            'type' => ['required', Rule::enum(ReportType::class)],
+            'assignee_id' => ['nullable', 'required_if:status,assigned', $this->adminRule()],
+            'authority_id' => 'required|exists:authorities,id',
+            'manager_note' => 'nullable|string',
         ]);
-        // Convert status to enum instance
-        $status = TaskStatus::from($validated['status']);
 
-        // If task is being reset to free , it should not have an assignee
-        if (in_array($status, [TaskStatus::Free])) {
+        // A free task has no assignee
+        if ($validated['status'] === TaskStatus::Free->value) {
             $validated['assignee_id'] = null;
         }
 
-        // Apply status back to the validated data
-        $validated['status'] = $status;
-        $task->update($validated);
+        Task::findOrFail($task_id)->update($validated);
 
-        return redirect()->route('staff.tasks.show', $task->id)
-            ->with('success', 'Task updated successfully.');
+        return to_route('staff.tasks.show', $task_id)->with('success', 'Task updated successfully.');
     }
 
-    public function updateStatus(Request $request,  $task_id,  $status)
+    /** Accept, decline or finish a task. Managers use the edit form instead. */
+    public function updateStatus(Request $request, int $task_id, TaskStatus $status): RedirectResponse
     {
-        $task = Task::findOrFail($task_id);
-        try {
-            $statusEnum = TaskStatus::from($status);
-        } catch (\ValueError $e) {
-            abort(400, 'Invalid status value: ' . $status);
-        }
-
+        $task = Task::with('authority')->findOrFail($task_id);
         $user = $request->user();
-        $authority_name = Authority::findOrFail($task->authority_id)->name;
-        // ✅ Role/Authority-based logic
-        if ($statusEnum === TaskStatus::Assigned) {
-            if ($task->assignee_id == null && $user->hasAuthority($authority_name)) {
-                $task->assignee_id = $user->user_handle;
-                $task->status = TaskStatus::Assigned;
-            } else {
-                dd([$user->hasAuthority($task->authority_id),$task->authority_id]);
-                abort(403, 'You cannot accept this task.: ');
-            }
-        } elseif ($statusEnum === TaskStatus::Refused) {
-            if ($task->assignee_id === $user->user_handle) {
-                $task->assignee_id = null;
-                $task->status = TaskStatus::Refused;
-            } else {
-                abort(403, 'Only the assignee can decline the task.');
-            }
-        } elseif ($statusEnum === TaskStatus::Solved) {
-            if ($task->assignee_id === $user->user_handle) {
-                $task->status = TaskStatus::Solved;
-            } else {
-                abort(403, 'Only the assignee can mark the task as solved.');
-            }
-        } elseif ($statusEnum === TaskStatus::Dismissed) {
-            if ($task->assignee_id === $user->user_handle) {
-                $task->status = TaskStatus::Dismissed;
-            } else {
-                abort(403, 'Only the assignee can dismiss the task.');
-            }
+
+        if ($status === TaskStatus::Assigned) {
+            abort_unless($task->assignee_id === null && $user->hasAuthority((string) $task->authority?->name), 403, 'You cannot accept this task.');
+            $task->assignee_id = $user->user_handle;
         } else {
-            abort(400, 'Unsupported status update.');
+            abort_if($status === TaskStatus::Free, 400, 'Unsupported status update.');
+            abort_unless($task->assignee_id === $user->user_handle, 403, 'Only the assignee can do this.');
+            if ($status === TaskStatus::Refused) {
+                $task->assignee_id = null;
+            }
         }
 
+        $task->status = $status;
         $task->save();
 
-        return redirect()->route('staff.tasks.show', $task->id)->with('success', 'Task status updated.');
+        return to_route('staff.home')->with('success', 'Task status updated.');
     }
-    
-    public function addAdminNote(Request $request, $task_id)
+
+    public function addAdminNote(Request $request, int $task_id): RedirectResponse
     {
         $task = Task::findOrFail($task_id);
-    
-        $request->validate([
-            'admin_note' => ['required', 'string'],
-        ]);
-    
-        $task->admin_note = $request->admin_note;
-        $task->save();
-    
-        return back()->with('success', 'Admin note added.');
-    }
-    
-    public function userTasks($user_handle)
-    {
-        $tasks = Task::where('user_id', $user_handle)->latest()->paginate(20);
-        return view('admins.staff.tasks.index', compact('tasks'));
+        abort_unless($task->assignee_id === $request->user()->user_handle, 403);
+
+        $task->update($request->validate(['admin_note' => 'required|string|max:5000']));
+
+        return back()->with('success', 'Admin note saved.');
     }
 
-    public function myTasks(Request $request)
+    public function destroy(int $task_id): RedirectResponse
     {
-        $user = $request->user();
-        $tasks = Task::where('assignee_id', $user->user_handle)->latest()->paginate(20);
-        return view('admins.staff.tasks.index', compact('tasks'));
+        Task::findOrFail($task_id)->delete();
+
+        return to_route('staff.tasks.index')->with('success', 'Task deleted successfully.');
     }
 
-    public function authorityTasks($auth_id)
+    private function page($query)
     {
-        $tasks = Task::where('authority_id', $auth_id)->latest()->paginate(20);
-        return view('admins.staff.tasks.index', compact('tasks'));
+        return $query->with(['assignee:user_handle,name', 'authority:id,name'])->latest('id')->paginate(10)->withQueryString();
     }
 
-    public function destroy($id)
+    private function options(): array
     {
-        $task = Task::findOrFail($id);
-        $task->delete();
-    
-        return redirect()->route('staff.tasks.index')
-            ->with('success', 'Task deleted successfully.');
+        return [
+            'statuses' => TaskStatus::casesEnumValues(),
+            'types' => ReportType::casesEnumValues(),
+            'authorities' => Authority::orderBy('name')->get(['id', 'name']),
+            'admins' => User::whereNotNull('role_id')->orderBy('name')->get(['user_handle', 'name']),
+        ];
     }
-    
 
+    private function adminRule()
+    {
+        return Rule::exists('users', 'user_handle')->whereNotNull('role_id');
+    }
 }

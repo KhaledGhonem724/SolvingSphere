@@ -6,10 +6,14 @@ use App\Http\Controllers\Controller;
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\Rule;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 
 use App\Models\Blog;
 use App\Models\Comment;
+use App\Models\User;
+
+use App\Notifications\SiteNotification;
 
 class CommentController extends Controller
 {
@@ -17,9 +21,12 @@ class CommentController extends Controller
 
     public function store(Request $request, Blog $blog)
     {
+        $user = $request->user();
+        abort_unless($blog->canBeReadBy($user), 404);
+
         $validated = $request->validate([
-            'content' => 'required|string|max:1000',
-            'parent_id' => 'nullable|exists:comments,id',
+            'content' => 'required|string|max:5000',
+            'parent_id' => ['nullable', Rule::exists('comments', 'id')->where('blog_id', $blog->id)],
         ]);
 
         $comment = $blog->comments()->create([
@@ -28,13 +35,21 @@ class CommentController extends Controller
             'parent_id' => $validated['parent_id'] ?? null,
         ]);
 
+        $this->notify($comment, $blog, $user);
+
         return back()->with('success', 'Comment added successfully');
     }
 
-    public function edit(Comment $comment)
+    /** Tells the person answered, and the blog's author when that is someone else. */
+    private function notify(Comment $comment, Blog $blog, User $author): void
     {
-        $this->authorize('update', $comment);
-        return view('comments.edit', compact('comment'));
+        $answered = $comment->parent?->user;
+
+        foreach (['reply' => $answered, 'comment' => $blog->owner] as $kind => $user) {
+            if ($user && ! $user->is($author) && ($kind === 'reply' || ! $user->is($answered))) {
+                $user->notify(new SiteNotification($kind, $blog->title, "/blogs/{$blog->id}", $author));
+            }
+        }
     }
 
     public function update(Request $request, Comment $comment)
@@ -42,7 +57,7 @@ class CommentController extends Controller
         $this->authorize('update', $comment);
 
         $request->validate([
-            'content' => 'required|string|max:2000',
+            'content' => 'required|string|max:5000',
         ]);
 
         $comment->update([

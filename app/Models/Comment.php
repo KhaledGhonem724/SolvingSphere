@@ -18,7 +18,10 @@ class Comment extends Model
         'commenter_id',
         'blog_id',
         'parent_id',
+        'is_accepted',
     ];
+
+    protected $casts = ['is_accepted' => 'boolean'];
 
     public function blog(): BelongsTo
     {
@@ -35,9 +38,10 @@ class Comment extends Model
         return $this->belongsTo(Comment::class, 'parent_id');
     }
 
+    /** Loads the whole thread: every reply brings its author and its own replies. */
     public function replies(): HasMany
     {
-        return $this->hasMany(Comment::class, 'parent_id');
+        return $this->hasMany(Comment::class, 'parent_id')->with(['user:user_handle,name', 'replies'])->oldest();
     }
 
     public function reports(): MorphMany

@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\Conversation;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
@@ -45,11 +46,25 @@ class HandleInertiaRequests extends Middleware
             'quote' => ['message' => trim($message), 'author' => trim($author)],
             'auth' => [
                 'user' => $request->user(),
+                'authorities' => fn () => $request->user()?->authorityNames() ?? [],
             ],
-            'ziggy' => fn (): array => [
+            'unreadNotifications' => fn () => $request->user()?->unreadNotifications()->count() ?? 0,
+            'unreadChats' => fn () => $request->user() ? Conversation::unreadCount($request->user()) : 0,
+            // Where open pages listen for new messages, or null when the live server is not set up
+            'live' => $request->user() && config('broadcasting.default') === 'reverb' ? [
+                'key' => config('broadcasting.connections.reverb.key'),
+                ...config('broadcasting.connections.reverb.public'),
+            ] : null,
+            'flash' => fn () => [
+                'success' => $request->session()->get('success'),
+                'warning' => $request->session()->get('warning'),
+                'error' => $request->session()->get('error'),
+            ],
+            // The browser has the routes from the first page, and they are 20 KB
+            ...($request->inertia() ? [] : ['ziggy' => fn (): array => [
                 ...(new Ziggy)->toArray(),
                 'location' => $request->url(),
-            ],
+            ]]),
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
         ];
     }

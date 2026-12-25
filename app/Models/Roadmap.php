@@ -18,6 +18,6 @@ class Roadmap extends Model
         return $this->belongsToMany(Topic::class, 'roadmap_topic', 'roadmap_id', 'topic_id')
             ->withPivot('order')
             ->withTimestamps()
-            ->orderBy('pivot_order');
+            ->orderBy('roadmap_topic.order');
     }
 }

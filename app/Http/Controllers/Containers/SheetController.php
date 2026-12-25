@@ -14,6 +14,10 @@ use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 class SheetController extends Controller
 {
     use AuthorizesRequests;
+
+    /** The page lists titles only, so statements are not loaded. */
+    private const PROBLEM_COLUMNS = 'problems:id,problem_handle,title';
+
     public function index()
     {
         
@@ -74,9 +78,13 @@ class SheetController extends Controller
             'sheet_id' => 'required|exists:sheets,id',
             'problem_handles' => 'required|array',
             'problem_handles.*' => 'required|string|exists:problems,problem_handle',
+        ], [
+            'problem_handles.*.required' => 'Choose a problem.',
+            'problem_handles.*.exists' => 'There is no problem with this handle. Type a part of its title and choose it from the list.',
         ]);
 
         $sheet = Sheet::findOrFail($validated['sheet_id']);
+        abort_unless($sheet->owner_id === auth()->user()->user_handle, 403);
 
         // جيب المشاكل الموجودة فعليًا
         $existingProblemIds = $sheet->problems()->pluck('problems.id')->toArray();
@@ -100,20 +108,22 @@ class SheetController extends Controller
         }
 
         return redirect()->route('sheet.show', $sheet->id)->with([
-            'success' => !empty($newProblems) ? 'تمت إضافة المشاكل الجديدة بنجاح.' : null,
-            'warning' => !empty($alreadyInSheet) ? 'بعض المشاكل كانت موجودة بالفعل: ' . implode(', ', $alreadyInSheet) : null,
+            'success' => !empty($newProblems) ? 'Problems added.' : null,
+            'warning' => !empty($alreadyInSheet) ? 'Some of these problems were already in the list.' : null,
         ]);
     }
 
 
     public function post(Request $request, Sheet $sheet)
     {
+        abort_unless($sheet->visibility === 'public' || $sheet->owner_id === auth()->user()->user_handle, 403);
+
         return $sheet->load('problems');
     }
 
     public function show($id)
     {
-        $sheet = Sheet::with('problems')->findOrFail($id);
+        $sheet = Sheet::with(self::PROBLEM_COLUMNS)->findOrFail($id);
 
         if ($sheet->visibility === 'public' || $sheet->owner_id === auth()->user()->user_handle) {
             return Inertia::render('Containers/SheetShow', ['sheet' => $sheet]);
@@ -139,7 +149,7 @@ class SheetController extends Controller
 
     public function shared($token)
     {
-        $sheet = Sheet::where('share_token', $token)->with('problems')->firstOrFail();
+        $sheet = Sheet::where('share_token', $token)->with(self::PROBLEM_COLUMNS)->firstOrFail();
 
         return Inertia::render('Containers/SheetShow', ['sheet' => $sheet]);
     }

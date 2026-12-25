@@ -13,6 +13,9 @@ use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 
 class TopicController extends Controller
 {
+    /** The page lists titles only, so statements are not loaded. */
+    private const PROBLEM_COLUMNS = 'problems:id,problem_handle,title';
+
     public function index()
     {
         $authHandle = auth()->user()->user_handle;
@@ -56,7 +59,7 @@ class TopicController extends Controller
 
     public function show($id)
     {
-        $topic = Topic::with(['problems'])->findOrFail($id);
+        $topic = Topic::with(self::PROBLEM_COLUMNS)->findOrFail($id);
 
         if ($topic->visibility === 'public' || $topic->owner_id === auth()->user()->user_handle) {
             return Inertia::render('Containers/TopicShow', ['topic' => $topic]);
@@ -82,10 +85,15 @@ class TopicController extends Controller
             'topic_id' => 'required|exists:topics,id',
             'problems' => 'required|array',
             'problems.*.handle' => 'required|string|exists:problems,problem_handle',
-            'problems.*.external_link' => 'nullable|string|url',
+            'problems.*.external_link' => 'nullable|string|url:http,https|max:2048',
+        ], [
+            'problems.*.handle.required' => 'Choose a problem.',
+            'problems.*.handle.exists' => 'There is no problem with this handle. Type a part of its title and choose it from the list.',
+            'problems.*.external_link.url' => 'Write the full link, starting with https://',
         ]);
 
         $topic = Topic::findOrFail($validated['topic_id']);
+        abort_unless($topic->owner_id === auth()->user()->user_handle, 403);
 
         $existingProblemIds = $topic->problems()->pluck('problems.id')->toArray();
 
@@ -111,26 +119,8 @@ class TopicController extends Controller
         }
 
         return redirect()->route('topics.show', $topic->id)->with([
-            'success' => !empty($newProblems) ? 'تمت إضافة المشاكل الجديدة بنجاح.' : null,
-            'warning' => !empty($alreadyInTopic) ? 'بعض المشاكل كانت موجودة بالفعل: ' . implode(', ', $alreadyInTopic) : null,
-        ]);
-    }
-
-
-
-    public function addProblemView(Topic $topic)
-    {
-        // Only the topic owner can view the add problem form
-        if ($topic->owner_id !== auth()->user()->user_handle) {
-            abort(403);
-        }
-
-        // You can filter or paginate this list if the problem count gets large
-        $problems = Problem::all();
-
-        return Inertia::render('Containers/AddTopicProblem', [
-            'topic' => $topic,
-            'problems' => $problems,
+            'success' => !empty($newProblems) ? 'Problems added.' : null,
+            'warning' => !empty($alreadyInTopic) ? 'Some of these problems were already in the list.' : null,
         ]);
     }
 
@@ -138,6 +128,8 @@ class TopicController extends Controller
 
     public function post(Request $request, Topic $topic)
     {
+        abort_unless($topic->visibility === 'public' || $topic->owner_id === auth()->user()->user_handle, 403);
+
         return $topic->load('problems');
     }
 
@@ -158,7 +150,7 @@ class TopicController extends Controller
 
     public function shared($token)
     {
-        $topic = Topic::where('share_token', $token)->with('problems')->firstOrFail();
+        $topic = Topic::where('share_token', $token)->with(self::PROBLEM_COLUMNS)->firstOrFail();
 
         return Inertia::render('Containers/TopicShow', ['topic' => $topic]);
     }

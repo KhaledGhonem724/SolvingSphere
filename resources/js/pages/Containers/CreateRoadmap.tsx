@@ -1,8 +1,10 @@
 import { Head, useForm } from '@inertiajs/react';
 import AppLayout from '@/layouts/app-layout';
+import InputError from '@/components/input-error';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { t } from '@/lib/i18n';
 
 export default function CreateRoadmap() {
   const { data, setData, post, processing, errors } = useForm({
@@ -17,35 +19,40 @@ export default function CreateRoadmap() {
   };
 
   return (
-    <AppLayout breadcrumbs={[{ title: 'Create Roadmap', href: '/roadmaps/create' }]}>
-      <Head title="Create Roadmap" />
+    <AppLayout breadcrumbs={[{ title: t('Create Roadmap'), href: '/roadmaps/create' }]}>
+      <Head title={t('Create Roadmap')} />
       <form onSubmit={handleSubmit} className="p-4 space-y-4">
         <Card>
           <CardHeader>
-            <CardTitle>Create New Roadmap</CardTitle>
+            <CardTitle><h1>{t('Create New Roadmap')}</h1></CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
             <Input
-              placeholder="Title"
+              aria-label={t('Title')}
+              placeholder={t('Title')}
               value={data.title}
               onChange={e => setData('title', e.target.value)}
             />
+            <InputError message={errors.title} />
             <Input
-              placeholder="Description"
+              aria-label={t('Description')}
+              placeholder={t('Description')}
               value={data.description}
               onChange={e => setData('description', e.target.value)}
             />
+            <InputError message={errors.description} />
             <select
+              aria-label={t('Visibility')}
               value={data.visibility}
               onChange={e => setData('visibility', e.target.value)}
-              className="w-full rounded-md border border-black bg-white text-black dark:bg-black dark:text-white dark:border-white p-2 focus:outline-none"
+              className="w-full rounded-md border border-black bg-white text-black dark:bg-black dark:text-white dark:border-white p-2"
             >
-              <option value="public">Public</option>
-              <option value="private">Private</option>
+              <option value="public">{t('Public')}</option>
+              <option value="private">{t('Private')}</option>
             </select>
 
             <Button type="submit" disabled={processing} className="mt-4">
-              Create Roadmap
+              {t('Create Roadmap')}
             </Button>
           </CardContent>
         </Card>

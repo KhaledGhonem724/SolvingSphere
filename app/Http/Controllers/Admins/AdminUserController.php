@@ -1,96 +1,88 @@
 <?php
-namespace App\Http\Controllers\Admins;
-use App\Http\Controllers\Controller;
 
-use App\Models\User;
+namespace App\Http\Controllers\Admins;
+
+use App\Http\Controllers\Controller;
 use App\Models\Role;
+use App\Models\User;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Str;
+use Inertia\Inertia;
+use Inertia\Response;
 
 class AdminUserController extends Controller
 {
-    public function index()
+    public function index(): Response
     {
-        $admins = User::with('role')
-            ->whereHas('role', fn($q) => $q->where('name', '!=', 'user'))
-            ->get();
-
-        return view('admins.staff.admins.index', compact('admins'));
+        return Inertia::render('staff/admins/Index', [
+            'admins' => User::with('role')->whereNotNull('role_id')->orderBy('name')->get()->map(fn (User $user) => $this->row($user)),
+        ]);
     }
 
-    public function create()
+    public function create(): Response
     {
-        $adminRoles = Role::where('name', '!=', 'user')->get(); // Exclude regular users
-        return view('admins.staff.admins.create', compact('adminRoles'));
+        return Inertia::render('staff/admins/Create', ['roles' => $this->roles()]);
     }
 
-    public function store(Request $request)
+    public function store(Request $request): RedirectResponse
     {
         $validated = $request->validate([
-            'user_handle' => 'required|string|unique:users,user_handle',
+            'user_handle' => ['required', 'string', 'max:255', 'regex:/^[a-z0-9-]+$/', 'unique:users,user_handle'],
             'name' => 'required|string|max:255',
-            'email' => 'required|email|unique:users,email',
+            'email' => 'required|email|max:255|unique:users,email',
             'role_id' => 'required|exists:roles,id',
             'password' => 'required|string|min:8|confirmed',
         ]);
 
-        User::create([
-            'user_handle' => $validated['user_handle'],
-            'name' => $validated['name'],
-            'email' => $validated['email'],
-            'password' => $validated['password'], // auto-hashed by model
-            'role_id' => $validated['role_id'],
-            'status' => 'active',
-        ]);
+        User::create($validated + ['status' => 'admin']);
 
-        return redirect()->route('staff.admins.index')->with('success', 'Admin created successfully.');
+        return to_route('staff.admins.index')->with('success', 'Admin created successfully.');
     }
 
-    public function destroy(User $user)
+    /** Takes the role away. The account and everything it wrote stay. */
+    public function destroy(Request $request, User $user): RedirectResponse
     {
-        $user->delete(); // or just set role_id to null if you don't want to delete
-        return redirect()->route('staff.admins.index')->with('success', 'Admin removed.');
-    }
-
-    public function promoteList(Request $request)
-    {
-        $query = User::with('role')
-            ->where(function ($q) {
-                $q->whereNull('role_id')
-                ->orWhereHas('role', fn($r) => $r->where('name', 'user'));
-            });
-
-        if ($request->filled('user_handle')) {
-            $query->where('user_handle', 'like', '%' . $request->user_handle . '%');
+        if ($user->is($request->user())) {
+            return back()->with('error', 'You cannot remove your own admin role.');
         }
 
-        if ($request->filled('name')) {
-            $query->where('name', 'like', '%' . $request->name . '%');
-        }
+        $user->update(['role_id' => null, 'status' => 'user']);
 
-        $users = $query->paginate(10)->withQueryString(); // ← this preserves search filters
-
-        $adminRoles = Role::where('name', '!=', 'user')->get();
-
-        return view('admins.staff.admins.promote', compact('users', 'adminRoles'));
+        return to_route('staff.admins.index')->with('success', 'Admin role removed. The account is a regular user again.');
     }
 
-
-
-    public function promote(Request $request, User $user)
+    public function promoteList(Request $request): Response
     {
-        $request->validate([
-            'role_id' => 'required|exists:roles,id',
-        ]);
+        $search = trim((string) $request->query('search'));
 
-        $user->update([
-            'role_id' => $request->role_id,
-            'status' => 'admin', //  promote user to admin status
-        ]);
+        $users = User::whereNull('role_id')
+            ->when($search !== '', fn ($query) => $query->where(fn ($q) => $q
+                ->where('user_handle', 'like', "%{$search}%")->orWhere('name', 'like', "%{$search}%")))
+            ->orderBy('name')
+            ->paginate(10)
+            ->withQueryString()
+            ->through(fn (User $user) => $this->row($user));
 
-        return redirect()
-            ->route('staff.admins.index')
-            ->with('success', "User '{$user->user_handle}' promoted successfully.");
+        return Inertia::render('staff/admins/Promote', ['users' => $users, 'roles' => $this->roles(), 'search' => $search]);
     }
 
+    public function promote(Request $request, User $user): RedirectResponse
+    {
+        $data = $request->validate(['role_id' => 'required|exists:roles,id']);
+        abort_if($user->is($request->user()), 403);
+
+        $user->update($data + ['status' => 'admin']);
+
+        return to_route('staff.admins.index')->with('success', 'The user is an admin now.');
+    }
+
+    private function roles()
+    {
+        return Role::orderBy('name')->get(['id', 'name']);
+    }
+
+    private function row(User $user): array
+    {
+        return $user->only(['user_handle', 'name', 'email']) + ['role' => $user->role?->name];
+    }
 }

@@ -8,6 +8,7 @@ import { Separator } from '@/components/ui/separator';
 import { AlertCircle, CheckCircle, Loader2, RefreshCw, X, Code, Trophy, Target, BarChart } from 'lucide-react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import axios from 'axios';
+import { formatDateTime, t } from '@/lib/i18n';
 
 interface HackerEarthData {
     username: string;
@@ -101,7 +102,7 @@ export default function HackerEarthConnection({ initialData, onUpdate }: HackerE
     const handleConnect = async (e: React.FormEvent) => {
         e.preventDefault();
         if (!formData.username || !formData.password) {
-            setError('Please fill in all fields');
+            setError(t('Please fill in all fields'));
             return;
         }
 
@@ -119,7 +120,7 @@ export default function HackerEarthConnection({ initialData, onUpdate }: HackerE
                 setFormData({ username: '', password: '' });
             }
         } catch (err: any) {
-            const errorMessage = err.response?.data?.message || 'Failed to connect to HackerEarth';
+            const errorMessage = err.response?.data?.message || t('Failed to connect to HackerEarth');
             setError(errorMessage);
         } finally {
             setIsLoading(false);
@@ -128,7 +129,7 @@ export default function HackerEarthConnection({ initialData, onUpdate }: HackerE
 
     const handleRefresh = async () => {
         if (!formData.password) {
-            setError('Please enter your password to refresh data');
+            setError(t('Please enter your password to refresh data'));
             return;
         }
 
@@ -146,7 +147,7 @@ export default function HackerEarthConnection({ initialData, onUpdate }: HackerE
             }
             /* eslint-disable */
         } catch (err: any) {
-            const errorMessage = err.response?.data?.message || 'Failed to refresh HackerEarth data';
+            const errorMessage = err.response?.data?.message || t('Failed to refresh HackerEarth data');
             setError(errorMessage);
         } finally {
             setIsRefreshing(false);
@@ -165,7 +166,7 @@ export default function HackerEarthConnection({ initialData, onUpdate }: HackerE
                 setFormData({ username: '', password: '' });
             }
         } catch (err: any) {
-            const errorMessage = err.response?.data?.message || 'Failed to disconnect HackerEarth account';
+            const errorMessage = err.response?.data?.message || t('Failed to disconnect HackerEarth account');
             setError(errorMessage);
         } finally {
             setIsLoading(false);
@@ -173,13 +174,7 @@ export default function HackerEarthConnection({ initialData, onUpdate }: HackerE
     };
 
     const formatDate = (dateString: string) => {
-        return new Date(dateString).toLocaleDateString('en-US', {
-            year: 'numeric',
-            month: 'short',
-            day: 'numeric',
-            hour: '2-digit',
-            minute: '2-digit',
-        });
+        return formatDateTime(dateString);
     };
 
     return (
@@ -187,10 +182,10 @@ export default function HackerEarthConnection({ initialData, onUpdate }: HackerE
             <CardHeader>
                 <CardTitle className="flex items-center space-x-2">
                     <Code className="h-5 w-5 text-orange-500" />
-                    <span>HackerEarth Integration</span>
+                    <span>{t('HackerEarth Integration')}</span>
                 </CardTitle>
                 <CardDescription>
-                    Connect your HackerEarth account to display your coding achievements
+                    {t('Connect your HackerEarth account to display your coding achievements')}
                 </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
@@ -215,8 +210,8 @@ export default function HackerEarthConnection({ initialData, onUpdate }: HackerE
                         <div className="flex items-center justify-between">
                             <div className="flex items-center space-x-2">
                                 <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200">
-                                    <CheckCircle className="h-3 w-3 mr-1" />
-                                    Connected
+                                    <CheckCircle className="h-3 w-3 me-1" />
+                                    {t('Connected')}
                                 </Badge>
                                 <span className="font-medium">{hackerEarthData.username}</span>
                             </div>
@@ -227,8 +222,8 @@ export default function HackerEarthConnection({ initialData, onUpdate }: HackerE
                                 disabled={isLoading}
                                 className="text-red-600 hover:text-red-700 hover:bg-red-50"
                             >
-                                <X className="h-4 w-4 mr-1" />
-                                Disconnect
+                                <X className="h-4 w-4 me-1" />
+                                {t('Disconnect')}
                             </Button>
                         </div>
 
@@ -239,7 +234,7 @@ export default function HackerEarthConnection({ initialData, onUpdate }: HackerE
                             <div className="flex flex-col space-y-2 rounded-lg border p-4">
                                 <div className="flex items-center space-x-2">
                                     <Trophy className="h-5 w-5 text-yellow-500" />
-                                    <span className="text-sm font-medium">Points</span>
+                                    <span className="text-sm font-medium">{t('Points')}</span>
                                 </div>
                                 <span className="text-2xl font-bold">{hackerEarthData.points?.toLocaleString() || 0}</span>
                             </div>
@@ -247,7 +242,7 @@ export default function HackerEarthConnection({ initialData, onUpdate }: HackerE
                             <div className="flex flex-col space-y-2 rounded-lg border p-4">
                                 <div className="flex items-center space-x-2">
                                     <BarChart className="h-5 w-5 text-blue-500" />
-                                    <span className="text-sm font-medium">Contest Rating</span>
+                                    <span className="text-sm font-medium">{t('Contest Rating')}</span>
                                 </div>
                                 <span className="text-2xl font-bold">{hackerEarthData.contest_rating || 0}</span>
                             </div>
@@ -255,7 +250,7 @@ export default function HackerEarthConnection({ initialData, onUpdate }: HackerE
                             <div className="flex flex-col space-y-2 rounded-lg border p-4">
                                 <div className="flex items-center space-x-2">
                                     <Target className="h-5 w-5 text-green-500" />
-                                    <span className="text-sm font-medium">Problems Solved</span>
+                                    <span className="text-sm font-medium">{t('Problems Solved')}</span>
                                 </div>
                                 <span className="text-2xl font-bold">{hackerEarthData.problems_solved || 0}</span>
                             </div>
@@ -263,7 +258,7 @@ export default function HackerEarthConnection({ initialData, onUpdate }: HackerE
                             <div className="flex flex-col space-y-2 rounded-lg border p-4">
                                 <div className="flex items-center space-x-2">
                                     <Code className="h-5 w-5 text-purple-500" />
-                                    <span className="text-sm font-medium">Solutions Submitted</span>
+                                    <span className="text-sm font-medium">{t('Solutions Submitted')}</span>
                                 </div>
                                 <span className="text-2xl font-bold">{hackerEarthData.solutions_submitted || 0}</span>
                             </div>
@@ -271,12 +266,12 @@ export default function HackerEarthConnection({ initialData, onUpdate }: HackerE
 
                         {/* Refresh Section */}
                         <div className="space-y-3 pt-4 border-t">
-                            <Label htmlFor="refresh-password">Enter password to refresh data:</Label>
+                            <Label htmlFor="refresh-password">{t('Enter password to refresh data:')}</Label>
                             <div className="flex space-x-2">
                                 <Input
                                     id="refresh-password"
                                     type="password"
-                                    placeholder="HackerEarth password"
+                                    placeholder={t('HackerEarth password')}
                                     value={formData.password}
                                     onChange={(e) => setFormData({ ...formData, password: e.target.value })}
                                 />
@@ -286,11 +281,11 @@ export default function HackerEarthConnection({ initialData, onUpdate }: HackerE
                                     size="sm"
                                 >
                                     {isRefreshing ? (
-                                        <Loader2 className="h-4 w-4 animate-spin mr-1" />
+                                        <Loader2 className="h-4 w-4 animate-spin me-1" />
                                     ) : (
-                                        <RefreshCw className="h-4 w-4 mr-1" />
+                                        <RefreshCw className="h-4 w-4 me-1" />
                                     )}
-                                    Refresh
+                                    {t('Refresh')}
                                 </Button>
                             </div>
                         </div>
@@ -298,7 +293,7 @@ export default function HackerEarthConnection({ initialData, onUpdate }: HackerE
                         {/* Last Updated */}
                         {hackerEarthData.updated_at && (
                             <p className="text-xs text-muted-foreground text-center">
-                                Last updated: {formatDate(hackerEarthData.updated_at)}
+                                {t('Last updated:')} {formatDate(hackerEarthData.updated_at)}
                             </p>
                         )}
                     </div>
@@ -306,11 +301,11 @@ export default function HackerEarthConnection({ initialData, onUpdate }: HackerE
                     /* Disconnected State - Connection Form */
                     <form onSubmit={handleConnect} className="space-y-4">
                         <div className="space-y-2">
-                            <Label htmlFor="username">HackerEarth Username</Label>
+                            <Label htmlFor="username">{t('HackerEarth Username')}</Label>
                             <Input
                                 id="username"
                                 type="text"
-                                placeholder="Enter your HackerEarth username"
+                                placeholder={t('Enter your HackerEarth username')}
                                 value={formData.username}
                                 onChange={(e) => setFormData({ ...formData, username: e.target.value })}
                                 disabled={isLoading}
@@ -318,11 +313,11 @@ export default function HackerEarthConnection({ initialData, onUpdate }: HackerE
                         </div>
 
                         <div className="space-y-2">
-                            <Label htmlFor="password">HackerEarth Password</Label>
+                            <Label htmlFor="password">{t('HackerEarth Password')}</Label>
                             <Input
                                 id="password"
                                 type="password"
-                                placeholder="Enter your HackerEarth password"
+                                placeholder={t('Enter your HackerEarth password')}
                                 value={formData.password}
                                 onChange={(e) => setFormData({ ...formData, password: e.target.value })}
                                 disabled={isLoading}
@@ -332,16 +327,16 @@ export default function HackerEarthConnection({ initialData, onUpdate }: HackerE
                         <Button type="submit" disabled={isLoading} className="w-full">
                             {isLoading ? (
                                 <>
-                                    <Loader2 className="h-4 w-4 animate-spin mr-2" />
-                                    Connecting...
+                                    <Loader2 className="h-4 w-4 animate-spin me-2" />
+                                    {t('Connecting...')}
                                 </>
                             ) : (
-                                'Connect Account'
+                                t('Connect Account')
                             )}
                         </Button>
 
                         <p className="text-xs text-muted-foreground">
-                            Your credentials are only used to authenticate with HackerEarth and are not stored.
+                            {t('Your credentials are only used to authenticate with HackerEarth and are not stored.')}
                         </p>
                     </form>
                 )}

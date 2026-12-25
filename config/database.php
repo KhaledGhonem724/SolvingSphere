@@ -37,9 +37,11 @@ return [
             'database' => env('DB_DATABASE', database_path('database.sqlite')),
             'prefix' => '',
             'foreign_key_constraints' => env('DB_FOREIGN_KEYS', true),
-            'busy_timeout' => null,
-            'journal_mode' => null,
-            'synchronous' => null,
+            'busy_timeout' => 5000,
+            // Every page writes its session. Without these, each write waits for the disk, up to 0.2 s on a hard disk.
+            // The newest rows can be in "database.sqlite-wal", so copy the database with "VACUUM INTO", not file by file.
+            'journal_mode' => 'wal',
+            'synchronous' => 'normal',
         ],
 
         'mysql' => [
@@ -56,6 +58,8 @@ return [
             'prefix' => '',
             'prefix_indexes' => true,
             'strict' => true,
+            // The app sends its own local times. In the zone of the server, an hour that its clock skips would be refused.
+            'timezone' => '+00:00',
             'engine' => null,
             'options' => extension_loaded('pdo_mysql') ? array_filter([
                 PDO::MYSQL_ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA'),
@@ -76,6 +80,8 @@ return [
             'prefix' => '',
             'prefix_indexes' => true,
             'strict' => true,
+            // The app sends its own local times. In the zone of the server, an hour that its clock skips would be refused.
+            'timezone' => '+00:00',
             'engine' => null,
             'options' => extension_loaded('pdo_mysql') ? array_filter([
                 PDO::MYSQL_ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA'),
@@ -113,6 +119,9 @@ return [
         ],
 
     ],
+
+    // For "php artisan app:backup" on MySQL: the full path when the program is not in PATH
+    'mysqldump' => env('MYSQLDUMP', 'mysqldump'),
 
     /*
     |--------------------------------------------------------------------------

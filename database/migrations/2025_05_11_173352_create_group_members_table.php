@@ -11,7 +11,8 @@ return new class extends Migration {
             $table->id();
             $table->enum('role', ['admin', 'member'])->default('member');
             $table->string('user_id');
-            $table->unsignedBigInteger('group_id');
+            // An index of its own, so that MySQL lets a later migration drop its unique index again
+            $table->unsignedBigInteger('group_id')->index();
             $table->timestamps();
 
             $table->foreign('user_id')

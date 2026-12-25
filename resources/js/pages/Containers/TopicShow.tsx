@@ -1,14 +1,16 @@
 import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import AppLayout from '@/layouts/app-layout';
+import { type Topic } from '@/types';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { t } from '@/lib/i18n';
 
-export default function TopicShow({ topic }: { topic: any }) {
+export default function TopicShow({ topic }: { topic: Topic }) {
   const { delete: destroy } = useForm();
   const user = usePage().props.auth?.user;
 
   const handleDeleteProblem = (problemHandle: string) => {
-  if (confirm('Are you sure you want to remove this problem from the topic?')) {
+  if (confirm(t('Are you sure you want to remove this problem from the topic?'))) {
     destroy(route('topics.remove_problem', {
       topic: topic.id,
       problemHandle,
@@ -20,7 +22,7 @@ export default function TopicShow({ topic }: { topic: any }) {
 
 
   const handleDeleteTopic = () => {
-    if (confirm('Are you sure you want to delete this entire topic?')) {
+    if (confirm(t('Are you sure you want to delete this entire topic?'))) {
       destroy(route('topics.destroy', topic.id));
     }
   };
@@ -30,8 +32,8 @@ export default function TopicShow({ topic }: { topic: any }) {
   return (
     <AppLayout
       breadcrumbs={[
-        { title: 'Topics', href: '/topics' },
-        { title: topic.title },
+        { title: t('Topics'), href: '/topics' },
+        { title: topic.title, href: `/topics/${topic.id}` },
       ]}
     >
       <Head title={topic.title} />
@@ -42,20 +44,20 @@ export default function TopicShow({ topic }: { topic: any }) {
           {isOwner && (
             <div className="flex gap-2">
               <Link href={route('topics.add_problem_view', { topic: topic.id })}>
-                <Button>Edit Problems</Button>
+                <Button>{t('Edit Problems')}</Button>
               </Link>
               <Button variant="destructive" onClick={handleDeleteTopic}>
-                Delete Topic
+                {t('Delete Topic')}
               </Button>
             </div>
           )}
         </div>
 
-        <p className="text-gray-600">{topic.description}</p>
+        <p className="text-muted-foreground">{topic.description}</p>
 
         {topic.visibility === 'private' && topic.share_token && (
-          <div className="text-sm text-gray-500">
-            Private Link:{' '}
+          <div className="text-sm text-muted-foreground">
+            {t('Private Link:')}{' '}
             <span className="break-all">
               {`${window.location.origin}/topics/shared/${topic.share_token}`}
             </span>
@@ -64,12 +66,12 @@ export default function TopicShow({ topic }: { topic: any }) {
 
         <Card>
           <CardHeader>
-            <CardTitle>Problems</CardTitle>
+            <CardTitle>{t('Problems')}</CardTitle>
           </CardHeader>
           <CardContent>
             {topic.problems.length > 0 ? (
               <ul className="space-y-2">
-                {topic.problems.map((problem: any, index: number) => (
+                {topic.problems.map((problem, index) => (
                   <li
                     key={index}
                     className="border p-3 rounded : transition space-y-1"
@@ -88,7 +90,7 @@ export default function TopicShow({ topic }: { topic: any }) {
                           size="sm"
                           onClick={() => handleDeleteProblem(problem.problem_handle)}
                         >
-                          Remove
+                          {t('Remove')}
                         </Button>
                       )}
                     </div>
@@ -98,7 +100,7 @@ export default function TopicShow({ topic }: { topic: any }) {
                         href={problem.pivot.external_link}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="text-sm text-gray-500 hover:underline break-all block"
+                        className="text-sm text-muted-foreground hover:underline break-all block"
                       >
                         {problem.pivot.external_link}
                       </a>
@@ -107,7 +109,7 @@ export default function TopicShow({ topic }: { topic: any }) {
                 ))}
               </ul>
             ) : (
-              <p className="text-gray-500">No problems added yet.</p>
+              <p className="text-muted-foreground">{t('No problems added yet.')}</p>
             )}
           </CardContent>
         </Card>

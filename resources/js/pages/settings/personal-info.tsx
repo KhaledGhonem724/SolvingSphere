@@ -10,10 +10,11 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import AppLayout from '@/layouts/app-layout';
 import SettingsLayout from '@/layouts/settings/layout';
+import { t } from '@/lib/i18n';
 
 const breadcrumbs: BreadcrumbItem[] = [
     {
-        title: 'Personal info settings',
+        title: t('Personal info settings'),
         href: '/settings/personal-info',
     },
 ];
@@ -53,15 +54,15 @@ export default function PersonalInfo({ socialLinks }: PersonalInfoProps) {
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
-            <Head title="Personal Info Settings" />
+            <Head title={t('Personal Info Settings')} />
 
             <SettingsLayout>
                 <div className="space-y-6">
-                    <HeadingSmall title="Personal Information" description="Update your name and social media profiles" />
+                    <HeadingSmall title={t('Personal Information')} description={t('Update your name and social media profiles')} />
 
                     <form onSubmit={submit} className="space-y-6">
                         <div className="grid gap-2">
-                            <Label htmlFor="name">Name</Label>
+                            <Label htmlFor="name">{t('Name')}</Label>
                             <Input
                                 id="name"
                                 className="mt-1 block w-full"
@@ -69,49 +70,49 @@ export default function PersonalInfo({ socialLinks }: PersonalInfoProps) {
                                 onChange={(e) => setData('name', e.target.value)}
                                 required
                                 autoComplete="name"
-                                placeholder="Full name"
+                                placeholder={t('Full name')}
                             />
                             <InputError className="mt-2" message={errors.name} />
                         </div>
 
                         <div className="grid gap-2">
-                            <Label htmlFor="linkedin_url">LinkedIn Profile URL</Label>
+                            <Label htmlFor="linkedin_url">{t('LinkedIn Profile URL')}</Label>
                             <Input
                                 id="linkedin_url"
                                 className="mt-1 block w-full"
                                 value={data.linkedin_url}
                                 onChange={(e) => setData('linkedin_url', e.target.value)}
-                                placeholder="https://linkedin.com/in/your-profile"
+                                placeholder={t('https://linkedin.com/in/your-profile')}
                             />
                             <InputError className="mt-2" message={errors.linkedin_url} />
                         </div>
 
                         <div className="grid gap-2">
-                            <Label htmlFor="github_url">GitHub Profile URL</Label>
+                            <Label htmlFor="github_url">{t('GitHub Profile URL')}</Label>
                             <Input
                                 id="github_url"
                                 className="mt-1 block w-full"
                                 value={data.github_url}
                                 onChange={(e) => setData('github_url', e.target.value)}
-                                placeholder="https://github.com/your-username"
+                                placeholder={t('https://github.com/your-username')}
                             />
                             <InputError className="mt-2" message={errors.github_url} />
                         </div>
 
                         <div className="grid gap-2">
-                            <Label htmlFor="portfolio_url">Portfolio Website URL</Label>
+                            <Label htmlFor="portfolio_url">{t('Portfolio Website URL')}</Label>
                             <Input
                                 id="portfolio_url"
                                 className="mt-1 block w-full"
                                 value={data.portfolio_url}
                                 onChange={(e) => setData('portfolio_url', e.target.value)}
-                                placeholder="https://your-portfolio.com"
+                                placeholder={t('https://your-portfolio.com')}
                             />
                             <InputError className="mt-2" message={errors.portfolio_url} />
                         </div>
 
                         <div className="flex items-center gap-4">
-                            <Button disabled={processing}>Save</Button>
+                            <Button disabled={processing}>{t('Save')}</Button>
 
                             <Transition
                                 show={recentlySuccessful}
@@ -120,7 +121,7 @@ export default function PersonalInfo({ socialLinks }: PersonalInfoProps) {
                                 leave="transition ease-in-out"
                                 leaveTo="opacity-0"
                             >
-                                <p className="text-sm text-neutral-600">Saved</p>
+                                <p className="text-sm text-neutral-600">{t('Saved')}</p>
                             </Transition>
                         </div>
                     </form>

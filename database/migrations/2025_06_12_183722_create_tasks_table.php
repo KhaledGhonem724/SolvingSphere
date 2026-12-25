@@ -29,7 +29,7 @@ return new class extends Migration
 
             // message
             $table->text('user_note')->nullable();
-            $table->text('manager_note')->nullable();
+            $table->mediumText('manager_note')->nullable();
             $table->text('admin_note')->nullable();
 
             // the user handle of the assignee 

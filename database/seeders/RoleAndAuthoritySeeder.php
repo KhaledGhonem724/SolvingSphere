@@ -17,6 +17,8 @@ class RoleAndAuthoritySeeder extends Seeder
              'description' => 'Manage roles and authorities.'],
              ['name' => 'manage_announcements',
              'description' => 'create/edit announcements'],
+             ['name' => 'manage_badges',
+             'description' => 'Create badges and give them to users.'],
              ['name' => 'manage_tasks',
              'description' => 'convert Reports to tasks ,Assign tasks to other admins.'],
              ['name' => 'manage_statistics',
@@ -40,7 +42,7 @@ class RoleAndAuthoritySeeder extends Seeder
         // Roles
         $roles = [
             'Super Admin' => $authorities->keys()->all(), // all
-            'Manager' => ['manage_tasks','manage_announcements', 'basic_admin'],
+            'Manager' => ['manage_tasks','manage_announcements', 'manage_badges', 'basic_admin'],
             'Coach' => ['manage_problems', 'manage_containers', 'manage_users', 'basic_admin'],
             'Data Analyst' => ['manage_statistics', 'basic_admin'],
             'Inspector' => ['manage_groups', 'manage_blogs', 'manage_users', 'basic_admin'],

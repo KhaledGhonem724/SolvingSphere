@@ -56,7 +56,7 @@ class RoadmapController extends Controller
     public function shared($token)
     {
         $roadmap = Roadmap::where('share_token', $token)
-            ->with('topics')
+            ->with(['topics' => fn ($query) => $query->withCount('problems')])
             ->firstOrFail();
 
         return Inertia::render('Containers/RoadmapShow', ['roadmap' => $roadmap]);
@@ -64,7 +64,7 @@ class RoadmapController extends Controller
 
     public function show($id)
     {
-        $roadmap = Roadmap::with('topics')->findOrFail($id);
+        $roadmap = Roadmap::with(['topics' => fn ($query) => $query->withCount('problems')])->findOrFail($id);
 
         if ($roadmap->visibility === 'public' || $roadmap->owner_id === auth()->user()->user_handle) {
             return Inertia::render('Containers/RoadmapShow', ['roadmap' => $roadmap]);
@@ -89,13 +89,20 @@ class RoadmapController extends Controller
             'roadmap_id' => 'required|exists:roadmaps,id',
             'topics' => 'required|array|min:1',
             'topics.*.id' => 'required|integer|exists:topics,id',
-        ]);
+        ], ['topics.required' => 'Choose a topic.']);
 
         $roadmap = Roadmap::findOrFail($validated['roadmap_id']);
 
         if (!auth()->check() || $roadmap->owner_id !== auth()->user()->user_handle) {
             abort(403);
         }
+
+        // Another user's private topic must not be added: the page would reveal its share link
+        $hidden = Topic::whereIn('id', array_column($validated['topics'], 'id'))
+            ->where('visibility', 'private')
+            ->where('owner_id', '!=', auth()->user()->user_handle)
+            ->exists();
+        abort_if($hidden, 403);
 
         // Get already attached topic IDs
         $existingTopicIds = $roadmap->topics()->pluck('topics.id')->toArray();

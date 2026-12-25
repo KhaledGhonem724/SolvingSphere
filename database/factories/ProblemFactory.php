@@ -23,7 +23,8 @@ class ProblemFactory extends Factory
         return [
             'problem_handle'=> fake()->unique()->company(),// still
             'link'=> fake()->url(),
-            'website'=> fake()->company(),
+            // Only our own problems are judged here
+            'website'=> Problem::OWN_SITE,
             'title'=> fake()->catchPhrase(),
             'timelimit'=> 'timelimit : 2.00 sec',
             'memorylimit'=> 'memorylimit : 256 MB',

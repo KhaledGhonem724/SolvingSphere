@@ -1,10 +1,8 @@
- 
 <?php
 
 
 use App\Models\Sheet;
 use App\Models\Topic;
-use App\Models\Problem;
 use Inertia\Inertia;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Containers\SheetController;
@@ -20,11 +18,10 @@ Route::middleware('auth')->group(function () {
 
     // ✅ Add Problems to Sheet View
     Route::get('/sheet/{sheet}/add-problem', function (Sheet $sheet) {
-        $problems = Problem::all(); // ممكن تضيف فلترة أو paginate حسب الحاجة
+        abort_unless($sheet->owner_id === auth()->user()->user_handle, 403);
 
         return Inertia::render('Containers/AddProblem', [
             'sheet' => $sheet,
-            'problems' => $problems,
         ]);
     })->name('sheet.add_problem_view');
 
@@ -57,11 +54,10 @@ Route::middleware('auth')->group(function () {
     // 🔹 Add Problems View
     // Add Problems View
     Route::get('/topics/{topic}/add-problem', function (Topic $topic) {
-        $problems = Problem::all();
+        abort_unless($topic->owner_id === auth()->user()->user_handle, 403);
 
         return Inertia::render('Containers/AddTopicProblem', [
             'topic' => $topic,
-            'problems' => $problems,
         ]);
     })->name('topics.add_problem_view');
 

@@ -5,13 +5,22 @@ namespace App\Http\Controllers\Problems;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 
-use App\Services\ProblemScraperService;
+use App\Services\Sources\ProblemCatalog;
+use App\Services\Sources\StatementReader;
+use App\Support\HtmlSanitizer;
+use App\Support\Like;
+use App\Support\Markdown;
 
+use App\Models\LinkedAccount;
+use App\Models\ExternalProblem;
 use App\Models\Problem;
+use App\Models\ProblemReview;
 use App\Models\Tag;
 use App\Models\Submission;
+use App\Models\User;
 
 class ProblemController extends Controller
 {
@@ -20,15 +29,21 @@ class ProblemController extends Controller
         $problems = Problem::query();
 
         if ($request->filled('title')) {
-            $problems->where('title', 'like', '%' . $request->title . '%');
+            Like::any($problems, ['title', 'problem_handle'], $request->string('title'));
         }
 
         if ($request->has('website') && $request->website !== '') {
             $problems->where('website', $request->website);
         }
 
+        if (in_array($request->difficulty, Problem::DIFFICULTIES, true)) {
+            $problems->where('difficulty', $request->difficulty);
+        } elseif ($request->difficulty === 'unknown') {
+            $problems->whereNull('difficulty');
+        }
+
         if ($request->filled('tags')) {
-            $tags = $request->input('tags', []);
+            $tags = array_map('intval', (array) $request->input('tags'));
             $matchAll = $request->boolean('match_all_tags');
 
             if ($matchAll) {
@@ -44,175 +59,213 @@ class ProblemController extends Controller
             }
         }
 
+        if (in_array($request->type, Problem::TYPES, true)) {
+            $problems->where('type', $request->type);
+        }
+
         $allTags = Tag::orderBy('name')->get();
         $user = Auth::user();
 
-        // Paginate first, with tags relationship loaded
-        $problems = $problems->with('tags')->latest()->paginate(10)->withQueryString();
+        // Filter by the user's status in SQL, so pagination counts stay correct
+        if ($user && in_array($request->state, ['solved', 'attempted', 'todo'], true)) {
+            $mine = fn ($query) => $query->where('owner_id', $user->user_handle);
+            $succeeded = fn ($query) => $mine($query)->where('result', 'succeeded');
 
-        $userStatus = collect();
+            $elsewhere = fn ($query) => $query->where('user_id', $user->user_handle);
 
-        if ($user) {
-            // Map the best result per problem for this user
-            $userStatus = Submission::where('owner_id', $user->user_handle)
-                ->select('problem_id', 'result')
-                ->get()
-                ->groupBy('problem_id')
-                ->map(function ($subs) {
-                    $priority = ['solved' => 1, 'attempted' => 2, 'todo' => 3];
-                    return $subs->sortBy(function ($s) use ($priority) {
-                        return $priority[$s->result] ?? 99;
-                    })->first();
-                });
-
-            // If state filter is applied, filter the paginated problems collection
-            if ($request->filled('state') && $request->state !== 'All') {
-                $state = $request->state;
-                $problems->setCollection(
-                    $problems->getCollection()->filter(function ($problem) use ($userStatus, $state) {
-                        $status = $userStatus[$problem->problem_handle]->result ?? 'todo';
-                        return $status === $state;
-                    })->values()
-                );
-            }
-
-            return Inertia::render('problems/Index', [
-                'title' => 'Problems',
-                'problems' => $problems,
-                'allTags' => $allTags,
-                'userSubmissions' => $userStatus,
-            ]);
+            match ($request->state) {
+                'solved' => $problems->where(fn ($either) => $either->whereHas('submissions', $succeeded)->orWhereHas('external.solves', $elsewhere)),
+                'attempted' => $problems->whereHas('submissions', $mine)->whereDoesntHave('submissions', $succeeded),
+                'todo' => $problems->whereDoesntHave('submissions', $mine)->whereDoesntHave('external.solves', $elsewhere),
+            };
         }
+
+        // The list does not show statements or test cases, so they are not loaded
+        $problems = $problems
+            ->select(['id', 'problem_handle', 'title', 'website', 'link', 'difficulty', 'type', 'created_at'])
+            // The text of these is on their own site, so the ones that are complete here come first
+            ->selectRaw("coalesce(statement, '') = '' as read_elsewhere")->withCasts(['read_elsewhere' => 'boolean'])
+            ->with('tags')->orderBy('read_elsewhere')->latest()->latest('id')->paginate(20)->withQueryString();
 
         return Inertia::render('problems/Index', [
-            'title' => 'Problems',
             'problems' => $problems,
             'allTags' => $allTags,
+            'websites' => Problem::distinct()->orderBy('website')->pluck('website'),
+            'filters' => [
+                'title' => $request->string('title'),
+                'website' => $request->string('website'),
+                'difficulty' => $request->string('difficulty'),
+                'state' => $request->string('state'),
+                'type' => $request->string('type'),
+                'tags' => array_map('intval', (array) $request->input('tags', [])),
+                'match_all_tags' => $request->boolean('match_all_tags'),
+            ],
+            'userSubmissions' => $user ? $this->statusByHandle($problems->getCollection(), $user->user_handle) : [],
         ]);
     }
 
-
-    public function create()
+    /**
+     * Best status of each problem for one user, keyed by problem handle.
+     * Problems without submissions are left out (the page shows them as "todo").
+     */
+    private function statusByHandle($problems, string $userHandle): array
     {
-        return Inertia::render('problems/Create');
+        $results = Submission::where('owner_id', $userHandle)
+            ->whereIn('problem_id', $problems->pluck('id'))
+            ->get(['problem_id', 'result'])
+            ->groupBy('problem_id');
+
+        $elsewhere = ExternalProblem::whereIn('problem_id', $problems->pluck('id'))
+            ->whereHas('solves', fn ($solves) => $solves->where('user_id', $userHandle))->pluck('problem_id')->flip();
+
+        return $problems
+            ->filter(fn ($problem) => $results->has($problem->id) || $elsewhere->has($problem->id))
+            ->mapWithKeys(fn ($problem) => [$problem->problem_handle => [
+                'result' => $elsewhere->has($problem->id) || $results[$problem->id]->contains('result', 'succeeded') ? 'solved' : 'attempted',
+            ]])
+            ->all();
     }
 
-    public function store(Request $request, ProblemScraperService $scraper)
+
+    /**
+     * Suggestions for the "add problem" forms.
+     */
+    public function search(Request $request)
     {
-        // Validate the input
-        $validated = $request->validate([
-            'problem-url' => 'required|url',
-        ]);
+        $term = trim($request->string('q'));
 
-        $url = $validated['problem-url'];
-        if (Problem::where('link', $url)->exists()) {
-            dd("URL : Problem already exists in the database"); // FOR TESTING
-            return back()->withErrors(['problem-url' => 'Problem already exists in the database.']);
-        }
-        // Scrape the problem
-        $scraped = $scraper->fetchProblemData($url);
-
-        // Check structure
-        if (
-            !$scraped ||
-            $scraped['status'] !== 'scraped' ||
-            !isset($scraped['problem']['problem_handle'])
-        ) {
-            dd(["FUCK", $scraped]); // FOR TESTING
-            return back()->withErrors(['problem-url' => 'Failed to fetch problem data.']);
-        }
-        /*
-        Scrapper response
-        {
-            'status': 'scraped',
-            'problem': 
-                {
-                    'problem_handle': string,
-                    'link': string url ,
-                    'website': 'HackerEarth',
-                    'title': string,
-                    'timelimit': string(number + " Sec"),
-                    'memorylimit':  string(number + " MB"),
-                    'statement': string,
-                    'testcases': string,
-                    'notes': string
-                },
-            'tags': [tag1, tag2, tag3]
-        }
-        */
-
-        // Store scraped data
-        $problemData = $scraped['problem'];
-        $problemHandle = $problemData['problem_handle'];
-        $tagsArray = $scraped['tags'];
-
-        // Check for duplicates
-        if (Problem::where('problem_handle', $problemHandle)->exists()) {
-
-            dd("problem_handle : Problem already exists in the database"); // FOR TESTING
-            return back()->withErrors(['problem-url' => 'Problem already exists in the database.']);
+        if ($term === '') {
+            return response()->json([]);
         }
 
-        // Save the new problem
-        $problem = Problem::create([
-            'problem_handle' => $problemHandle,
-            'link'           => $problemData['link'],
-            'website'        => $problemData['website'] ?? null,
-            'title'          => $problemData['title'],
-            'timelimit'      => $problemData['timelimit'],
-            'memorylimit'    => $problemData['memorylimit'],
-            'statement'      => $problemData['statement'],
-            'testcases'      => json_encode($problemData['testcases']), // NEEDED // review this 
-            'notes'          => $problemData['notes'] ?? null,
-        ]);
-
-        // Create or get tags
-        $tags = collect($tagsArray)->map(function ($name) {
-            return Tag::firstOrCreate(['name' => $name])->id;
-        });
-
-        // Sync with problem
-        $problem->tags()->sync($tags);
-
-
-
-        // NEEDED // Save tags if your model supports it (e.g., via taggable or pivot table)
-        // Example: $problem->tags()->createMany($scraped['tags']);
-
-        return redirect()->route('problems.show', $problemHandle)
-            ->with('success', 'Problem created successfully.');
-
-        // return redirect()->route('problems.index')->with('success', 'Problem created successfully.');
-
+        return response()->json(
+            Like::any(Problem::query(), ['problem_handle', 'title'], $term)
+                ->orderBy('title')
+                ->limit(10)
+                ->get(['problem_handle', 'title'])
+        );
     }
 
-    public function show(Problem $problem)
+    /** Adds a problem from its link on another site. */
+    public function store(Request $request, ProblemCatalog $catalog)
+    {
+        $url = $request->validate(['problem-url' => 'required|string|url:http,https|max:500'])['problem-url'];
+
+        if (! ProblemCatalog::parse($url)) {
+            return back()->withErrors(['problem-url' => 'Enter the link of a problem on one of these sites.']);
+        }
+        $problem = $catalog->fromLink($url);
+
+        return $problem
+            ? to_route('problems.show', $problem)->with(...self::added($problem))
+            : back()->withErrors(['problem-url' => 'Could not read this problem from its site. Check the link and try again.']);
+    }
+
+    /** @return array{string, string} What to tell the user about a problem that was just added */
+    public static function added(Problem $problem): array
+    {
+        if (self::needsBrowser($problem)) {
+            // Not a failure: the page of the problem shows how to go on
+            return ['success', 'Problem added. The steps below bring its text.'];
+        }
+
+        return ProblemCatalog::canComplete($problem) ? ['error', 'The problem was added with its link only, because its site did not let us read the text.'] : ['success', 'Problem added.'];
+    }
+
+    /** Its text is missing, and only a person can open its page. */
+    private static function needsBrowser(Problem $problem): bool
+    {
+        return trim($problem->statement) === '' && in_array($problem->website, StatementReader::FROM_BROWSER, true);
+    }
+
+    /** Brings the text of a problem that was added without it. */
+    public function complete(Problem $problem, ProblemCatalog $catalog)
+    {
+        return $catalog->complete($problem)
+            ? back()->with('success', 'The problem is complete now.')
+            : back()->with('error', self::needsBrowser($problem) ? 'The other site still does not let us read it. The steps below bring its text.' : 'The other site did not let us read the problem. Try again later.');
+    }
+
+    /** For staff, when the source does not say how hard a problem is or says it wrong. */
+    public function setDifficulty(Request $request, Problem $problem)
+    {
+        $problem->update($request->validate(['difficulty' => ['present', 'nullable', Rule::in(Problem::DIFFICULTIES)]]));
+
+        return back()->with('success', 'Difficulty saved.');
+    }
+
+    public function show(Problem $problem, HtmlSanitizer $sanitizer)
     {
 
         // Explicitly find the problem by problem_handle
         $problem = Problem::where('problem_handle', $problem->problem_handle)
-            ->with(['tags', 'submissions.owner'])
+            ->with([
+                'tags',
+                'submissions' => fn ($query) => $query
+                    ->select(['id', 'problem_id', 'owner_id', 'status', 'result', 'language', 'created_at'])
+                    ->withoutHidden(Auth::user())->latest('id')->limit(5),
+                'submissions.owner:user_handle,name',
+            ])
+            ->withCount('submissions')
             ->firstOrFail();
+
+        $canComplete = ProblemCatalog::canComplete($problem);
+        // Rendered as-is by the page, so it must be made safe here. Ours is Markdown, the rest is scraped HTML.
+        $problem->statement = $problem->isOwn() ? Markdown::html($problem->statement) : $sanitizer->clean($problem->statement);
+        $problem->notes = $sanitizer->clean($problem->notes);
 
 
         $user = Auth::user();
 
-        // Get user's submission status for this problem
-        $userSubmission = null;
-        if ($user) {
-            $userSubmission = Submission::where('owner_id', $user->user_handle)
-                ->where('problem_id', $problem->problem_handle)
-                ->with('owner')
-                ->latest()
-                ->first();
-        }
+        $mine = $user
+            ? Submission::where('owner_id', $user->user_handle)->where('problem_id', $problem->id)->latest('id')->limit(10)->get()
+            : collect();
+        $last = $mine->first();
+        $solved = $user && Submission::where('owner_id', $user->user_handle)->where('problem_id', $problem->id)
+            ->where('status', 'done')->where('result', 'succeeded')->exists();
+        $review = $solved ? ProblemReview::firstWhere(['user_id' => $user->user_handle, 'problem_id' => $problem->id]) : null;
+
+        $external = $problem->external;
+        $elsewhere = $external && $user ? $external->solves()->where('user_id', $user->user_handle)->first() : null;
+
+        // Its list of solved problems can show that this one was solved
+        $canSync = in_array($external?->website, LinkedAccount::LISTS_SOLVED, true);
+        $account = $external && $user && $problem->isJudgedThere() ? LinkedAccount::firstWhere(['user_id' => $user->user_handle, 'website' => $external->website]) : null;
+        $account = $account?->proven() ? $account : null;
 
         return Inertia::render('problems/Show', [
             'problem' => $problem,
-            'userSubmission' => $userSubmission,
+            'samples' => $problem->sampleTests(),
+            'hiddenTests' => count($problem->hiddenTests()),
+            'judgeable' => $problem->canBeJudged(),
+            'languages' => $problem->languages(),
+            'fromBrowser' => self::needsBrowser($problem),
+            'limits' => $problem->isQuiz() || ! $problem->isOwn() ? null : array_map($problem->limits(...), array_combine($problem->languages(), $problem->languages())),
+            'own' => $problem->isOwn(),
+            'canComplete' => $canComplete,
+            // Whose browser the text came from, when we could not read it ourselves
+            'broughtBy' => ($by = $problem->judge['brought_by'] ?? null) ? User::find($by)?->name ?? $by : null,
+            // How the text was written in the archive that it came from
+            'archive' => $problem->judge['archive'] ?? null,
+            // Judged on another site
+            'external' => $external ? [
+                'id' => $external->id,
+                'rating' => $external->rating,
+                'solved' => (bool) $elsewhere,
+                'verified' => (bool) $elsewhere?->verified,
+                'canSync' => $canSync,
+                'givesResult' => $problem->isJudgedThere(),
+                'submitUrl' => $external->submitUrl(),
+                'account' => $account?->only(['handle', 'status']),
+            ] : null,
+            // It would give the answer away
+            'explanation' => $solved && ($problem->judge['explanation'] ?? '') !== '' ? Markdown::html($problem->judge['explanation']) : null,
+            'userSubmission' => $last ? $last->only([
+                'id', 'status', 'result', 'oj_response', 'judge_results', 'language', 'code', 'hint_status',
+            ]) + ['hint' => $last->ai_response, 'standing' => $last->standing()] : null,
+            // Null until the user has solved the problem
+            'review' => $solved ? ['due_on' => $review?->due_on?->toDateString(), 'is_due' => (bool) $review?->isDue()] : null,
+            'mySubmissions' => $mine->map->only(['id', 'status', 'result', 'created_at']),
         ]);
-
-
-
     }
 }
