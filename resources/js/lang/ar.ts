@@ -1501,6 +1501,7 @@ const ar = {
     'Training levels': 'مستويات التدريب',
     Students: 'الطلاب',
     'Weeks and attendance': 'الأسابيع والحضور',
+    'Coach: {name}': 'المدرب: {name}',
     'Page for students': 'صفحة الطلاب',
     'My training': 'تدريباتي',
     'Who came on {date}? {week}': 'من حضر يوم {date}؟ {week}',

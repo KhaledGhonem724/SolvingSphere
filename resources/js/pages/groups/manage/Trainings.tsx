@@ -36,7 +36,7 @@ export default function ManageTrainings({ community, trainings }: TrainingsProps
                                     {training.coach && (
                                         <>
                                             {' · '}
-                                            {t('Coach')}: <bdi>{training.coach}</bdi>
+                                            {t('Coach: {name}', { name: training.coach })}
                                         </>
                                     )}
                                 </span>

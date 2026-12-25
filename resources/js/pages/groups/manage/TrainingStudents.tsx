@@ -30,7 +30,7 @@ interface StudentsProps {
     weeks: Array<{ id: number; title: string | null; isOpen: boolean }>;
     asked: { solved: number; attended: number; sessions: number; final: string | null };
     students: Student[];
-    /** Levels after this one */
+    /** The level above this one */
     next: TrainingCard[];
     others: Array<{ user_handle: string; name: string }>;
 }
@@ -143,7 +143,7 @@ export default function TrainingStudents({ community, training, weeks, asked, st
                                                 onCheckedChange={(on) => setChosen(on === true ? shown.map((student) => student.user_handle) : [])}
                                             />
                                         </th>
-                                        <Head>{t('Student')}</Head>
+                                        <Head className="bg-muted sticky start-0 z-10">{t('Student')}</Head>
                                         {opened.map((week) => (
                                             <Head key={week.id} title={weekName(week.index + 1, week.title)}>
                                                 {t('Week {n}', { n: week.index + 1 })}
@@ -156,7 +156,10 @@ export default function TrainingStudents({ community, training, weeks, asked, st
                                 </thead>
                                 <tbody>
                                     {shown.map((student) => (
-                                        <tr key={student.user_handle} className={cn('border-t', chosen.includes(student.user_handle) && 'bg-accent')}>
+                                        <tr
+                                            key={student.user_handle}
+                                            className={cn('border-t', chosen.includes(student.user_handle) ? 'bg-accent' : 'bg-background')}
+                                        >
                                             <td className="p-3">
                                                 <Checkbox
                                                     aria-label={t('Choose {name}', { name: student.name })}
@@ -170,7 +173,10 @@ export default function TrainingStudents({ community, training, weeks, asked, st
                                                     }
                                                 />
                                             </td>
-                                            <th scope="row" className="min-w-44 p-3 text-start font-medium">
+                                            <th
+                                                scope="row"
+                                                className="sticky start-0 z-10 min-w-36 bg-inherit p-3 text-start font-medium sm:min-w-44"
+                                            >
                                                 <span className="flex flex-wrap items-center gap-2">
                                                     <bdi>{student.name}</bdi>
                                                     <StudentBadge state={student.state} />
@@ -221,8 +227,8 @@ export default function TrainingStudents({ community, training, weeks, asked, st
     );
 }
 
-const Head = ({ children, title }: { children: React.ReactNode; title?: string }) => (
-    <th scope="col" title={title} className="p-3 text-start font-medium whitespace-nowrap">
+const Head = ({ children, title, className }: { children: React.ReactNode; title?: string; className?: string }) => (
+    <th scope="col" title={title} className={cn('p-3 text-start font-medium whitespace-nowrap', className)}>
         {children}
     </th>
 );

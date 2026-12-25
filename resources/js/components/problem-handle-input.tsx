@@ -12,10 +12,11 @@ interface ProblemHandleInputProps {
     value: string;
     onChange: (value: string) => void;
     error?: string;
+    autoFocus?: boolean;
 }
 
 /** Text input for a problem handle that suggests matches from the server while typing. */
-export default function ProblemHandleInput({ value, onChange, error }: ProblemHandleInputProps) {
+export default function ProblemHandleInput({ value, onChange, error, autoFocus }: ProblemHandleInputProps) {
     const listId = useId();
     const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
     const query = value.trim();
@@ -51,6 +52,7 @@ export default function ProblemHandleInput({ value, onChange, error }: ProblemHa
                 onChange={(e) => onChange(e.target.value)}
                 list={listId}
                 autoComplete="off"
+                autoFocus={autoFocus}
                 aria-label={t('Problem handle')}
                 aria-invalid={!!error}
                 placeholder={t('Search by title or handle')}

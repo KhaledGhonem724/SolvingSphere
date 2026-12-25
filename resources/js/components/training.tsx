@@ -90,7 +90,7 @@ export function WeekBar({ weeks }: { weeks: WeekState[] }) {
             {weeks.map((state, index) => {
                 const label = `${t('Week {n}', { n: index + 1 })}: ${t(WEEK_STATES[state][0])}`;
                 return (
-                    <li key={index} title={label} className={cn('h-1.5 max-w-8 min-w-1 flex-1 rounded-full', WEEK_STATES[state][1])}>
+                    <li key={index} title={label} className={cn('h-1.5 min-w-1 flex-1 rounded-full', WEEK_STATES[state][1])}>
                         <span className="sr-only">{label}</span>
                     </li>
                 );
@@ -154,7 +154,7 @@ export function MyTrainingCard({ training, showCommunity }: { training: MyTraini
                     {week.problems.length === 0 ? (
                         <p className="text-muted-foreground text-sm">{t('The coach has not added the problems of this week yet.')}</p>
                     ) : (
-                        <ol className="flex flex-wrap gap-2" dir="ltr">
+                        <ol className="flex flex-wrap gap-2">
                             {week.problems.map((problem, index) => (
                                 <li key={problem.problem_handle}>
                                     <Link
@@ -248,7 +248,7 @@ export function TrainingOutlines({
                             {training.coach && (
                                 <>
                                     {' · '}
-                                    {t('Coach')}: <bdi>{training.coach}</bdi>
+                                    {t('Coach: {name}', { name: training.coach })}
                                 </>
                             )}
                         </p>

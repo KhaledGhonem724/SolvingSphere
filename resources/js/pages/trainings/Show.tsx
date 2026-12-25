@@ -71,7 +71,7 @@ export default function TrainingShow({ group, training, weeks, asked, me, can }:
                         <p className="text-muted-foreground text-sm">
                             {training.coach && (
                                 <>
-                                    {t('Coach')}: <bdi className="text-foreground font-medium">{training.coach}</bdi>
+                                    {t('Coach: {name}', { name: training.coach })}
                                     {' · '}
                                 </>
                             )}
@@ -227,35 +227,39 @@ function WeekItem({ week, number, training, color }: { week: Week; number: numbe
             >
                 {number}
             </span>
-            <span className={cn('min-w-0 flex-1 basis-32 font-medium break-words', !week.isOpen && 'text-muted-foreground')}>
-                <span className="sr-only">{t('Week {n}', { n: number })}: </span>
-                <bdi>{week.title ?? t('Week {n}', { n: number })}</bdi>
-            </span>
-            <span className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-                {week.isCurrent && <span className="font-medium">{t('This week')}</span>}
-                {!week.isOpen ? (
-                    <span className="text-muted-foreground inline-flex items-center gap-1">
-                        <Lock className="size-4" aria-hidden /> {t('Opens: {date}', { date: formatDate(week.opens_at) })}
-                    </span>
-                ) : mine ? (
-                    <span className="font-medium">{t('Solved {n} of {total}', { n: mine.solved, total: mine.total })}</span>
-                ) : (
-                    <span className="text-muted-foreground">{t('Problems: {n}', { n: week.count })}</span>
-                )}
-                {typeof mine?.attended === 'boolean' &&
-                    (mine.attended ? (
-                        <span className="inline-flex items-center gap-1 text-green-700 dark:text-green-400">
-                            <Check className="size-4" aria-hidden /> {t('Attended')}
+            <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1">
+                <span className={cn('min-w-0 flex-1 basis-32 font-medium break-words', !week.isOpen && 'text-muted-foreground')}>
+                    <span className="sr-only">{t('Week {n}', { n: number })}: </span>
+                    <bdi>{week.title ?? t('Week {n}', { n: number })}</bdi>
+                </span>
+                <span className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+                    {week.isCurrent && <span className="font-medium">{t('This week')}</span>}
+                    {!week.isOpen ? (
+                        <span className="text-muted-foreground inline-flex items-center gap-1">
+                            <Lock className="size-4" aria-hidden /> {t('Opens: {date}', { date: formatDate(week.opens_at) })}
+                        </span>
+                    ) : mine ? (
+                        <span className={cn('font-medium', mine.state === 'behind' && 'text-red-700 dark:text-red-400')}>
+                            {t('Solved {n} of {total}', { n: mine.solved, total: mine.total })}
                         </span>
                     ) : (
-                        <span className="text-muted-foreground inline-flex items-center gap-1">
-                            <X className="size-4" aria-hidden /> {t('Missed')}
-                        </span>
-                    ))}
+                        <span className="text-muted-foreground">{t('Problems: {n}', { n: week.count })}</span>
+                    )}
+                    {typeof mine?.attended === 'boolean' &&
+                        (mine.attended ? (
+                            <span className="inline-flex items-center gap-1 text-green-700 dark:text-green-400">
+                                <Check className="size-4" aria-hidden /> {t('Attended')}
+                            </span>
+                        ) : (
+                            <span className="text-muted-foreground inline-flex items-center gap-1">
+                                <X className="size-4" aria-hidden /> {t('Missed')}
+                            </span>
+                        ))}
+                </span>
             </span>
         </>
     );
-    const row = 'flex flex-wrap items-center gap-3 p-4';
+    const row = 'flex items-center gap-3 p-4';
     if (!hasDetails) return <li className={row}>{summary}</li>;
 
     return (
@@ -288,7 +292,7 @@ function WeekItem({ week, number, training, color }: { week: Week; number: numbe
                                         <span className="sr-only">{letterOf(index)}</span>
                                         <span className="min-w-0 flex-1 basis-40 break-words">
                                             <bdi className="font-medium">{problem.title}</bdi>
-                                            {problem.website && <bdi className="text-muted-foreground block text-xs">{problem.website}</bdi>}
+                                            {problem.website && <span className="text-muted-foreground block text-xs">{problem.website}</span>}
                                         </span>
                                         {problem.difficulty && <DifficultyBadge difficulty={problem.difficulty} />}
                                         {problem.mine && (

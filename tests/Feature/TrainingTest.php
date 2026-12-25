@@ -129,7 +129,9 @@ test('students who are done move to the next level and are told', function () {
     $next = ($this->level)(0, 1, ['level' => 2, 'title' => 'More', 'status' => 'coach']);
     $draft = ($this->level)(0, 1, ['level' => 3, 'title' => 'Secret', 'status' => 'draft']);
     $training->enrolled()->attach(['ali', 'mona']);
+    ($this->level)(0, 1, ['level' => 4, 'title' => 'Far']);
     $url = "{$this->manage}/{$training->id}";
+    expect(array_column(($this->props)(($this->as)('coach')->get($url), 'next'), 'id'))->toBe([$next->id]);
 
     ($this->as)('coach')->post("$url/finish", ['handles' => ['ali'], 'to' => $draft->id])->assertNotFound();
     $this->post("$url/finish", ['handles' => ['ali', 'stranger'], 'to' => $next->id])->assertSessionHasNoErrors();

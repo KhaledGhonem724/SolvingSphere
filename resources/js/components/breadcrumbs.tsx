@@ -8,7 +8,7 @@ export function Breadcrumbs({ breadcrumbs }: { breadcrumbs: BreadcrumbItemType[]
         <>
             {breadcrumbs.length > 0 && (
                 <Breadcrumb>
-                    <BreadcrumbList>
+                    <BreadcrumbList className="max-sm:flex-col max-sm:items-start max-sm:gap-0">
                         {breadcrumbs.map((item, index) => {
                             const isLast = index === breadcrumbs.length - 1;
                             // The bar of a phone has room for two lines: this page and the one above it
@@ -28,7 +28,7 @@ export function Breadcrumbs({ breadcrumbs }: { breadcrumbs: BreadcrumbItemType[]
                                             </BreadcrumbLink>
                                         )}
                                     </BreadcrumbItem>
-                                    {!isLast && <BreadcrumbSeparator className={forPhones} />}
+                                    {!isLast && <BreadcrumbSeparator className="max-sm:hidden" />}
                                 </Fragment>
                             );
                         })}

@@ -77,6 +77,7 @@ class TrainingManageController extends Controller
     {
         $rows = $progress->rows($training);
         $enrolled = $training->enrolled()->allRelatedIds();
+        $higher = $group->trainings()->where('level', '>', $training->level)->where('status', '!=', 'draft')->get();
 
         return Inertia::render('groups/manage/TrainingStudents', [
             'community' => GroupManageController::frame($request, $group),
@@ -84,8 +85,8 @@ class TrainingManageController extends Controller
             'weeks' => $training->weeks->map(fn (TrainingWeek $week) => $week->only(['id', 'title']) + ['isOpen' => $week->isOpen()]),
             'asked' => $progress->asked($training) + ['final' => $training->finalEvent?->title],
             'students' => $rows,
-            // Where those who are ready can go
-            'next' => $group->trainings()->where('level', '>', $training->level)->where('status', '!=', 'draft')->get()->map->card(),
+            // Where those who are ready can go: the level above, which may run more than once
+            'next' => $higher->where('level', $higher->min('level'))->values()->map->card(),
             'others' => $group->members()->whereNotIn('users.user_handle', $enrolled)->orderBy('users.name')->limit(1000)
                 ->get(['users.user_handle', 'users.name'])->map->only(['user_handle', 'name']),
         ]);
