@@ -78,7 +78,7 @@ class SourceController extends Controller
     /** Keeps a problem that the user has open on another site. */
     public function receive(Request $request, ProblemCatalog $catalog)
     {
-        $data = $request->validate(['url' => 'required|string|url|max:500', 'title' => 'nullable|string|max:500', 'html' => 'nullable|string|max:1500000']);
+        $data = $request->validate(['url' => 'required|string|url:http,https|max:500', 'title' => 'nullable|string|max:500', 'html' => 'nullable|string|max:1500000']);
 
         if (! ProblemCatalog::parse($data['url'])) {
             return back()->withErrors(['url' => 'Open the page of one problem, then press the button.']);

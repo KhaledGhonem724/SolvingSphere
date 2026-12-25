@@ -27,6 +27,7 @@ const limit = megabytes * 1024 * 1024;
 let memory = null;
 const grow = WebAssembly.Memory.prototype.grow;
 WebAssembly.Memory.prototype.grow = function (pages) {
+    // eslint-disable-next-line @typescript-eslint/no-this-alias -- the memory itself is what is kept
     memory = this;
     if (this.buffer.byteLength + pages * 65536 > limit) throw new RangeError('memory limit');
     return grow.call(this, pages);

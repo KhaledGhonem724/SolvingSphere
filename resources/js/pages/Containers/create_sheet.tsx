@@ -25,25 +25,28 @@ export default function CreateSheet() {
       <form onSubmit={handleSubmit} className="p-4 space-y-4">
         <Card>
           <CardHeader>
-            <CardTitle>{t('Create New Sheet')}</CardTitle>
+            <CardTitle><h1>{t('Create New Sheet')}</h1></CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
             <Input
+              aria-label={t('Title')}
               placeholder={t('Title')}
               value={data.title}
               onChange={e => setData('title', e.target.value)}
             />
             <InputError message={errors.title} />
             <Input
+              aria-label={t('Description')}
               placeholder={t('Description')}
               value={data.description}
               onChange={e => setData('description', e.target.value)}
             />
             <InputError message={errors.description} />
             <select
+              aria-label={t('Visibility')}
               value={data.visibility}
               onChange={e => setData('visibility', e.target.value)}
-              className="w-full rounded-md border border-black bg-white text-black dark:bg-black dark:text-white dark:border-white p-2 focus:outline-none"
+              className="w-full rounded-md border border-black bg-white text-black dark:bg-black dark:text-white dark:border-white p-2"
             >
               <option value="public">{t('Public')}</option>
               <option value="private">{t('Private')}</option>

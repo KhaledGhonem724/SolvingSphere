@@ -56,7 +56,7 @@ export default function AddTopicProblem() {
       <form onSubmit={handleSubmit} className="p-4 space-y-4">
         <Card>
           <CardHeader>
-            <CardTitle>{t('Add problems to {name}', { name: topic.title })}</CardTitle>
+            <CardTitle><h1>{t('Add problems to {name}', { name: topic.title })}</h1></CardTitle>
           </CardHeader>
 
           <CardContent className="space-y-4">

@@ -66,7 +66,7 @@ export default function AddRoadmapTopics() {
       <form onSubmit={handleSubmit} className="p-4 space-y-4">
         <Card>
           <CardHeader>
-            <CardTitle>{t('Add topics to {name}', { name: roadmap.title })}</CardTitle>
+            <CardTitle><h1>{t('Add topics to {name}', { name: roadmap.title })}</h1></CardTitle>
           </CardHeader>
 
           <CardContent className="space-y-4">
@@ -91,7 +91,7 @@ export default function AddRoadmapTopics() {
                   </select>
 
                   {rowErrors[`topics.${index}.id`] && (
-                    <p className="text-sm text-red-500 mt-1">
+                    <p className="text-sm text-red-600 dark:text-red-400 mt-1">
                       {rowErrors[`topics.${index}.id`]}
                     </p>
                   )}

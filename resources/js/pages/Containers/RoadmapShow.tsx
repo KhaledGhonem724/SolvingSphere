@@ -52,10 +52,10 @@ export default function RoadmapShow({ roadmap }: { roadmap: Roadmap }) {
           )}
         </div>
 
-        <p className="text-gray-600">{roadmap.description}</p>
+        <p className="text-muted-foreground">{roadmap.description}</p>
 
         {roadmap.visibility === 'private' && roadmap.share_token && (
-          <div className="text-sm text-gray-500">
+          <div className="text-sm text-muted-foreground">
             {t('Private Link:')}{' '}
             <span className="break-all">
               {`${window.location.origin}/roadmaps/shared/${roadmap.share_token}`}
@@ -77,17 +77,17 @@ export default function RoadmapShow({ roadmap }: { roadmap: Roadmap }) {
                     </CardHeader>
                     <CardContent>
                       <p>{t('Problems: {n}', { n: topic.problems_count })}</p>
-                      <p className="text-sm text-gray-600">{topic.description}</p>
+                      <p className="text-sm text-muted-foreground">{topic.description}</p>
 
                       {topic.visibility === 'public' ? (
                         <>
                           <Link
                             href={route('topics.show', topic.id)}
-                            className="text-blue-500 hover:underline mt-2 inline-block"
+                            className="text-blue-700 dark:text-blue-400 hover:underline mt-2 inline-block"
                           >
                             {t('View Topic')}
                           </Link>
-                          <div className="text-sm text-gray-500 mt-1">
+                          <div className="text-sm text-muted-foreground mt-1">
                             {t('Link:')}{' '}
                             <span className="break-all">
                               {`${window.location.origin}/topics/${topic.id}`}
@@ -98,11 +98,11 @@ export default function RoadmapShow({ roadmap }: { roadmap: Roadmap }) {
                         <>
                           <Link
                             href={route('topics.shared', { token: topic.share_token })}
-                            className="text-blue-500 hover:underline mt-2 inline-block"
+                            className="text-blue-700 dark:text-blue-400 hover:underline mt-2 inline-block"
                           >
                             {t('View Topic')}
                           </Link>
-                          <div className="text-sm text-gray-500 mt-1">
+                          <div className="text-sm text-muted-foreground mt-1">
                             {t('Private Link:')}{' '}
                             <span className="break-all">
                               {`${window.location.origin}/topics/shared/${topic.share_token}`}
@@ -110,7 +110,7 @@ export default function RoadmapShow({ roadmap }: { roadmap: Roadmap }) {
                           </div>
                         </>
                       ) : (
-                        <div className="text-sm text-red-500 mt-2">
+                        <div className="text-sm text-red-600 dark:text-red-400 mt-2">
                           {t('Private link not available')}
                         </div>
                       )}
@@ -130,7 +130,7 @@ export default function RoadmapShow({ roadmap }: { roadmap: Roadmap }) {
                 ))}
               </div>
             ) : (
-              <p className="text-gray-500">{t('No topics added yet.')}</p>
+              <p className="text-muted-foreground">{t('No topics added yet.')}</p>
             )}
           </CardContent>
         </Card>

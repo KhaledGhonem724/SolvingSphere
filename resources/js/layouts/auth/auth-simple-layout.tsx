@@ -11,7 +11,7 @@ interface AuthLayoutProps {
 
 export default function AuthSimpleLayout({ children, title, description }: PropsWithChildren<AuthLayoutProps>) {
     return (
-        <div className="bg-background relative flex min-h-svh flex-col items-center justify-center gap-6 p-6 md:p-10">
+        <main className="bg-background relative flex min-h-svh flex-col items-center justify-center gap-6 p-6 md:p-10">
             <LanguageSwitch className="absolute end-4 top-4" />
             <div className="w-full max-w-sm">
                 <div className="flex flex-col gap-8">
@@ -32,6 +32,6 @@ export default function AuthSimpleLayout({ children, title, description }: Props
                     {children}
                 </div>
             </div>
-        </div>
+        </main>
     );
 }

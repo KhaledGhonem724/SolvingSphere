@@ -4,6 +4,7 @@ use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\KeepChildrenInside;
 use App\Http\Middleware\KeepMessagesForPages;
+use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\SetLocale;
 use App\Http\Middleware\TrackUserActivity;
 use Illuminate\Foundation\Application;
@@ -21,6 +22,7 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware) {
+        $middleware->append(SecurityHeaders::class);
         $middleware->encryptCookies(except: ['appearance', 'locale', 'sidebar_state']);
 
         // Spaces at the start and end count in tests, code and answers
@@ -42,6 +44,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->prependToPriorityList(\Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests::class, KeepChildrenInside::class);
 
         $middleware->alias([
+            'throttle' => \App\Http\Middleware\ThrottleEachRoute::class,
             'can_authority' => \App\Http\Middleware\CheckAuthority::class,
         ]);
     })

@@ -85,7 +85,7 @@ class TopicController extends Controller
             'topic_id' => 'required|exists:topics,id',
             'problems' => 'required|array',
             'problems.*.handle' => 'required|string|exists:problems,problem_handle',
-            'problems.*.external_link' => 'nullable|string|url|max:2048',
+            'problems.*.external_link' => 'nullable|string|url:http,https|max:2048',
         ], [
             'problems.*.handle.required' => 'Choose a problem.',
             'problems.*.handle.exists' => 'There is no problem with this handle. Type a part of its title and choose it from the list.',

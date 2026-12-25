@@ -100,7 +100,7 @@ export default function Home() {
 
       <div ref={cursorRef} className="flashlight" />
 
-      <div className="min-h-screen w-full flex items-center justify-center text-center relative overflow-hidden">
+      <main className="min-h-screen w-full flex items-center justify-center text-center relative overflow-hidden">
         <SpaceBackground />
         <LanguageSwitch className="absolute end-4 top-4 z-10 text-white" />
 
@@ -124,7 +124,7 @@ export default function Home() {
                 </Link>
                 <Link
                   href="/register"
-                  className="px-6 py-2 border border-blue-600 text-blue-600 rounded-md hover:bg-blue-100 transition"
+                  className="px-6 py-2 border border-blue-400 text-blue-300 rounded-md hover:bg-blue-950 transition"
                 >
                   {t('Register')}
                 </Link>
@@ -135,7 +135,7 @@ export default function Home() {
             </>
           )}
         </div>
-      </div>
+      </main>
     </>
   );
 }

@@ -49,7 +49,7 @@ export default function SheetShow({ sheet }: { sheet: Sheet }) {
           )}
         </div>
 
-        <p className="text-gray-600">{sheet.description}</p>
+        <p className="text-muted-foreground">{sheet.description}</p>
 
         <Card>
           <CardHeader>
@@ -82,7 +82,7 @@ export default function SheetShow({ sheet }: { sheet: Sheet }) {
                 ))}
               </ul>
             ) : (
-              <p className="text-gray-500">{t('No problems added yet.')}</p>
+              <p className="text-muted-foreground">{t('No problems added yet.')}</p>
             )}
           </CardContent>
         </Card>

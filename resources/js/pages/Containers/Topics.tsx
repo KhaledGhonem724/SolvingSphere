@@ -38,9 +38,11 @@ export default function TopicsPage({ topics, authHandle }: PageProps) {
       <Head title={t('All Topics')} />
 
       <div className="p-4 space-y-4">
+        <h1 className="text-2xl font-bold">{t('Topics')}</h1>
         <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
           <Input
             type="text"
+            aria-label={t('Search topics...')}
             placeholder={t('Search topics...')}
             value={search}
             onChange={e => setSearch(e.target.value)}
@@ -49,11 +51,15 @@ export default function TopicsPage({ topics, authHandle }: PageProps) {
 
           <div className="flex flex-col sm:flex-row items-start sm:items-center gap-2 sm:gap-4 w-full sm:w-auto">
             <div className="flex items-center gap-2 text-sm">
-              <span>{t('Show only my topics')}</span>
+              <span aria-hidden="true">{t('Show only my topics')}</span>
               <button
+                type="button"
+                role="switch"
+                aria-checked={onlyMine}
+                aria-label={t('Show only my topics')}
                 onClick={() => setOnlyMine(!onlyMine)}
                 className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors duration-300 ${
-                  onlyMine ? 'bg-green-500' : 'bg-gray-300'
+                  onlyMine ? 'bg-green-600' : 'bg-gray-500'
                 }`}
               >
                 <span
@@ -86,17 +92,17 @@ export default function TopicsPage({ topics, authHandle }: PageProps) {
               </CardHeader>
               <CardContent>
                 <p>{t('Problems: {n}', { n: topic.problems_count })}</p>
-                <p className="text-sm text-gray-600">{topic.description}</p>
+                <p className="text-muted-foreground text-sm">{topic.description}</p>
 
                 {topic.visibility === 'public' ? (
   <>
     <Link
       href={route('topics.show', topic.id)}
-      className="text-blue-500 hover:underline mt-2 inline-block"
+      className="text-blue-700 dark:text-blue-400 hover:underline mt-2 inline-block"
     >
       {t('View Topic')}
     </Link>
-    <div className="text-sm text-gray-500 mt-1">
+    <div className="text-sm text-muted-foreground mt-1">
       {t('Link:')}{' '}
       <span className="break-all">
         {`${window.location.origin}/topics/${topic.id}`}
@@ -107,11 +113,11 @@ export default function TopicsPage({ topics, authHandle }: PageProps) {
   <>
     <Link
       href={route('topics.shared', { token: topic.share_token })}
-      className="text-blue-500 hover:underline mt-2 inline-block"
+      className="text-blue-700 dark:text-blue-400 hover:underline mt-2 inline-block"
     >
       {t('View Topic')}
     </Link>
-    <div className="text-sm text-gray-500 mt-1">
+    <div className="text-sm text-muted-foreground mt-1">
       {t('Private Link:')}{' '}
       <span className="break-all">
         {`${window.location.origin}/topics/shared/${topic.share_token}`}
@@ -119,7 +125,7 @@ export default function TopicsPage({ topics, authHandle }: PageProps) {
     </div>
   </>
 ) : (
-  <div className="text-sm text-red-500 mt-2">
+  <div className="text-sm text-red-600 dark:text-red-400 mt-2">
     {t('Private link not available')}
   </div>
 )}

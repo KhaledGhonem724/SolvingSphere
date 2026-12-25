@@ -120,6 +120,9 @@ return [
 
     ],
 
+    // For "php artisan app:backup" on MySQL: the full path when the program is not in PATH
+    'mysqldump' => env('MYSQLDUMP', 'mysqldump'),
+
     /*
     |--------------------------------------------------------------------------
     | Migration Repository Table

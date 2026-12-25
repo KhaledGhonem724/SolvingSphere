@@ -67,7 +67,7 @@ export default function Register() {
                             onChange={(e) => setData('user_handle', e.target.value.toLowerCase())}
                             disabled={processing}
                             placeholder={t('your-handle')}
-                            pattern="[a-z0-9-]+"
+                            pattern="[a-z0-9\-]+"
                             title={t('Only lowercase letters, numbers, and hyphens are allowed')}
                         />
                         <p className="text-muted-foreground text-sm">

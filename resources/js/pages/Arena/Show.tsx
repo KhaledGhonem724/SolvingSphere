@@ -86,7 +86,7 @@ export default function ArenaShow({ problem, attempts, attemptsLeft }: ShowProps
                                     aria-invalid={!!errors.prompt}
                                 />
                                 {errors.prompt && (
-                                    <p role="alert" className="text-sm text-red-600">
+                                    <p role="alert" className="text-sm text-red-600 dark:text-red-400">
                                         {t(errors.prompt)}
                                     </p>
                                 )}

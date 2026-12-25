@@ -67,7 +67,7 @@ export default function AttemptCard({ attempt, samples, open }: { attempt: Attem
             </CardHeader>
             <CardContent className="space-y-4 px-4">
                 {attempt.status === 'error' && (
-                    <p className="text-sm text-red-600">
+                    <p className="text-sm text-red-600 dark:text-red-400">
                         {t(attempt.error ?? '')} {t('This attempt does not count, so you can try again.')}
                     </p>
                 )}

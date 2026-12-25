@@ -82,6 +82,7 @@ export default function Profile({ statistics, badges, skills, accounts, socialLi
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
             <Head title={t('My Profile')} />
+            <h1 className="sr-only">{t('My Profile')}</h1>
 
             <div className="grid grid-cols-1 gap-6 p-4 md:grid-cols-3">
                 {/* Left sidebar - Personal info */}
@@ -103,7 +104,7 @@ export default function Profile({ statistics, badges, skills, accounts, socialLi
                                 </div>
                             </div>
                             <div className="text-center">
-                                <h3 className="text-lg font-medium">{user.name}</h3>
+                                <h2 className="text-lg font-medium">{user.name}</h2>
                                 <p className="text-lg font-medium">{user.user_handle}</p>
                             </div>
                         </div>
@@ -111,7 +112,7 @@ export default function Profile({ statistics, badges, skills, accounts, socialLi
                         <Separator />
 
                         <div className="space-y-3">
-                            <h4 className="text-sm font-medium">{t('Social Links')}</h4>
+                            <h3 className="text-sm font-medium">{t('Social Links')}</h3>
 
                             {socialLinks.linkedin && (
                                 <div className="flex items-center space-x-2">

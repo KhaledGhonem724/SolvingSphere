@@ -149,7 +149,7 @@ class ProblemController extends Controller
     /** Adds a problem from its link on another site. */
     public function store(Request $request, ProblemCatalog $catalog)
     {
-        $url = $request->validate(['problem-url' => 'required|string|url|max:500'])['problem-url'];
+        $url = $request->validate(['problem-url' => 'required|string|url:http,https|max:500'])['problem-url'];
 
         if (! ProblemCatalog::parse($url)) {
             return back()->withErrors(['problem-url' => 'Enter the link of a problem on one of these sites.']);

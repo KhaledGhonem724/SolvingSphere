@@ -46,7 +46,7 @@ export function SiteSearch() {
             <Button variant="outline" size="sm" className="text-muted-foreground font-normal" aria-label={t('Search')} onClick={() => setOpen(true)}>
                 <Search />
                 <span className="hidden sm:inline">{t('Search')}</span>
-                <kbd dir="ltr" className="bg-muted hidden rounded px-1.5 text-[10px] md:inline">
+                <kbd dir="ltr" className="bg-muted text-foreground hidden rounded px-1.5 text-[10px] md:inline">
                     Ctrl K
                 </kbd>
             </Button>

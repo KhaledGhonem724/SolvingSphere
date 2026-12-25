@@ -185,7 +185,7 @@ export default function Home({ unfinished, reviews, daily, week, stats, groupNew
                                     <span
                                         className={cn(
                                             'flex h-8 items-center justify-center rounded-md text-xs font-medium',
-                                            day.count > 0 ? 'bg-green-600 text-white dark:bg-green-700' : 'bg-muted text-muted-foreground',
+                                            day.count > 0 ? 'bg-green-700 text-white' : 'bg-muted text-foreground/80',
                                         )}
                                     >
                                         {day.count}

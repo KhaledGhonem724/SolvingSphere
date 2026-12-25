@@ -55,6 +55,7 @@ export default function Chat({ conversations, open, batch, blocked }: ChatProps)
     return (
         <AppLayout breadcrumbs={[{ title: t('Chat'), href: '/chat' }]}>
             <Head title={open ? open.title : t('Chat')} />
+            <h1 className="sr-only">{t('Chat')}</h1>
             {/* The room scrolls, not the page: the rest is the header, and the frame around the page */}
             <div className="flex h-[calc(100svh-3.5rem)] min-h-96 md:h-[calc(100svh-4.5rem)]">
                 <aside className={cn('flex w-full flex-col overflow-y-auto md:w-72 md:shrink-0 md:border-e', open && 'hidden md:flex')}>

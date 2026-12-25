@@ -53,10 +53,10 @@ export default function TopicShow({ topic }: { topic: Topic }) {
           )}
         </div>
 
-        <p className="text-gray-600">{topic.description}</p>
+        <p className="text-muted-foreground">{topic.description}</p>
 
         {topic.visibility === 'private' && topic.share_token && (
-          <div className="text-sm text-gray-500">
+          <div className="text-sm text-muted-foreground">
             {t('Private Link:')}{' '}
             <span className="break-all">
               {`${window.location.origin}/topics/shared/${topic.share_token}`}
@@ -100,7 +100,7 @@ export default function TopicShow({ topic }: { topic: Topic }) {
                         href={problem.pivot.external_link}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="text-sm text-gray-500 hover:underline break-all block"
+                        className="text-sm text-muted-foreground hover:underline break-all block"
                       >
                         {problem.pivot.external_link}
                       </a>
@@ -109,7 +109,7 @@ export default function TopicShow({ topic }: { topic: Topic }) {
                 ))}
               </ul>
             ) : (
-              <p className="text-gray-500">{t('No problems added yet.')}</p>
+              <p className="text-muted-foreground">{t('No problems added yet.')}</p>
             )}
           </CardContent>
         </Card>

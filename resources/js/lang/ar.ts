@@ -308,6 +308,7 @@ const ar = {
     Description: 'الوصف',
     Public: 'عام',
     Private: 'خاص',
+    Visibility: 'الظهور',
     'All Roadmaps': 'كل خرائط التعلّم',
     'All Topics': 'كل المواضيع',
     'All Sheets': 'كل الشيتات',

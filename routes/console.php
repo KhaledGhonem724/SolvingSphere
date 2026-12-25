@@ -3,6 +3,7 @@
 use App\Models\Problem;
 use App\Models\Role;
 use App\Models\User;
+use App\Services\Backup;
 use App\Services\HackerEarthImporter;
 use App\Services\Sources\CodeforcesArchive;
 use App\Services\Sources\ProblemCatalog;
@@ -133,4 +134,10 @@ Artisan::command('app:copy-from-sqlite {file}', function (SqliteCopy $copy, stri
     $this->info(array_sum($counts).' rows were copied.');
 })->purpose('Move everything from an SQLite file to the new, empty MySQL database');
 
+Artisan::command('app:backup', function (Backup $backup) {
+    $file = $backup->make();
+    $this->info(basename($file).' ('.round(filesize($file) / 1048576, 1).' MB) is in storage/app/backups.');
+})->purpose('Write the whole database to a file, and keep the last '.Backup::KEPT.' files');
+
 Schedule::command('app:refresh-sources')->weekly();
+Schedule::command('app:backup')->dailyAt('04:00');
