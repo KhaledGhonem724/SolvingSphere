@@ -6,12 +6,18 @@ use App\Models\Concerns\HoldsProblems;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /** A lesson about one idea: an explanation, videos and articles, and problems from easy to hard. */
 class Topic extends Model
 {
     use HoldsProblems;
+
+    public const URL = '/topics';
+
+    /** In the order of the page. The last has the problems without a difficulty */
+    public const LEVELS = [...Problem::DIFFICULTIES, 'none'];
 
     public const RESOURCE_TYPES = ['video', 'article'];
 
@@ -49,6 +55,14 @@ class Topic extends Model
         return $this->belongsToMany(Roadmap::class, 'roadmap_topic', 'topic_id', 'roadmap_id');
     }
 
+    /** Its problems in the order of the page, from easy to hard. */
+    public function problemsByLevel(): Collection
+    {
+        $place = array_flip(self::LEVELS);
+
+        return $this->problems->sortBy(fn (Problem $problem) => $place[$problem->pivot->level ?? $problem->difficulty] ?? $place['none'])->values();
+    }
+
     /** The tag its owner chose, or else the one that most of its problems have. */
     public function subject(): ?Tag
     {
@@ -73,7 +87,7 @@ class Topic extends Model
             }
             $difficulties = Problem::whereIn('id', $ids)->pluck('difficulty', 'problem_handle');
             $rows = [];
-            foreach (['easy', 'medium', 'hard', 'none'] as $level) {
+            foreach (self::LEVELS as $level) {
                 foreach ($levels[$level] ?? [] as $handle) {
                     $rows[] = [$ids[$handle], ['level' => in_array($level, ['none', $difficulties[$handle]], true) ? null : $level]];
                 }

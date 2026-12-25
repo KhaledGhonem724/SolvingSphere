@@ -1,3 +1,4 @@
+import { ProgressBar } from '@/components/progress-bar';
 import { Button } from '@/components/ui/button';
 import { t } from '@/lib/i18n';
 import { type ListedProblem, type ProblemState } from '@/types';
@@ -27,16 +28,7 @@ export function ListProgress({ problems, order, states, startLabel, doneLabel }:
                     <span className="font-medium">{t('Solved: {n} of {total}', { n: solved, total })}</span>
                     <span className="text-muted-foreground tabular-nums">{Math.floor((solved / total) * 100)}%</span>
                 </p>
-                <div
-                    role="progressbar"
-                    aria-label={t('Your progress')}
-                    aria-valuenow={solved}
-                    aria-valuemin={0}
-                    aria-valuemax={total}
-                    className="bg-muted h-2 overflow-hidden rounded-full"
-                >
-                    <div className="h-full rounded-full bg-green-600" style={{ width: `${(solved / total) * 100}%` }} />
-                </div>
+                <ProgressBar label={t('Your progress')} value={solved} max={total} />
             </div>
             {next ? (
                 <div className="flex min-w-0 flex-wrap items-center gap-3">

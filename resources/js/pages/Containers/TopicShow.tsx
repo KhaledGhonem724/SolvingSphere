@@ -9,7 +9,7 @@ import AppLayout from '@/layouts/app-layout';
 import { t } from '@/lib/i18n';
 import { type ProblemState, type Topic } from '@/types';
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import { Trash2 } from 'lucide-react';
+import { Route, Trash2 } from 'lucide-react';
 
 interface TopicShowProps {
     topic: Topic;
@@ -17,6 +17,8 @@ interface TopicShowProps {
     html: string | null;
     /** What the visitor did with each problem, by handle */
     states: Record<string, ProblemState>;
+    /** The roadmaps the visitor is on that go through this topic */
+    paths: Array<{ title: string; url: string; number: number; total: number; after: { title: string; url: string } | null }>;
     /** The tag it is about */
     subject: { id: number; name: string } | null;
     /** These two are for its owner */
@@ -24,7 +26,7 @@ interface TopicShowProps {
     tags: Array<{ id: number; name: string }>;
 }
 
-export default function TopicShow({ topic, html, states, subject, suggestions, tags }: TopicShowProps) {
+export default function TopicShow({ topic, html, states, paths, subject, suggestions, tags }: TopicShowProps) {
     const user = usePage().props.auth?.user;
     const isOwner = user?.user_handle === topic.owner_id;
 
@@ -39,6 +41,21 @@ export default function TopicShow({ topic, html, states, subject, suggestions, t
 
             <div className="grid grid-cols-1 gap-8 p-4">
                 <header className="grid grid-cols-1 gap-3">
+                    {paths.map((path) => (
+                        <p key={path.url} className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+                            <Link href={path.url} className="flex min-w-0 items-center gap-2 font-medium hover:underline">
+                                <Route className="size-4 shrink-0" aria-hidden />
+                                <span className="min-w-0 break-words">
+                                    <bdi>{path.title}</bdi>: {t('station {n} of {total}', { n: path.number, total: path.total })}
+                                </span>
+                            </Link>
+                            {path.after && (
+                                <Link href={path.after.url} className="text-muted-foreground min-w-0 break-words hover:underline">
+                                    {t('After it: {name}', { name: path.after.title })}
+                                </Link>
+                            )}
+                        </p>
+                    ))}
                     <div className="flex flex-wrap items-start justify-between gap-3">
                         <h1 className="min-w-0 text-2xl font-bold break-words">
                             <bdi>{topic.title}</bdi>

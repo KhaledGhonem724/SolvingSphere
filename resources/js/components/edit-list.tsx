@@ -10,14 +10,16 @@ import { type FormEvent, useState } from 'react';
 
 type ListForm = { title: string; description: string; visibility: Sheet['visibility']; tag_id: number | '' };
 
+const TITLES = { sheet: 'Edit the sheet', topic: 'Edit the topic', roadmap: 'Edit the roadmap' };
+
 interface EditListProps {
-    type: ListType;
-    list: Sheet | Topic;
+    type: ListType | 'roadmap';
+    list: Pick<Sheet, 'id' | 'title' | 'description' | 'visibility'> | Topic;
     /** Tags that a topic can be about */
     tags?: Array<{ id: number; name: string }>;
 }
 
-/** The button and the form for the name, the text and the visitors of a sheet or topic. */
+/** The button and the form for the name, the text and the visitors of a sheet, topic or roadmap. */
 export function EditList({ type, list, tags }: EditListProps) {
     const saved: ListForm = {
         title: list.title,
@@ -51,7 +53,7 @@ export function EditList({ type, list, tags }: EditListProps) {
                 </Button>
             </DialogTrigger>
             <DialogContent className="max-h-[85svh] overflow-y-auto">
-                <DialogTitle>{t(type === 'sheet' ? 'Edit the sheet' : 'Edit the topic')}</DialogTitle>
+                <DialogTitle>{t(TITLES[type])}</DialogTitle>
                 <DialogDescription className="sr-only">{t('Its name, its text and who can see it.')}</DialogDescription>
                 <form onSubmit={submit} className="grid gap-4">
                     <InputField

@@ -120,8 +120,7 @@ class SheetController extends Controller
     {
         $data = $request->validate(['title' => 'required|string|max:255', 'token' => 'nullable|string']);
         // Someone who has the link of a private sheet can read it, so they can copy it too
-        abort_unless($sheet->isVisibleTo($request->user())
-            || ($sheet->share_token && hash_equals($sheet->share_token, $data['token'] ?? '')), 403);
+        abort_unless($sheet->isVisibleTo($request->user()) || $sheet->opensWith($data['token'] ?? null), 403);
 
         return to_route('sheet.show', $sheet->copyFor($request->user(), $data['title'])->id)
             ->with('success', 'This copy is yours. Only you can see it until you make it public.');

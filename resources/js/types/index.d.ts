@@ -125,6 +125,35 @@ export interface Topic extends Container {
     lesson?: string | null;
 }
 
-export interface Roadmap extends Container {
-    topics: Array<Container & { problems_count: number }>;
+/** A topic of a roadmap */
+export type Station =
+    /** Its owner closed it. Only the owner of the roadmap gets it, to take it out. */
+    | { id: number; open: false }
+    | {
+          id: number;
+          open: true;
+          title: string;
+          description: string | null;
+          url: string;
+          has_lesson: boolean;
+          /** How many videos and articles */
+          resources: number;
+          problems: number;
+          solved: number;
+          done: boolean;
+          /** The visitor said that it is done */
+          marked: boolean;
+      };
+
+/** How far the visitor is on a roadmap */
+export interface RoadmapPath {
+    stations: Station[];
+    /** Stations */
+    done: number;
+    total: number;
+    percent: number;
+    /** What to do now: the lesson of a station, or a problem of it */
+    next: { id: number; number: number; station: string; title: string; url: string } | null;
 }
+
+export type Roadmap = Container;

@@ -19,7 +19,8 @@ type ListId = { type: ListType; id: number };
 const path = ({ type, id }: ListId) => `/my-lists/${type}/${id}`;
 
 /** The page of a list */
-export const listUrl = ({ type, id }: ListId) => (type === 'sheet' ? `/sheet/${id}` : `/topics/${id}`);
+export const listUrl = ({ type, id }: { type: ListType | 'roadmap'; id: number }) =>
+    `/${{ sheet: 'sheet', topic: 'topics', roadmap: 'roadmaps' }[type]}/${id}`;
 
 export const myLists = (problems: string[], signal?: AbortSignal) =>
     api<MyList[]>(`/my-lists?${new URLSearchParams(problems.map((handle) => ['problems[]', handle]))}`, 'GET', undefined, signal);
@@ -45,3 +46,15 @@ export const setSheetNote = (sheet: number, problem: string, note: string) => ap
 export const arrangeTopic = (topic: number, levels: Partial<Record<Level | 'none', string[]>>) => api(`/topics/${topic}/order`, 'PUT', { levels });
 /** Saves all the videos and articles of a topic */
 export const setTopicResources = (topic: number, resources: Resource[]) => api(`/topics/${topic}/resources`, 'PUT', { resources });
+
+export type TopicCard = Pick<MyList, 'id' | 'title' | 'visibility' | 'problems_count'>;
+
+export const findTopics = (q: string, signal: AbortSignal) =>
+    api<TopicCard[]>(`/topic-picker?${new URLSearchParams({ q })}`, 'GET', undefined, signal);
+/** A topic that is there, or a new one with this name */
+export const addStation = (roadmap: number, topic: { id: number } | { title: string }) => api(`/roadmaps/${roadmap}/topics`, 'POST', topic);
+export const removeStation = (roadmap: number, topic: number) => api(`/roadmaps/${roadmap}/topics/${topic}`, 'DELETE');
+export const arrangeStations = (roadmap: number, topics: number[]) => api(`/roadmaps/${roadmap}/order`, 'PUT', { topics });
+/** The token shows that the visitor has the link of a private roadmap */
+export const markStation = (roadmap: number, topic: number, done: boolean, token: string | null) =>
+    api(`/roadmaps/${roadmap}/topics/${topic}/done`, 'PUT', { done, token });

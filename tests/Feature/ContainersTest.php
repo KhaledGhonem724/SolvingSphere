@@ -1,6 +1,5 @@
 <?php
 
-use App\Models\Problem;
 use App\Models\Roadmap;
 use App\Models\Sheet;
 use App\Models\Topic;
@@ -31,8 +30,8 @@ test('creating validates and only private ones get a share link', function (stri
 
     foreach (['public', 'private'] as $visibility) {
         $this->post($url, ['title' => $visibility, 'visibility' => $visibility])->assertSessionHasNoErrors()
-            // The owner of a sheet or topic goes on by adding problems
-            ->assertRedirect($model === Roadmap::class ? $url : "$url/".$model::max('id'));
+            // The owner goes on by filling it
+            ->assertRedirect("$url/".$model::max('id'));
     }
 
     expect($model::where('title', 'public')->sole()->share_token)->toBeNull()
@@ -88,34 +87,4 @@ test('a request in the background does not use up the messages of a form', funct
     // The page has shown it, so it does not come back
     $background();
     $this->get($url)->assertInertia(fn ($page) => $page->where('flash.success', null)->has('errors', 0));
-});
-
-test('a roadmap asks for a topic when every row is empty', function () {
-    $roadmap = container(Roadmap::class, $this->owner);
-
-    $this->post('/roadmaps/add-topic', ['roadmap_id' => $roadmap->id, 'topics' => []])->assertSessionHasErrors(['topics' => 'Choose a topic.']);
-});
-
-test('a roadmap takes visible topics but never a private topic of someone else', function () {
-    $roadmap = container(Roadmap::class, $this->owner);
-    $mine = container(Topic::class, $this->owner, 'private', 'mine');
-    $public = container(Topic::class, $this->other, 'public', 'public');
-    $secret = container(Topic::class, $this->other, 'private', 'secret');
-    $public->problems()->attach(Problem::factory()->create());
-    $add = fn (array $topics) => $this->post('/roadmaps/add-topic', [
-        'roadmap_id' => $roadmap->id, 'topics' => array_map(fn ($topic) => ['id' => $topic->id], $topics),
-    ]);
-
-    $add([$mine, $secret])->assertForbidden();
-    expect($roadmap->topics()->count())->toBe(0);
-
-    $add([$public, $mine])->assertRedirect("/roadmaps/{$roadmap->id}");
-    $this->get("/roadmaps/{$roadmap->id}")->assertInertia(fn ($page) => $page
-        ->where('roadmap.topics.0.title', 'public')->where('roadmap.topics.0.problems_count', 1)->where('roadmap.topics.1.title', 'mine'));
-
-    // In the order they were added, whichever columns are read
-    expect($roadmap->topics()->pluck('title')->all())->toBe(['public', 'mine']);
-
-    $this->delete("/roadmaps/{$roadmap->id}/remove-topic/{$mine->id}")->assertRedirect();
-    expect($roadmap->topics()->pluck('title')->all())->toBe(['public']);
 });

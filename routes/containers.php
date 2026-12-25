@@ -1,12 +1,10 @@
 <?php
 
-
-use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Containers\MyListController;
+use App\Http\Controllers\Containers\RoadmapController;
 use App\Http\Controllers\Containers\SheetController;
 use App\Http\Controllers\Containers\TopicController;
-use App\Http\Controllers\Containers\RoadmapController;
-
+use Illuminate\Support\Facades\Route;
 
 Route::middleware('auth')->group(function () {
     Route::get('/sheet', [SheetController::class, 'index'])->name('sheet.index');
@@ -77,7 +75,6 @@ Route::middleware('auth')->group(function () {
 // 🔸 Public Viewer (optional)
 Route::get('/topics/shared/{token}', [TopicController::class, 'shared'])->name('topics.shared');
 
-
 // 🛣️ Roadmaps (Requires Auth)
 // 🔹 Roadmaps Routes
 Route::middleware('auth')->group(function () {
@@ -87,14 +84,18 @@ Route::middleware('auth')->group(function () {
 
     Route::get('/roadmaps/{id}', [RoadmapController::class, 'show'])->name('roadmaps.show');
 
-    // 🔹 Add Topics
-    Route::get('/roadmaps/{roadmap}/add-topic', [RoadmapController::class, 'addTopicsView'])->name('roadmaps.add_topic_view');
-    Route::post('/roadmaps/add-topic', [RoadmapController::class, 'addTopics'])->name('roadmaps.add_topic');
-    Route::delete('/roadmaps/{roadmap}/remove-topic/{topicId}', [RoadmapController::class, 'removeTopic'])
-        ->name('roadmaps.remove_topic');
+    Route::put('/roadmaps/{roadmap}', [RoadmapController::class, 'update'])->name('roadmaps.update');
 
-    // 🔹 Remove Topic (optional)
-    Route::delete('/roadmaps/{roadmap}/remove-topic/{topicId}', [RoadmapController::class, 'removeTopic'])->name('roadmaps.remove_topic');
+    // Its stations, changed on the page of the roadmap
+    Route::get('/topic-picker', [TopicController::class, 'pick'])->name('topics.pick');
+    Route::post('/roadmaps/{roadmap}/topics', [RoadmapController::class, 'addTopic'])->name('roadmaps.topics.add');
+    Route::put('/roadmaps/{roadmap}/order', [RoadmapController::class, 'arrange'])->name('roadmaps.arrange');
+    Route::delete('/roadmaps/{roadmap}/topics/{topic}', [RoadmapController::class, 'removeTopic'])->name('roadmaps.topics.remove');
+
+    // Walking it
+    Route::post('/roadmaps/{roadmap}/start', [RoadmapController::class, 'start'])->name('roadmaps.start');
+    Route::delete('/roadmaps/{roadmap}/start', [RoadmapController::class, 'leave'])->name('roadmaps.leave');
+    Route::put('/roadmaps/{roadmap}/topics/{topic}/done', [RoadmapController::class, 'done'])->name('roadmaps.topics.done');
 
     // 🔹 Delete Roadmap
     Route::delete('/roadmaps/{roadmap}', [RoadmapController::class, 'destroy'])->name('roadmaps.destroy');

@@ -2,21 +2,15 @@
 
 namespace App\Models\Concerns;
 
-use App\Models\User;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 
-/** What a sheet and a topic have in common: an owner, and problems in an order. */
+/** What a sheet and a topic have in common: problems in an order. */
 trait HoldsProblems
 {
-    public const MAX_PROBLEMS = 500;
+    use Shareable;
 
-    public function isOwnedBy(?User $user): bool
-    {
-        return $user !== null && $this->owner_id === $user->user_handle;
-    }
+    public const MAX_PROBLEMS = 500;
 
     /**
      * Puts problems at the end, in the order given. Those that are in it already stay where they are.
@@ -46,25 +40,6 @@ trait HoldsProblems
     protected function placeForNew(): array
     {
         return [];
-    }
-
-    public function scopeVisibleTo(Builder $query, User $user): void
-    {
-        $query->where(fn ($either) => $either->where('visibility', 'public')->orWhere('owner_id', $user->user_handle));
-    }
-
-    public function isVisibleTo(?User $user): bool
-    {
-        return $this->visibility === 'public' || $this->isOwnedBy($user);
-    }
-
-    /** Changes who can see it. One that was public gets a new link, because others may know the old one. */
-    public function setVisibility(string $visibility): void
-    {
-        if ($visibility === 'private' && $this->visibility !== 'private') {
-            $this->share_token = (string) Str::uuid();
-        }
-        $this->visibility = $visibility;
     }
 
     /**

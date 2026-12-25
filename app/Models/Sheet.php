@@ -13,6 +13,8 @@ class Sheet extends Model
 {
     use HoldsProblems;
 
+    public const URL = '/sheet';
+
     protected $fillable = [
         'title',
         'description',

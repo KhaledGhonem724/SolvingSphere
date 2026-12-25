@@ -6,6 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Models\Problem;
 use App\Models\Tag;
 use App\Models\Topic;
+use App\Services\RoadmapProgress;
+use App\Support\Like;
 use App\Support\Markdown;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -23,6 +25,17 @@ class TopicController extends Controller
             'topics' => Topic::visibleTo($request->user())->withCount('problems')->get(),
             'authHandle' => $request->user()->user_handle,
         ]);
+    }
+
+    /** Topics for a roadmap, those of the user first. */
+    public function pick(Request $request): JsonResponse
+    {
+        $term = trim($request->validate(['q' => 'nullable|string|max:200'])['q'] ?? '');
+
+        return response()->json(Topic::visibleTo($request->user())->withCount('problems')
+            ->when($term !== '', fn ($query) => Like::any($query, ['title'], $term))
+            ->orderByRaw('owner_id = ? desc', [$request->user()->user_handle])->latest('updated_at')->latest('id')
+            ->limit(20)->get(['id', 'title', 'visibility', 'owner_id']));
     }
 
     public function create()
@@ -78,9 +91,8 @@ class TopicController extends Controller
     public function arrange(Request $request, Topic $topic): JsonResponse
     {
         abort_unless($topic->isOwnedBy($request->user()), 403);
-        $levels = [...Problem::DIFFICULTIES, 'none'];
         $data = $request->validate([
-            'levels' => ['required', 'array:'.implode(',', $levels)],
+            'levels' => ['required', 'array:'.implode(',', Topic::LEVELS)],
             'levels.*' => 'present|array|max:'.Topic::MAX_PROBLEMS,
             'levels.*.*' => 'required|string|max:255',
         ]);
@@ -134,6 +146,7 @@ class TopicController extends Controller
             'html' => $topic->lesson ? Markdown::html($topic->lesson) : null,
             // By handle: what the visitor solved or tried
             'states' => (object) ($user ? Problem::statesFor($user, $topic->problems) : []),
+            'paths' => fn () => $user ? app(RoadmapProgress::class)->through($topic, $user) : [],
             'subject' => fn () => $tag()?->only(['id', 'name']),
             'suggestions' => fn () => $mine && $tag() ? $this->suggestions($topic, $tag()) : [],
             'tags' => fn () => $mine ? Tag::has('problems')->orderBy('name')->get(['id', 'name']) : [],
