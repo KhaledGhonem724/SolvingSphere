@@ -1,4 +1,5 @@
 import { ListProblems } from '@/components/list-problems';
+import { TopicProblems } from '@/components/topic-problems';
 import { Button } from '@/components/ui/button';
 import AppLayout from '@/layouts/app-layout';
 import { t } from '@/lib/i18n';
@@ -46,7 +47,9 @@ export default function TopicShow({ topic }: { topic: Topic }) {
                     </div>
                 )}
 
-                <ListProblems type="topic" id={topic.id} problems={topic.problems} canEdit={isOwner} />
+                <ListProblems type="topic" id={topic.id} problems={topic.problems} canEdit={isOwner}>
+                    {(rows) => <TopicProblems topic={topic.id} {...rows} />}
+                </ListProblems>
             </div>
         </AppLayout>
     );

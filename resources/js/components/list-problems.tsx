@@ -1,15 +1,15 @@
+import { SelectField } from '@/components/field';
 import InputError from '@/components/input-error';
 import { ProblemPicker } from '@/components/problem-picker';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { ApiError, reasonOf } from '@/lib/api';
 import { t } from '@/lib/i18n';
-import { addToList, type ListType, pasteInList, removeFromList, restoreInList, setTopicLink } from '@/lib/lists';
+import { addToList, type ListType, pasteInList, removeFromList, restoreInList } from '@/lib/lists';
 import { type ListedProblem } from '@/types';
-import { Link, router } from '@inertiajs/react';
-import { ClipboardList, Link2, Search, Undo2, X } from 'lucide-react';
-import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
+import { router } from '@inertiajs/react';
+import { ClipboardList, Search, Undo2 } from 'lucide-react';
+import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState } from 'react';
 
 interface ListProblemsProps {
     type: ListType;
@@ -17,20 +17,36 @@ interface ListProblemsProps {
     problems: ListedProblem[];
     /** Whether the visitor may change it */
     canEdit: boolean;
+    /** The parts of a sheet that a problem can be added to */
+    sections?: Array<{ id: number; title: string }>;
+    /** Shows the problems */
+    children: (rows: RowsProps) => ReactNode;
+}
+
+export interface RowsProps {
+    /** Those that are not being taken out */
+    problems: ListedProblem[];
+    canEdit: boolean;
+    remove: (handle: string) => void;
+    /** Brings the page up to date after a change */
+    refresh: () => Promise<void>;
 }
 
 /** The problems of a sheet or topic. Its owner adds and takes out here, and each change is saved at once. */
-export function ListProblems({ type, id, problems, canEdit }: ListProblemsProps) {
+export function ListProblems({ type, id, problems, canEdit, sections = [], children }: ListProblemsProps) {
     const list = { type, id };
     const [adding, setAdding] = useState<'search' | 'paste' | null>(canEdit && problems.length === 0 ? 'search' : null);
     const [removed, setRemoved] = useState<ListedProblem | null>(null);
     const [error, setError] = useState('');
+    // Null adds at the end
+    const [chosenSection, setSection] = useState<number | null>(null);
+    const section = sections.find((other) => other.id === chosenSection)?.id;
     // What is chosen but not on the page yet, so that the buttons answer at once
     const [pending, setPending] = useState<Record<string, boolean>>({});
     const chosen = problems.map((problem) => problem.problem_handle).filter((handle) => pending[handle] !== false);
     chosen.push(...Object.keys(pending).filter((handle) => pending[handle] && !chosen.includes(handle)));
 
-    const refresh = () => new Promise<void>((resolve) => router.reload({ only: [type], onFinish: () => resolve() }));
+    const refresh = () => new Promise<void>((resolve) => router.reload({ only: [type, 'states'], onFinish: () => resolve() }));
 
     const save = async (handle: string, add: boolean, change: () => Promise<unknown>) => {
         setError('');
@@ -44,7 +60,7 @@ export function ListProblems({ type, id, problems, canEdit }: ListProblemsProps)
         setPending((now) => Object.fromEntries(Object.entries(now).filter(([other]) => other !== handle)));
     };
 
-    const add = (handle: string) => save(handle, true, () => addToList(list, [handle]));
+    const add = (handle: string) => save(handle, true, () => addToList(list, [handle], section));
 
     const remove = (handle: string) => {
         const problem = problems.find((other) => other.problem_handle === handle);
@@ -56,10 +72,8 @@ export function ListProblems({ type, id, problems, canEdit }: ListProblemsProps)
         if (!removed) return;
         const { problem_handle, pivot } = removed;
         setRemoved(null);
-        // A topic keeps its extra link too
-        void save(problem_handle, true, () =>
-            restoreInList(list, problem_handle, { position: pivot.position, ...(type === 'topic' && { external_link: pivot.external_link }) }),
-        );
+        const { position, external_link, section_id, note } = pivot;
+        void save(problem_handle, true, () => restoreInList(list, problem_handle, { position, external_link, section: section_id, note }));
     };
 
     const shown = problems.filter((problem) => pending[problem.problem_handle] !== false);
@@ -92,10 +106,19 @@ export function ListProblems({ type, id, problems, canEdit }: ListProblemsProps)
                 )}
             </div>
 
+            {adding && sections.length > 0 && (
+                <SelectField
+                    label={t('Add to the section')}
+                    className="max-w-xs"
+                    options={[...sections].reverse().map((other) => ({ value: other.id, label: other.title }))}
+                    value={section ?? sections[sections.length - 1].id}
+                    onChange={(value) => setSection(Number(value))}
+                />
+            )}
             {adding === 'search' && (
                 <ProblemPicker chosen={chosen} onToggle={(problem, on) => (on ? add(problem.problem_handle) : remove(problem.problem_handle))} />
             )}
-            {adding === 'paste' && <PasteLinks list={list} onAdded={refresh} />}
+            {adding === 'paste' && <PasteLinks list={list} section={section} onAdded={refresh} />}
             <InputError role="alert" message={error && t(error)} />
             <div role="status">
                 {removed && (
@@ -108,114 +131,8 @@ export function ListProblems({ type, id, problems, canEdit }: ListProblemsProps)
                 )}
             </div>
 
-            {shown.length > 0 ? (
-                <ol className="grid min-w-0 divide-y rounded-lg border">
-                    {shown.map((problem, index) => (
-                        <li key={problem.id} className="flex min-w-0 items-start gap-3 px-3 py-2">
-                            <span className="text-muted-foreground w-6 shrink-0 pt-1.5 text-end text-sm tabular-nums">{index + 1}</span>
-                            <div className="grid min-w-0 flex-1 gap-1 py-1">
-                                <Link
-                                    href={`/problems/${problem.problem_handle}`}
-                                    className="w-fit max-w-full font-medium break-words hover:underline"
-                                >
-                                    <bdi>{problem.title}</bdi>
-                                </Link>
-                                {type === 'topic' && <ExtraLink topic={id} problem={problem} canEdit={canEdit} onSaved={refresh} />}
-                            </div>
-                            {canEdit && (
-                                <Button
-                                    variant="ghost"
-                                    size="icon"
-                                    title={t('Remove')}
-                                    aria-label={t('Take out {name}', { name: problem.title })}
-                                    onClick={() => remove(problem.problem_handle)}
-                                >
-                                    <X />
-                                </Button>
-                            )}
-                        </li>
-                    ))}
-                </ol>
-            ) : (
-                <p className="text-muted-foreground rounded-lg border p-8 text-center text-sm">{t('No problems added yet.')}</p>
-            )}
+            {children({ problems: shown, canEdit, remove, refresh })}
         </section>
-    );
-}
-
-interface ExtraLinkProps {
-    topic: number;
-    problem: ListedProblem;
-    canEdit: boolean;
-    onSaved: () => Promise<void>;
-}
-
-/** Another page about a problem of a topic, such as an explanation. */
-function ExtraLink({ topic, problem, canEdit, onSaved }: ExtraLinkProps) {
-    const link = problem.pivot.external_link ?? '';
-    const [value, setValue] = useState<string | null>(null);
-    const [saving, setSaving] = useState(false);
-    const [error, setError] = useState('');
-
-    const submit = async (e: FormEvent) => {
-        e.preventDefault();
-        setSaving(true);
-        setError('');
-        try {
-            await setTopicLink(topic, problem.problem_handle, value!.trim());
-            await onSaved();
-            setValue(null);
-        } catch (reason) {
-            setError(reasonOf(reason));
-        }
-        setSaving(false);
-    };
-
-    if (value !== null) {
-        return (
-            <form onSubmit={submit} className="grid gap-2">
-                <div className="flex flex-wrap gap-2">
-                    <Input
-                        type="url"
-                        dir="ltr"
-                        className="min-w-48 flex-1"
-                        value={value}
-                        onChange={(e) => setValue(e.target.value)}
-                        aria-label={t('Link to an explanation')}
-                        aria-invalid={!!error}
-                        placeholder="https://"
-                        autoFocus
-                    />
-                    <Button type="submit" size="sm" disabled={saving}>
-                        {t('Save')}
-                    </Button>
-                    <Button type="button" variant="ghost" size="sm" onClick={() => setValue(null)}>
-                        {t('Cancel')}
-                    </Button>
-                </div>
-                <InputError role="alert" message={error && t(error)} />
-            </form>
-        );
-    }
-
-    return (
-        <div className="flex min-w-0 flex-wrap items-center gap-x-3 text-sm">
-            {link && (
-                <a href={link} target="_blank" rel="noopener noreferrer" dir="ltr" className="text-muted-foreground break-all hover:underline">
-                    {link}
-                </a>
-            )}
-            {canEdit && (
-                <button
-                    type="button"
-                    onClick={() => setValue(link)}
-                    className="text-muted-foreground flex items-center gap-1 text-xs hover:underline"
-                >
-                    <Link2 className="size-3" aria-hidden />
-                    {t(link ? 'Change the link' : 'Add a link to an explanation')}
-                </button>
-            )}
-        </div>
     );
 }
 
@@ -228,7 +145,7 @@ const MOST = 40;
 type Result = { line: string; text: string; kind: 'added' | 'known' | 'failed' };
 
 /** Many problems at once, from any site we know. They go one by one, because some sites are slow to answer. */
-function PasteLinks({ list, onAdded }: { list: { type: ListType; id: number }; onAdded: () => Promise<void> }) {
+function PasteLinks({ list, section, onAdded }: { list: { type: ListType; id: number }; section?: number; onAdded: () => Promise<void> }) {
     const id = useId();
     const [text, setText] = useState('');
     const [results, setResults] = useState<Result[]>([]);
@@ -253,7 +170,7 @@ function PasteLinks({ list, onAdded }: { list: { type: ListType; id: number }; o
             const line = waiting[0];
             setLeft(waiting.length);
             try {
-                const { title, added } = await pasteInList(list, line);
+                const { title, added } = await pasteInList(list, line, section);
                 setResults((now) => [...now, { line, text: title, kind: added ? 'added' : 'known' }]);
             } catch (reason) {
                 // Not the fault of this link, so it and the rest stay in the box

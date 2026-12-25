@@ -95,12 +95,17 @@ export interface ListedProblem {
     id: number;
     problem_handle: string;
     title: string;
-    /** Only topics have the link */
-    pivot: { position: number; external_link?: string | null };
+    difficulty?: string | null;
+    /** Topics have the link, and sheets have the section and the note */
+    pivot: { position: number; external_link?: string | null; section_id?: number | null; note?: string | null };
 }
+
+/** What the user did with a problem */
+export type ProblemState = 'solved' | 'attempted';
 
 export interface Sheet extends Container {
     problems: ListedProblem[];
+    sections: Array<{ id: number; title: string }>;
 }
 
 export interface Topic extends Container {

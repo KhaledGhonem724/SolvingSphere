@@ -1,12 +1,14 @@
 import DifficultyBadge from '@/components/arena/difficulty-badge';
 import InputError from '@/components/input-error';
+import { StateIcon } from '@/components/problem-state';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { api, reasonOf } from '@/lib/api';
 import { t } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
-import { Check, CircleDashed, Plus } from 'lucide-react';
+import { type ProblemState } from '@/types';
+import { Check, Plus } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
 export interface PickedProblem {
@@ -14,7 +16,7 @@ export interface PickedProblem {
     title: string;
     website: string;
     difficulty: string | null;
-    state: 'solved' | 'attempted' | null;
+    state: ProblemState | null;
 }
 
 interface ProblemPickerProps {
@@ -132,7 +134,7 @@ export function ProblemPicker({ chosen, onToggle, judged, full }: ProblemPickerP
                                 <span className="grid min-w-0 flex-1">
                                     <span className="flex min-w-0 items-center gap-1.5 text-sm">
                                         <bdi className="truncate">{problem.title}</bdi>
-                                        <ProblemState state={problem.state} />
+                                        {problem.state && <StateIcon state={problem.state} />}
                                     </span>
                                     <span className="text-muted-foreground text-xs">{problem.website}</span>
                                 </span>
@@ -161,17 +163,5 @@ export function ProblemPicker({ chosen, onToggle, judged, full }: ProblemPickerP
                 </Button>
             )}
         </div>
-    );
-}
-
-function ProblemState({ state }: { state: PickedProblem['state'] }) {
-    if (!state) return null;
-    const Icon = state === 'solved' ? Check : CircleDashed;
-
-    return (
-        <Icon
-            className={cn('size-3.5 shrink-0', state === 'solved' ? 'text-green-600' : 'text-amber-600')}
-            aria-label={t(state === 'solved' ? 'Solved' : 'Tried')}
-        />
     );
 }

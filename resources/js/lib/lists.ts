@@ -1,4 +1,5 @@
 import { api } from '@/lib/api';
+import { type Layout } from '@/lib/sheet-layout';
 
 export type ListType = 'sheet' | 'topic';
 
@@ -22,11 +23,19 @@ export const listUrl = ({ type, id }: ListId) => (type === 'sheet' ? `/sheet/${i
 export const myLists = (problems: string[], signal?: AbortSignal) =>
     api<MyList[]>(`/my-lists?${new URLSearchParams(problems.map((handle) => ['problems[]', handle]))}`, 'GET', undefined, signal);
 export const createList = (list: { type: ListType; title: string; public: boolean; problems: string[] }) => api<MyList>('/my-lists', 'POST', list);
-export const addToList = (list: ListId, problems: string[]) => api<MyList>(path(list), 'POST', { problems });
+/** In a sheet they go to the last section when none is given */
+export const addToList = (list: ListId, problems: string[], section?: number) => api<MyList>(path(list), 'POST', { problems, section });
 export const removeFromList = (list: ListId, problems: string[]) => api<MyList>(path(list), 'DELETE', { problems });
-export const restoreInList = (list: ListId, problem: string, place: { position: number; external_link?: string | null }) =>
+type Place = { position: number; external_link?: string | null; section?: number | null; note?: string | null };
+
+export const restoreInList = (list: ListId, problem: string, place: Place) =>
     api<MyList>(`${path(list)}/restore`, 'POST', { problems: [problem], ...place });
-export const pasteInList = (list: ListId, line: string) =>
-    api<{ problem_handle: string; title: string; added: boolean }>(`${path(list)}/paste`, 'POST', { line });
+export const pasteInList = (list: ListId, line: string, section?: number) =>
+    api<{ problem_handle: string; title: string; added: boolean }>(`${path(list)}/paste`, 'POST', { line, section });
 export const setTopicLink = (topic: number, problem: string, external_link: string) =>
     api<MyList>(`/my-lists/topic/${topic}/link`, 'PUT', { problems: [problem], external_link });
+
+/** Saves the order and the sections of a whole sheet */
+export const arrangeSheet = (sheet: number, [loose, ...sections]: Layout) =>
+    api(`/sheet/${sheet}/order`, 'PUT', { problems: loose.problems, sections });
+export const setSheetNote = (sheet: number, problem: string, note: string) => api(`/sheet/${sheet}/note`, 'PUT', { problem, note });

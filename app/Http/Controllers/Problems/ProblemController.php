@@ -15,7 +15,6 @@ use App\Support\Like;
 use App\Support\Markdown;
 
 use App\Models\LinkedAccount;
-use App\Models\ExternalProblem;
 use App\Models\Problem;
 use App\Models\ProblemReview;
 use App\Models\Tag;
@@ -91,32 +90,9 @@ class ProblemController extends Controller
                 'tags' => array_map('intval', (array) $request->input('tags', [])),
                 'match_all_tags' => $request->boolean('match_all_tags'),
             ],
-            'userSubmissions' => $user ? $this->statusByHandle($problems->getCollection(), $user->user_handle) : [],
+            'userSubmissions' => $user ? array_map(fn ($state) => ['result' => $state], Problem::statesFor($user, $problems->getCollection())) : [],
         ]);
     }
-
-    /**
-     * Best status of each problem for one user, keyed by problem handle.
-     * Problems without submissions are left out (the page shows them as "todo").
-     */
-    private function statusByHandle($problems, string $userHandle): array
-    {
-        $results = Submission::where('owner_id', $userHandle)
-            ->whereIn('problem_id', $problems->pluck('id'))
-            ->get(['problem_id', 'result'])
-            ->groupBy('problem_id');
-
-        $elsewhere = ExternalProblem::whereIn('problem_id', $problems->pluck('id'))
-            ->whereHas('solves', fn ($solves) => $solves->where('user_id', $userHandle))->pluck('problem_id')->flip();
-
-        return $problems
-            ->filter(fn ($problem) => $results->has($problem->id) || $elsewhere->has($problem->id))
-            ->mapWithKeys(fn ($problem) => [$problem->problem_handle => [
-                'result' => $elsewhere->has($problem->id) || $results[$problem->id]->contains('result', 'succeeded') ? 'solved' : 'attempted',
-            ]])
-            ->all();
-    }
-
 
     /**
      * Suggestions for the "add problem" forms.
@@ -143,11 +119,11 @@ class ProblemController extends Controller
             ->when($data['todo'] ?? false, fn ($query) => $query->inState($user, 'todo'))
             ->when($data['judged'] ?? false, fn ($query) => $query->withResult())
             ->orderBy('title')->orderBy('id')->simplePaginate(isset($data['handles']) ? 100 : 12);
-        $states = $this->statusByHandle($problems->getCollection(), $user->user_handle);
+        $states = Problem::statesFor($user, $problems->getCollection());
 
         return response()->json([
             'problems' => $problems->getCollection()->map(fn (Problem $problem) => $problem->only(['problem_handle', 'title', 'website', 'difficulty'])
-                + ['state' => $states[$problem->problem_handle]['result'] ?? null]),
+                + ['state' => $states[$problem->problem_handle] ?? null]),
             'more' => $problems->hasMorePages(),
         ]);
     }

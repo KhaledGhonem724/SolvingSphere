@@ -54,7 +54,7 @@ class MyListController extends Controller
     {
         $list = $this->mine($request, $type, $id);
         $problems = $this->problems($request, required: true);
-        $list->addProblems(collect($problems->modelKeys()));
+        $list->addProblems(collect($problems->modelKeys()), $this->place($request, $list));
 
         return response()->json($this->fresh($type, $list, $problems));
     }
@@ -73,11 +73,13 @@ class MyListController extends Controller
     public function restore(Request $request, string $type, int $id): JsonResponse
     {
         $list = $this->mine($request, $type, $id);
-        $data = $request->validate(['position' => 'required|integer|min:0|max:65535', ...$this->linkRules()]);
+        $data = $request->validate(['position' => 'required|integer|min:0|max:65535', 'note' => 'nullable|string|max:1000', ...$this->linkRules()]);
         $problems = $this->problems($request, required: true);
         $list->addProblems(collect($problems->modelKeys()));
         $list->problems()->updateExistingPivot($problems->sole()->id, ['position' => $data['position']]
-            + ($type === 'topic' ? ['external_link' => $data['external_link'] ?? null] : []));
+            + ($type === 'topic'
+                ? ['external_link' => $data['external_link'] ?? null]
+                : ['note' => $data['note'] ?? null] + ($this->place($request, $list) ?? ['section_id' => null])));
 
         return response()->json($this->fresh($type, $list, $problems));
     }
@@ -111,7 +113,7 @@ class MyListController extends Controller
             }], 422);
         }
 
-        return response()->json($problem->only(['problem_handle', 'title']) + ['added' => $list->addProblems(collect([$problem->id])) === 1]);
+        return response()->json($problem->only(['problem_handle', 'title']) + ['added' => $list->addProblems(collect([$problem->id]), $this->place($request, $list)) === 1]);
     }
 
     private function fromLine(string $line, Request $request, ProblemCatalog $catalog): ?Problem
@@ -122,6 +124,14 @@ class MyListController extends Controller
         }
 
         return ProblemCatalog::parse($line) ? $catalog->fromLink($line) : Problem::firstWhere('problem_handle', $line);
+    }
+
+    /** The section that was asked for. Null when there is none, or when it was deleted in the meantime. */
+    private function place(Request $request, Sheet|Topic $list): ?array
+    {
+        $id = $request->validate(['section' => 'nullable|integer'])['section'] ?? null;
+
+        return $id && $list instanceof Sheet && $list->sections()->whereKey($id)->exists() ? ['section_id' => (int) $id] : null;
     }
 
     private function mine(Request $request, string $type, int $id): Sheet|Topic

@@ -39,7 +39,7 @@ class SheetPolicy
      */
     public function update(User $user, Sheet $sheet): bool
     {
-        return false;
+        return $user->user_handle === $sheet->owner_id;
     }
 
     /**

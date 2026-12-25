@@ -3,6 +3,7 @@ import DifficultyBadge from '@/components/arena/difficulty-badge';
 import { SelectField } from '@/components/field';
 import { FilterDialog, TagPicker } from '@/components/filter-dialog';
 import { Pagination } from '@/components/pagination';
+import { STATES, StateIcon } from '@/components/problem-state';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -13,7 +14,7 @@ import { t } from '@/lib/i18n';
 import { PROBLEM_TYPES, topicTags } from '@/lib/problems';
 import { type Paginated } from '@/types';
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import { Check, CircleDashed, Globe, ListPlus, Pencil, Plus, Search } from 'lucide-react';
+import { Globe, ListPlus, Pencil, Plus, Search } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 
 interface Problem {
@@ -39,7 +40,6 @@ interface ProblemsIndexProps {
 }
 
 const NONE: Filters = { title: '', website: '', difficulty: '', state: '', type: '', tags: [], match_all_tags: false };
-const STATES = { solved: 'Solved', attempted: 'Tried', todo: 'Not tried' };
 /** How many problems one request may add */
 const MOST = 100;
 const LEVELS = { easy: 'Easy', medium: 'Medium', hard: 'Hard' };
@@ -199,7 +199,7 @@ export default function ProblemsIndex({ problems, allTags, websites, filters: ap
                                         )}
                                         {user && (
                                             <td className="px-3 py-2">
-                                                <StatusIcon state={userSubmissions[problem.problem_handle]?.result} />
+                                                <StateIcon state={userSubmissions[problem.problem_handle]?.result} />
                                             </td>
                                         )}
                                         <td className="px-3 py-2 font-medium">
@@ -301,17 +301,5 @@ export default function ProblemsIndex({ problems, allTags, websites, filters: ap
                 )}
             </div>
         </AppLayout>
-    );
-}
-
-function StatusIcon({ state }: { state?: 'solved' | 'attempted' }) {
-    if (!state) return <span className="sr-only">{t('Not tried')}</span>;
-    const Icon = state === 'solved' ? Check : CircleDashed;
-
-    return (
-        <span title={t(STATES[state])}>
-            <Icon className={state === 'solved' ? 'size-4 text-green-600' : 'size-4 text-amber-600'} aria-hidden />
-            <span className="sr-only">{t(STATES[state])}</span>
-        </span>
     );
 }

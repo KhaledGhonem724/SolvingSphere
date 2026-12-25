@@ -17,6 +17,12 @@ Route::middleware('auth')->group(function () {
     // The page of the sheet has the adding now; old links still work
     Route::redirect('/sheet/{sheet}/add-problem', '/sheet/{sheet}');
 
+    Route::get('/sheet-picker', [SheetController::class, 'pick'])->name('sheet.pick');
+    Route::get('/sheet/{sheet}/problems', [SheetController::class, 'problems'])->name('sheet.problems');
+    Route::put('/sheet/{sheet}', [SheetController::class, 'update'])->name('sheet.update');
+    Route::put('/sheet/{sheet}/order', [SheetController::class, 'arrange'])->name('sheet.arrange');
+    Route::put('/sheet/{sheet}/note', [SheetController::class, 'note'])->name('sheet.note');
+    Route::post('/sheet/{sheet}/copy', [SheetController::class, 'copy'])->middleware('throttle:20,1')->name('sheet.copy');
     Route::post('/sheet/{sheet}', [SheetController::class, 'post'])->name('sheet.post');
     Route::delete('/sheet/{sheet}', [SheetController::class, 'destroy'])
         ->middleware(['auth'])
