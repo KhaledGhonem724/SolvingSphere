@@ -20,7 +20,7 @@ class RoadmapController extends Controller
         $user = $request->user();
 
         return Inertia::render('Containers/Roadmaps', [
-            'roadmaps' => Roadmap::visibleTo($user)->withCount('topics')->get(),
+            'roadmaps' => Roadmap::visibleTo($user)->withCount('topics')->recommendedFirst()->orderBy('id')->get(),
             'authHandle' => $user->user_handle,
             // Those that the user started, by id
             'started' => (object) collect($this->progress->mine($user))->mapWithKeys(fn (array $path) => [$path['id'] => $path['percent']])->all(),
@@ -149,7 +149,7 @@ class RoadmapController extends Controller
         $user = $request->user();
 
         return Inertia::render('Containers/RoadmapShow', [
-            'roadmap' => $roadmap->only(['id', 'title', 'description', 'visibility', 'owner_id', 'share_token']),
+            'roadmap' => $roadmap->only(['id', 'title', 'description', 'visibility', 'owner_id', 'share_token', 'recommended_at']),
             'path' => fn () => $this->progress->for($roadmap->newCollection([$roadmap]), $user)[$roadmap->id],
             'started' => fn () => $user !== null && $roadmap->walkers()->whereKey($user->user_handle)->exists(),
         ]);

@@ -9,6 +9,11 @@ use Illuminate\Support\Str;
 /** An owner decides who sees it: everybody, or those who have its link. The model says in URL where it opens. */
 trait Shareable
 {
+    public function initializeShareable(): void
+    {
+        $this->mergeCasts(['recommended_at' => 'datetime']);
+    }
+
     public function isOwnedBy(?User $user): bool
     {
         return $user !== null && $this->owner_id === $user->user_handle;
@@ -31,6 +36,24 @@ trait Shareable
             $this->share_token = (string) Str::uuid();
         }
         $this->visibility = $visibility;
+        if ($visibility === 'private') {
+            // Nobody else finds it in the lists any more
+            $this->recommended_at = null;
+        }
+    }
+
+    /** The staff say that it is good, or take that back. Only what everybody can see gets the mark. */
+    public function recommend(bool $recommended): void
+    {
+        // Straight in the table: it is not a change of the owner, and the owner may close the list at the same moment
+        static::whereKey($this->getKey())->when($recommended, fn (Builder $query) => $query->where('visibility', 'public'))
+            ->toBase()->update(['recommended_at' => $recommended ? now() : null]);
+        $this->refresh();
+    }
+
+    public function scopeRecommendedFirst(Builder $query): void
+    {
+        $query->orderByDesc('recommended_at');
     }
 
     /** Whether somebody who opened it with this link may still see it */

@@ -1,5 +1,6 @@
 import { EditList } from '@/components/edit-list';
 import { ProgressBar } from '@/components/progress-bar';
+import { RecommendButton, RecommendedMark } from '@/components/recommended';
 import { RoadmapStations } from '@/components/roadmap-stations';
 import { Button } from '@/components/ui/button';
 import AppLayout from '@/layouts/app-layout';
@@ -31,24 +32,31 @@ export default function RoadmapShow({ roadmap, path, started }: RoadmapShowProps
             <div className="grid grid-cols-1 gap-6 p-4">
                 <header className="grid grid-cols-1 gap-3">
                     <div className="flex flex-wrap items-start justify-between gap-3">
-                        <h1 className="min-w-0 text-2xl font-bold break-words">
-                            <bdi>{roadmap.title}</bdi>
-                        </h1>
-                        {isOwner && (
-                            <div className="flex flex-wrap gap-2">
-                                <EditList type="roadmap" list={roadmap} />
-                                <Button
-                                    variant="outline"
-                                    size="sm"
-                                    className="text-red-700 dark:text-red-400"
-                                    onClick={() =>
-                                        confirm(t('Are you sure you want to delete this entire roadmap?')) && router.delete(`/roadmaps/${roadmap.id}`)
-                                    }
-                                >
-                                    <Trash2 /> {t('Delete')}
-                                </Button>
-                            </div>
-                        )}
+                        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+                            <h1 className="min-w-0 text-2xl font-bold break-words">
+                                <bdi>{roadmap.title}</bdi>
+                            </h1>
+                            {roadmap.recommended_at && <RecommendedMark />}
+                        </div>
+                        <div className="flex flex-wrap gap-2">
+                            <RecommendButton type="roadmap" list={roadmap} />
+                            {isOwner && (
+                                <>
+                                    <EditList type="roadmap" list={roadmap} />
+                                    <Button
+                                        variant="outline"
+                                        size="sm"
+                                        className="text-red-700 dark:text-red-400"
+                                        onClick={() =>
+                                            confirm(t('Are you sure you want to delete this entire roadmap?')) &&
+                                            router.delete(`/roadmaps/${roadmap.id}`)
+                                        }
+                                    >
+                                        <Trash2 /> {t('Delete')}
+                                    </Button>
+                                </>
+                            )}
+                        </div>
                     </div>
                     {roadmap.description && (
                         <p className="text-muted-foreground max-w-3xl break-words whitespace-pre-line">

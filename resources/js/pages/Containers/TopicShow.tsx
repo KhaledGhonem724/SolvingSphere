@@ -1,6 +1,7 @@
 import { EditList } from '@/components/edit-list';
 import { ListProblems } from '@/components/list-problems';
 import { ListProgress } from '@/components/list-progress';
+import { RecommendButton, RecommendedMark } from '@/components/recommended';
 import { TopicLesson } from '@/components/topic-lesson';
 import { levelsOf, type Suggestion, Suggestions, TopicProblems } from '@/components/topic-problems';
 import { TopicResources } from '@/components/topic-resources';
@@ -57,24 +58,30 @@ export default function TopicShow({ topic, html, states, paths, subject, suggest
                         </p>
                     ))}
                     <div className="flex flex-wrap items-start justify-between gap-3">
-                        <h1 className="min-w-0 text-2xl font-bold break-words">
-                            <bdi>{topic.title}</bdi>
-                        </h1>
-                        {isOwner && (
-                            <div className="flex flex-wrap gap-2">
-                                <EditList type="topic" list={topic} tags={tags} />
-                                <Button
-                                    variant="outline"
-                                    size="sm"
-                                    className="text-red-700 dark:text-red-400"
-                                    onClick={() =>
-                                        confirm(t('Are you sure you want to delete this entire topic?')) && router.delete(`/topics/${topic.id}`)
-                                    }
-                                >
-                                    <Trash2 /> {t('Delete')}
-                                </Button>
-                            </div>
-                        )}
+                        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+                            <h1 className="min-w-0 text-2xl font-bold break-words">
+                                <bdi>{topic.title}</bdi>
+                            </h1>
+                            {topic.recommended_at && <RecommendedMark />}
+                        </div>
+                        <div className="flex flex-wrap gap-2">
+                            <RecommendButton type="topic" list={topic} />
+                            {isOwner && (
+                                <>
+                                    <EditList type="topic" list={topic} tags={tags} />
+                                    <Button
+                                        variant="outline"
+                                        size="sm"
+                                        className="text-red-700 dark:text-red-400"
+                                        onClick={() =>
+                                            confirm(t('Are you sure you want to delete this entire topic?')) && router.delete(`/topics/${topic.id}`)
+                                        }
+                                    >
+                                        <Trash2 /> {t('Delete')}
+                                    </Button>
+                                </>
+                            )}
+                        </div>
                     </div>
                     {topic.description && (
                         <p className="text-muted-foreground max-w-3xl break-words whitespace-pre-line">

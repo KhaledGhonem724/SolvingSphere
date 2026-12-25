@@ -2,6 +2,7 @@ import { EditList } from '@/components/edit-list';
 import { InputField } from '@/components/field';
 import { ListProblems } from '@/components/list-problems';
 import { ListProgress } from '@/components/list-progress';
+import { RecommendButton, RecommendedMark } from '@/components/recommended';
 import { SheetProblems } from '@/components/sheet-problems';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
@@ -35,10 +36,14 @@ export default function SheetShow({ sheet, states }: SheetShowProps) {
             <div className="grid grid-cols-1 gap-6 p-4">
                 <header className="grid grid-cols-1 gap-3">
                     <div className="flex flex-wrap items-start justify-between gap-3">
-                        <h1 className="min-w-0 text-2xl font-bold break-words">
-                            <bdi>{sheet.title}</bdi>
-                        </h1>
+                        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+                            <h1 className="min-w-0 text-2xl font-bold break-words">
+                                <bdi>{sheet.title}</bdi>
+                            </h1>
+                            {sheet.recommended_at && <RecommendedMark />}
+                        </div>
                         <div className="flex flex-wrap gap-2">
+                            <RecommendButton type="sheet" list={sheet} />
                             {isOwner && <EditList type="sheet" list={sheet} />}
                             {user && <CopySheet key={sheet.title} sheet={sheet} isOwner={isOwner} />}
                             {isOwner && (

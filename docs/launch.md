@@ -71,6 +71,8 @@ Make an account on the site, then `php artisan app:make-admin <user_handle>`.
 
 The text is in `database/data/beginners_path`. Every program there has its input and output under it, and the tests run it. Changing the files does not change a draft that was made before.
 
+Those with the authority `manage_containers` (Super Admin and Coach) see the button "Recommend" on public sheets, topics and roadmaps. What they recommend comes first in the lists. Making it private takes the mark away.
+
 ## 4. Backups
 
 `php artisan app:backup` writes the whole database to `storage/app/backups` while people use the site. The clock runs it at 04:00 (Cairo). The last 14 files stay. On MySQL it uses `mysqldump`; when that is not in PATH, give the full path in `MYSQLDUMP=` in `.env`.

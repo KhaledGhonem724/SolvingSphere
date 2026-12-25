@@ -1,4 +1,5 @@
 import InputError from '@/components/input-error';
+import { RecommendedMark } from '@/components/recommended';
 import { Input } from '@/components/ui/input';
 import { reasonOf } from '@/lib/api';
 import { t } from '@/lib/i18n';
@@ -80,6 +81,7 @@ export function StationPicker({ roadmap, chosen, onAdded }: StationPickerProps) 
                                     </span>
                                 )}
                             </span>
+                            {topic.recommended_at && <RecommendedMark />}
                             <span className="text-muted-foreground shrink-0 text-xs">
                                 {added ? t('In the path') : t('Problems: {n}', { n: topic.problems_count })}
                             </span>

@@ -31,7 +31,7 @@ class RoleAndAuthoritySeeder extends Seeder
              ['name' => 'manage_groups',
              'description' => 'Hide groups.'],
              ['name' => 'manage_containers',
-             'description' => 'Hide containers.'],
+             'description' => 'Recommend sheets, topics and roadmaps.'],
              ['name' => 'manage_users',
              'description' => 'Ban users.'],
             
