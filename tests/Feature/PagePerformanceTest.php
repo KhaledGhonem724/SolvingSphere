@@ -70,9 +70,6 @@ test('list pages do not send problem statements', function () {
         expect($problem)->not->toHaveKey('statement')->and($problem['title'])->toBe('Shortest Path');
     }
     expect($inTopic['pivot']['external_link'])->toBe('https://x.test');
-
-    expect(pageProps($this->get("/sheet/{$sheet->id}/add-problem")))->not->toHaveKey('problems')
-        ->and(pageProps($this->get("/topics/{$topic->id}/add-problem")))->not->toHaveKey('problems');
 });
 
 test('problems can be searched by handle or title', function () {

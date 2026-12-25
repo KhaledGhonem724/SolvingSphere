@@ -1,6 +1,6 @@
 import { InputField } from '@/components/field';
 import MarkdownEditor from '@/components/markdown-editor';
-import { cleanHandles, ProblemListField } from '@/components/problem-list-field';
+import { ProblemListField } from '@/components/problem-list-field';
 import { Button } from '@/components/ui/button';
 import AppLayout from '@/layouts/app-layout';
 import { toLocal, toUtc } from '@/lib/dates';
@@ -36,7 +36,7 @@ export default function EventForm({ group, event, type }: EventFormProps) {
         description: event?.description ?? '',
         starts_at: event ? toLocal(new Date(event.starts_at)) : inHours(1),
         ends_at: event ? toLocal(new Date(event.ends_at)) : inHours(isContest ? 3 : 24 * 7),
-        problems: event?.problems ?? [''],
+        problems: event?.problems ?? [],
         for_teams: event?.for_teams ?? false,
         freeze_minutes: String(event?.freeze_minutes ?? 30),
     });
@@ -48,7 +48,6 @@ export default function EventForm({ group, event, type }: EventFormProps) {
             type,
             starts_at: toUtc(form.starts_at),
             ends_at: toUtc(form.ends_at),
-            problems: cleanHandles(form.problems),
         }));
         if (event) put(`${url}/events/${event.id}`);
         else post(`${url}/events`);

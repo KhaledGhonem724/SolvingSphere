@@ -9,6 +9,8 @@ use App\Http\Controllers\Submissions\SubmissionController;
 
 // Outside the problems/ prefix so it cannot clash with a problem handle
 Route::get('problem-search', [ProblemController::class, 'search'])->middleware('auth')->name('problems.search');
+Route::get('problem-picker', [ProblemController::class, 'pick'])->middleware('auth')->name('problems.pick');
+Route::get('problem-tags', fn () => \App\Models\Tag::has('problems')->orderBy('name')->get(['id', 'name']))->middleware('auth')->name('problems.tags');
 
 Route::middleware('auth')->group(function () {
     Route::post('reviews/{problem}', [ReviewController::class, 'store'])->name('reviews.store');

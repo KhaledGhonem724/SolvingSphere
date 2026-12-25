@@ -327,6 +327,9 @@ html.dark {
     td {
         border: 1px solid var(--border);
         padding: 0.3em 0.6em;
+        /* A narrow column does not cut its words, because the table can scroll */
+        overflow-wrap: normal;
+        unicode-bidi: plaintext;
     }
     img {
         max-width: 100%;

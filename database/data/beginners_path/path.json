@@ -1,0 +1,116 @@
+{
+    "title": "طريق المبتدئين",
+    "description": "من أول شرط إلى البرمجة الديناميكية: 10 محطات، في كل محطة شرح قصير ومسائل من الأسهل إلى الأصعب، تُصحَّح هنا فورًا.",
+    "stations": [
+        {
+            "lesson": "01-conditions",
+            "title": "الشروط وباقي القسمة",
+            "description": "اقرأ المدخل، وقرّر، ثم اطبع الناتج.",
+            "tag": "Math",
+            "problems": ["leap", "raindrops"],
+            "resources": [
+                { "type": "video", "title": "Elzero Web School: If, Elif, Else", "url": "https://www.youtube.com/watch?v=v8ZehXS3XF0" },
+                { "type": "article", "title": "Python Tutorial: Control Flow (بالإنجليزية)", "url": "https://docs.python.org/3/tutorial/controlflow.html" }
+            ]
+        },
+        {
+            "lesson": "02-loops",
+            "title": "الحلقات",
+            "description": "كرّر الحساب، واعرف متى تتوقف.",
+            "tag": "Math",
+            "problems": ["grains", "difference-of-squares", "collatz-conjecture"],
+            "resources": [
+                { "type": "video", "title": "Elzero Web School: تدريبات على While", "url": "https://www.youtube.com/watch?v=9rU2fImqSR4" },
+                { "type": "video", "title": "Elzero Web School: تدريبات على For", "url": "https://www.youtube.com/watch?v=9JJDDKj_tGA" }
+            ]
+        },
+        {
+            "lesson": "03-lists",
+            "title": "القوائم والشبكات",
+            "description": "قيم كثيرة تحت اسم واحد، وكيف تمر عليها.",
+            "tag": "Arrays",
+            "problems": ["The highest temperature", "One list or two?", "sum-of-multiples", "saddle-points"],
+            "resources": [
+                { "type": "video", "title": "Elzero Web School: Lists", "url": "https://www.youtube.com/watch?v=EpZH9JozUzA" },
+                { "type": "article", "title": "Python Tutorial: Data Structures (بالإنجليزية)", "url": "https://docs.python.org/3/tutorial/datastructures.html" }
+            ]
+        },
+        {
+            "lesson": "04-strings",
+            "title": "النصوص",
+            "description": "مُرّ على الحروف، وابنِ منها نصًا جديدًا.",
+            "tag": "Strings",
+            "problems": ["reverse-string", "hamming", "rna-transcription", "acronym", "rotational-cipher", "run-length-encoding", "largest-series-product"],
+            "resources": [
+                { "type": "video", "title": "Elzero Web School: Indexing And Slicing", "url": "https://www.youtube.com/watch?v=PEp4oqzthnw" }
+            ]
+        },
+        {
+            "lesson": "05-counting",
+            "title": "العدّ بالمجموعات والقواميس",
+            "description": "هل رأيته من قبل؟ وكم مرة ظهر؟",
+            "tag": "Hash Maps",
+            "problems": ["pangram", "isogram", "scrabble-score", "word-count"],
+            "resources": [
+                { "type": "video", "title": "Elzero Web School: Set", "url": "https://www.youtube.com/watch?v=PSc6QX4Py7k" },
+                { "type": "video", "title": "Elzero Web School: Dictionary", "url": "https://www.youtube.com/watch?v=BQ7jFrysbQU" },
+                { "type": "article", "title": "USACO Guide: Sets & Maps (بالإنجليزية)", "url": "https://usaco.guide/bronze/intro-sets" }
+            ]
+        },
+        {
+            "lesson": "06-digits",
+            "title": "الخانات والنظام الثنائي",
+            "description": "فكّك العدد إلى خاناته، واكتبه في نظام آخر.",
+            "tag": "Math",
+            "problems": ["isbn-verifier", "secret-handshake", "armstrong-numbers", "luhn", "all-your-base"],
+            "resources": [
+                { "type": "video", "title": "MBI: التحويل بين الثنائي والعشري", "url": "https://www.youtube.com/watch?v=SGLaNY6w3Ic" }
+            ]
+        },
+        {
+            "lesson": "07-primes",
+            "title": "القواسم والأعداد الأولية",
+            "description": "لماذا يكفي أن تبحث حتى الجذر؟",
+            "tag": "Number Theory",
+            "problems": ["perfect-numbers", "nth-prime", "prime-factors", "sieve"],
+            "resources": [
+                { "type": "video", "title": "Mr Algorithms: غربال إراتوستينس", "url": "https://www.youtube.com/watch?v=fuEZwSLmi7g" },
+                { "type": "article", "title": "USACO Guide: Divisibility (بالإنجليزية)", "url": "https://usaco.guide/gold/divisibility" }
+            ]
+        },
+        {
+            "lesson": "08-binary-search",
+            "title": "سرعة الحل والبحث الثنائي",
+            "description": "احسب عدد الخطوات قبل أن تكتب الكود.",
+            "tag": "Binary Search",
+            "problems": ["Searching a sorted list", "binary-search", "Fast ways to find a value"],
+            "resources": [
+                { "type": "video", "title": "Adel Nasim: Complexity", "url": "https://www.youtube.com/watch?v=sHhVsGQz9MI" },
+                { "type": "video", "title": "محمود سامي: مفهوم الـ Binary Search", "url": "https://www.youtube.com/watch?v=kleyhFIsU5E" },
+                { "type": "article", "title": "USACO Guide: Time Complexity (بالإنجليزية)", "url": "https://usaco.guide/bronze/time-comp" }
+            ]
+        },
+        {
+            "lesson": "09-sorting-stacks",
+            "title": "الترتيب والـ Stack",
+            "description": "رتّب كما تريد، وتذكّر آخر ما حدث.",
+            "tag": "Stacks",
+            "problems": ["anagram", "matching-brackets"],
+            "resources": [
+                { "type": "video", "title": "Adel Nasim: Introduction To Stack", "url": "https://www.youtube.com/watch?v=vdPNQzgBu_I" },
+                { "type": "article", "title": "Python: Sorting Techniques (بالإنجليزية)", "url": "https://docs.python.org/3/howto/sorting.html" }
+            ]
+        },
+        {
+            "lesson": "10-greedy-dp",
+            "title": "الجشع والبرمجة الديناميكية",
+            "description": "متى تأخذ الأفضل الآن، ومتى تحفظ الحلول الأصغر؟",
+            "tag": "Dynamic Programming",
+            "problems": ["roman-numerals", "pascals-triangle", "change", "knapsack"],
+            "resources": [
+                { "type": "video", "title": "Ahmed Elswedy: شرح Dynamic Programming", "url": "https://www.youtube.com/watch?v=jVqgccFGEcQ" },
+                { "type": "article", "title": "USACO Guide: Introduction to DP (بالإنجليزية)", "url": "https://usaco.guide/gold/intro-dp" }
+            ]
+        }
+    ]
+}

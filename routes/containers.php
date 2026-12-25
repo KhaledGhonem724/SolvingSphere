@@ -1,14 +1,10 @@
 <?php
 
-
-use App\Models\Sheet;
-use App\Models\Topic;
-use Inertia\Inertia;
-use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\Containers\MyListController;
+use App\Http\Controllers\Containers\RoadmapController;
 use App\Http\Controllers\Containers\SheetController;
 use App\Http\Controllers\Containers\TopicController;
-use App\Http\Controllers\Containers\RoadmapController;
-
+use Illuminate\Support\Facades\Route;
 
 Route::middleware('auth')->group(function () {
     Route::get('/sheet', [SheetController::class, 'index'])->name('sheet.index');
@@ -16,23 +12,33 @@ Route::middleware('auth')->group(function () {
     Route::post('/sheet', [SheetController::class, 'store'])->name('sheet.store');
     Route::get('/sheet/{id}', [SheetController::class, 'show'])->name('sheet.show');
 
-    // ✅ Add Problems to Sheet View
-    Route::get('/sheet/{sheet}/add-problem', function (Sheet $sheet) {
-        abort_unless($sheet->owner_id === auth()->user()->user_handle, 403);
+    // The page of the sheet has the adding now; old links still work
+    Route::redirect('/sheet/{sheet}/add-problem', '/sheet/{sheet}');
 
-        return Inertia::render('Containers/AddProblem', [
-            'sheet' => $sheet,
-        ]);
-    })->name('sheet.add_problem_view');
-
-    // ✅ Submit Selected Problems
-    Route::post('/sheet/add-problem', [SheetController::class, 'add_problem'])->name('sheet.add_problem');
-
+    Route::get('/sheet-picker', [SheetController::class, 'pick'])->name('sheet.pick');
+    Route::get('/sheet/{sheet}/problems', [SheetController::class, 'problems'])->name('sheet.problems');
+    Route::put('/sheet/{sheet}', [SheetController::class, 'update'])->name('sheet.update');
+    Route::put('/sheet/{sheet}/order', [SheetController::class, 'arrange'])->name('sheet.arrange');
+    Route::put('/sheet/{sheet}/note', [SheetController::class, 'note'])->name('sheet.note');
+    Route::post('/sheet/{sheet}/copy', [SheetController::class, 'copy'])->middleware('throttle:20,1')->name('sheet.copy');
     Route::post('/sheet/{sheet}', [SheetController::class, 'post'])->name('sheet.post');
-    Route::delete('/sheet/{sheet}/remove-problem/{problem}', [SheetController::class, 'removeProblem'])->name('sheet.remove_problem');
     Route::delete('/sheet/{sheet}', [SheetController::class, 'destroy'])
         ->middleware(['auth'])
         ->name('sheet.destroy');
+});
+
+// The user's sheets and topics, from any page that shows problems
+Route::prefix('my-lists')->middleware('auth')->name('lists.')->group(function () {
+    Route::get('/', [MyListController::class, 'index'])->name('index');
+    Route::post('/', [MyListController::class, 'store'])->middleware('throttle:20,1')->name('store');
+    Route::put('topic/{id}/link', [MyListController::class, 'link'])->whereNumber('id')->name('link');
+
+    Route::prefix('{type}/{id}')->where(['type' => 'sheet|topic', 'id' => '[0-9]+'])->group(function () {
+        Route::post('/', [MyListController::class, 'add'])->name('add');
+        Route::delete('/', [MyListController::class, 'remove'])->name('remove');
+        Route::post('restore', [MyListController::class, 'restore'])->name('restore');
+        Route::post('paste', [MyListController::class, 'paste'])->middleware('throttle:40,1')->name('paste');
+    });
 });
 
 // Public sheet viewer
@@ -51,29 +57,16 @@ Route::middleware('auth')->group(function () {
     // 🔹 Show Topic by ID
     Route::get('/topics/{id}', [TopicController::class, 'show'])->name('topics.show');
 
-    // 🔹 Add Problems View
-    // Add Problems View
-    Route::get('/topics/{topic}/add-problem', function (Topic $topic) {
-        abort_unless($topic->owner_id === auth()->user()->user_handle, 403);
+    Route::redirect('/topics/{topic}/add-problem', '/topics/{topic}');
 
-        return Inertia::render('Containers/AddTopicProblem', [
-            'topic' => $topic,
-        ]);
-    })->name('topics.add_problem_view');
-
-    // Submit Problem to Topic
-    Route::post('/topics/add-problem', [TopicController::class, 'add_Problem'])->name('topics.add_problem');
-
-
-
-    // 🔹 Submit Problem to Topic with Description
-    Route::post('/topics/add-problem', [TopicController::class, 'add_Problem'])->name('topics.add_problem');
+    // What the owner changes on the page of the topic
+    Route::put('/topics/{topic}', [TopicController::class, 'update'])->name('topics.update');
+    Route::put('/topics/{topic}/lesson', [TopicController::class, 'lesson'])->name('topics.lesson');
+    Route::put('/topics/{topic}/resources', [TopicController::class, 'resources'])->name('topics.resources');
+    Route::put('/topics/{topic}/order', [TopicController::class, 'arrange'])->name('topics.arrange');
 
     // 🔹 Load full topic (if needed for post functionality)
     Route::post('/topics/{topic}', [TopicController::class, 'post'])->name('topics.post');
-
-    // 🔹 Remove Problem
-    Route::delete('/topics/{topic}/remove-problem/{problemHandle}', [TopicController::class, 'removeProblem'])->name('topics.remove_problem');
 
     // 🔹 Delete Topic
     Route::delete('/topics/{topic}', [TopicController::class, 'destroy'])->name('topics.destroy');
@@ -81,7 +74,6 @@ Route::middleware('auth')->group(function () {
 
 // 🔸 Public Viewer (optional)
 Route::get('/topics/shared/{token}', [TopicController::class, 'shared'])->name('topics.shared');
-
 
 // 🛣️ Roadmaps (Requires Auth)
 // 🔹 Roadmaps Routes
@@ -92,14 +84,18 @@ Route::middleware('auth')->group(function () {
 
     Route::get('/roadmaps/{id}', [RoadmapController::class, 'show'])->name('roadmaps.show');
 
-    // 🔹 Add Topics
-    Route::get('/roadmaps/{roadmap}/add-topic', [RoadmapController::class, 'addTopicsView'])->name('roadmaps.add_topic_view');
-    Route::post('/roadmaps/add-topic', [RoadmapController::class, 'addTopics'])->name('roadmaps.add_topic');
-    Route::delete('/roadmaps/{roadmap}/remove-topic/{topicId}', [RoadmapController::class, 'removeTopic'])
-        ->name('roadmaps.remove_topic');
+    Route::put('/roadmaps/{roadmap}', [RoadmapController::class, 'update'])->name('roadmaps.update');
 
-    // 🔹 Remove Topic (optional)
-    Route::delete('/roadmaps/{roadmap}/remove-topic/{topicId}', [RoadmapController::class, 'removeTopic'])->name('roadmaps.remove_topic');
+    // Its stations, changed on the page of the roadmap
+    Route::get('/topic-picker', [TopicController::class, 'pick'])->name('topics.pick');
+    Route::post('/roadmaps/{roadmap}/topics', [RoadmapController::class, 'addTopic'])->name('roadmaps.topics.add');
+    Route::put('/roadmaps/{roadmap}/order', [RoadmapController::class, 'arrange'])->name('roadmaps.arrange');
+    Route::delete('/roadmaps/{roadmap}/topics/{topic}', [RoadmapController::class, 'removeTopic'])->name('roadmaps.topics.remove');
+
+    // Walking it
+    Route::post('/roadmaps/{roadmap}/start', [RoadmapController::class, 'start'])->name('roadmaps.start');
+    Route::delete('/roadmaps/{roadmap}/start', [RoadmapController::class, 'leave'])->name('roadmaps.leave');
+    Route::put('/roadmaps/{roadmap}/topics/{topic}/done', [RoadmapController::class, 'done'])->name('roadmaps.topics.done');
 
     // 🔹 Delete Roadmap
     Route::delete('/roadmaps/{roadmap}', [RoadmapController::class, 'destroy'])->name('roadmaps.destroy');

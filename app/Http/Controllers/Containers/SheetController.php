@@ -5,33 +5,48 @@ namespace App\Http\Controllers\Containers;
 use App\Http\Controllers\Controller;
 use App\Models\Problem;
 use App\Models\Sheet;
-use Illuminate\Http\Request;
-use Illuminate\Support\Str;
-use Inertia\Inertia;
+use App\Models\SheetSection;
+use App\Support\Like;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
-
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Inertia\Inertia;
 
 class SheetController extends Controller
 {
     use AuthorizesRequests;
 
     /** The page lists titles only, so statements are not loaded. */
-    private const PROBLEM_COLUMNS = 'problems:id,problem_handle,title';
+    private const PROBLEM_COLUMNS = 'problems:id,problem_handle,title,difficulty';
 
-    public function index()
+    public function index(Request $request)
     {
-        
-        $authHandle = auth()->user()->user_handle;
-        $sheets = Sheet::withCount('problems')
-            ->where(function ($query) use ($authHandle) {
-                $query->where('visibility', 'public')
-                    ->orWhere('owner_id', $authHandle);
-            })
-            ->get();
-
         return Inertia::render('Containers/sheet', [
-            'sheets' => $sheets,
-            'authHandle' => $authHandle,
+            'sheets' => Sheet::visibleTo($request->user())->withCount('problems')->get(),
+            'authHandle' => $request->user()->user_handle,
+        ]);
+    }
+
+    /** Sheets to take problems from, the user's own first. */
+    public function pick(Request $request): JsonResponse
+    {
+        $term = trim($request->validate(['q' => 'nullable|string|max:200'])['q'] ?? '');
+
+        return response()->json(Sheet::visibleTo($request->user())->has('problems')->withCount('problems')
+            ->when($term !== '', fn ($query) => Like::any($query, ['title'], $term))
+            ->orderByRaw('owner_id = ? desc', [$request->user()->user_handle])->latest('updated_at')->latest('id')
+            ->limit(20)->get(['id', 'title', 'visibility', 'owner_id']));
+    }
+
+    /** The problems of a sheet in order, for a week or a contest. Those whose result we cannot know are only counted. */
+    public function problems(Request $request, Sheet $sheet): JsonResponse
+    {
+        abort_unless($sheet->isVisibleTo($request->user()), 403);
+        $problems = $sheet->problems()->withResult()->get(['problems.id', 'problem_handle', 'title']);
+
+        return response()->json([
+            'problems' => $problems->map->only(['problem_handle', 'title']),
+            'left_out' => $sheet->problems()->count() - $problems->count(),
         ]);
     }
 
@@ -39,118 +54,115 @@ class SheetController extends Controller
     {
         return Inertia::render('Containers/create_sheet');
     }
+
+    public function store(Request $request)
+    {
+        $data = $this->details($request);
+
+        $sheet = new Sheet(['title' => $data['title'], 'description' => $data['description'] ?? null, 'owner_id' => $request->user()->user_handle]);
+        $sheet->setVisibility($data['visibility']);
+        $sheet->save();
+
+        // Its owner goes on by adding problems there
+        return redirect()->route('sheet.show', $sheet->id)->with('success', 'Sheet created successfully.');
+    }
+
+    public function update(Request $request, Sheet $sheet)
+    {
+        $this->authorize('update', $sheet);
+        $data = $this->details($request);
+        $sheet->fill(['title' => $data['title'], 'description' => $data['description'] ?? null]);
+        $sheet->setVisibility($data['visibility']);
+        $sheet->save();
+
+        return to_route('sheet.show', $sheet->id)->with('success', 'Changes saved.');
+    }
+
     public function destroy(Sheet $sheet)
     {
-        $this->authorize('delete', $sheet); // ✅ التحقق باستخدام Policy
-
+        $this->authorize('delete', $sheet);
         $sheet->delete();
 
         return redirect()->route('sheet.index')->with('success', 'Sheet deleted successfully.');
     }
 
-
-    public function store(Request $request)
+    /** The whole order after a move, with the sections. */
+    public function arrange(Request $request, Sheet $sheet): JsonResponse
     {
-        $validated = $request->validate([
-            'title' => 'required|string|max:255',
-            'description' => 'nullable|string',
-            'visibility' => 'required|in:public,private',
+        $this->authorize('update', $sheet);
+        $data = $request->validate([
+            'problems' => 'present|array|max:'.Sheet::MAX_PROBLEMS,
+            'problems.*' => 'required|string|max:255',
+            'sections' => 'present|array|max:'.SheetSection::MAX,
+            'sections.*.id' => 'nullable|integer',
+            'sections.*.title' => 'required|string|max:150',
+            'sections.*.problems' => 'present|array|max:'.Sheet::MAX_PROBLEMS,
+            'sections.*.problems.*' => 'required|string|max:255',
         ]);
 
-        Sheet::create([
-            'title' => $validated['title'],
-            'description' => $validated['description'] ?? null,
-            'visibility' => $validated['visibility'],
-            'owner_id' => auth()->user()->user_handle,
-            'share_token' => $validated['visibility'] === 'private' ? Str::uuid() : null,
-        ]);
-
-        return redirect()->route('sheet.index')->with('success', 'Sheet created successfully.');
-    }
-    // public function add_problem(Request $request, Sheet $sheet)
-    // {
-    //     $sheet->problems()->sync($request->problems);
-    //     return 'sucss';
-    // }
-    public function add_problem(Request $request)
-    {
-        $validated = $request->validate([
-            'sheet_id' => 'required|exists:sheets,id',
-            'problem_handles' => 'required|array',
-            'problem_handles.*' => 'required|string|exists:problems,problem_handle',
-        ], [
-            'problem_handles.*.required' => 'Choose a problem.',
-            'problem_handles.*.exists' => 'There is no problem with this handle. Type a part of its title and choose it from the list.',
-        ]);
-
-        $sheet = Sheet::findOrFail($validated['sheet_id']);
-        abort_unless($sheet->owner_id === auth()->user()->user_handle, 403);
-
-        // جيب المشاكل الموجودة فعليًا
-        $existingProblemIds = $sheet->problems()->pluck('problems.id')->toArray();
-
-        // جيب المشاكل من الـ handles
-        $problems = Problem::whereIn('problem_handle', $validated['problem_handles'])->get();
-
-        $newProblems = [];
-        $alreadyInSheet = [];
-
-        foreach ($problems as $problem) {
-            if (in_array($problem->id, $existingProblemIds)) {
-                $alreadyInSheet[] = $problem->problem_handle;
-            } else {
-                $newProblems[] = $problem->id;
-            }
-        }
-
-        if (!empty($newProblems)) {
-            $sheet->problems()->attach($newProblems);
-        }
-
-        return redirect()->route('sheet.show', $sheet->id)->with([
-            'success' => !empty($newProblems) ? 'Problems added.' : null,
-            'warning' => !empty($alreadyInSheet) ? 'Some of these problems were already in the list.' : null,
-        ]);
+        return $sheet->arrange(array_values($data['problems']), array_values($data['sections']))
+            ? response()->json(['saved' => true])
+            : response()->json(['message' => 'The sheet was changed somewhere else, so this is how it is now. Try again.'], 422);
     }
 
+    /** What the owner says about a problem of the sheet. Everybody who sees the sheet can read it. */
+    public function note(Request $request, Sheet $sheet): JsonResponse
+    {
+        $this->authorize('update', $sheet);
+        $data = $request->validate(['problem' => 'required|string|max:255', 'note' => 'nullable|string|max:1000']);
+        $problem = $sheet->problems()->where('problem_handle', $data['problem'])->firstOrFail(['problems.id']);
+        $sheet->problems()->updateExistingPivot($problem->id, ['note' => $data['note'] ?? null]);
+
+        return response()->json(['saved' => true]);
+    }
+
+    public function copy(Request $request, Sheet $sheet)
+    {
+        $data = $request->validate(['title' => 'required|string|max:255', 'token' => 'nullable|string']);
+        // Someone who has the link of a private sheet can read it, so they can copy it too
+        abort_unless($sheet->isVisibleTo($request->user()) || $sheet->opensWith($data['token'] ?? null), 403);
+
+        return to_route('sheet.show', $sheet->copyFor($request->user(), $data['title'])->id)
+            ->with('success', 'This copy is yours. Only you can see it until you make it public.');
+    }
 
     public function post(Request $request, Sheet $sheet)
     {
-        abort_unless($sheet->visibility === 'public' || $sheet->owner_id === auth()->user()->user_handle, 403);
+        abort_unless($sheet->isVisibleTo($request->user()), 403);
 
         return $sheet->load('problems');
     }
 
-    public function show($id)
+    public function show(Request $request, $id)
     {
-        $sheet = Sheet::with(self::PROBLEM_COLUMNS)->findOrFail($id);
+        $sheet = Sheet::findOrFail($id);
+        abort_unless($sheet->isVisibleTo($request->user()), 403, 'You do not have permission to view this sheet.');
 
-        if ($sheet->visibility === 'public' || $sheet->owner_id === auth()->user()->user_handle) {
-            return Inertia::render('Containers/SheetShow', ['sheet' => $sheet]);
-        }
-
-        abort(403, 'You do not have permission to view this sheet.');
-    }
-    
-    public function removeProblem($sheetId, $problemId)
-    {
-        $sheet = Sheet::findOrFail($sheetId);
-        $problem = Problem::findOrFail($problemId);
-
-        if ($sheet->owner_id !== auth()->user()->user_handle) {
-            abort(403, 'Unauthorized');
-        }
-
-        $sheet->problems()->detach($problem->id);
-
-        return back()->with('success', 'Problem removed from sheet.');
+        return $this->page($request, $sheet);
     }
 
-
-    public function shared($token)
+    public function shared(Request $request, $token)
     {
-        $sheet = Sheet::where('share_token', $token)->with(self::PROBLEM_COLUMNS)->firstOrFail();
+        return $this->page($request, Sheet::where('share_token', $token)->firstOrFail());
+    }
 
-        return Inertia::render('Containers/SheetShow', ['sheet' => $sheet]);
+    private function page(Request $request, Sheet $sheet)
+    {
+        $sheet->load([self::PROBLEM_COLUMNS, 'sections:id,sheet_id,title']);
+
+        return Inertia::render('Containers/SheetShow', [
+            'sheet' => $sheet,
+            // By handle: what the visitor solved or tried
+            'states' => (object) ($request->user() ? Problem::statesFor($request->user(), $sheet->problems) : []),
+        ]);
+    }
+
+    private function details(Request $request): array
+    {
+        return $request->validate([
+            'title' => 'required|string|max:255',
+            'description' => 'nullable|string|max:5000',
+            'visibility' => 'required|in:public,private',
+        ]);
     }
 }

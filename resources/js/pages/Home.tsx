@@ -1,6 +1,7 @@
 import { AnnouncementList, type Announcement } from '@/components/announcement-list';
 import DifficultyBadge from '@/components/arena/difficulty-badge';
 import { eventTime, type GroupEventSummary } from '@/components/group-events';
+import { ProgressBar } from '@/components/progress-bar';
 import { MyTrainingCard, type MyTraining } from '@/components/training';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -8,6 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import AppLayout from '@/layouts/app-layout';
 import { formatDays, formatWeekday, t, timeAgo } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
+import { type RoadmapPath } from '@/types';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { Check, Flame, X } from 'lucide-react';
 import { type ReactNode } from 'react';
@@ -18,6 +20,8 @@ interface HomeProps {
     daily: { problem_handle: string; title: string; difficulty: string | null; tags: string[]; solved: boolean } | null;
     week: Array<{ date: string; count: number }>;
     stats: { solved_problems: number; arena_solved: number; technical_score: number; current_streak: number };
+    /** Roadmaps that were started and are not finished */
+    paths: Array<RoadmapPath & { id: number; title: string; url: string }>;
     groupNews: Array<{ type: 'sheet' | 'topic' | 'blog'; title: string; group: string; url: string; created_at: string }>;
     events: Array<GroupEventSummary & { group: string; url: string; solved_count: number }>;
     trainings: MyTraining[];
@@ -30,7 +34,7 @@ const SHARED = {
     blog: 'New blog in {group}',
 };
 
-function Section({ title, children, className }: { title: string; children: ReactNode; className?: string }) {
+function Section({ title, children, className }: { title: ReactNode; children: ReactNode; className?: string }) {
     return (
         <Card className={cn('gap-3', className)}>
             <CardHeader>
@@ -56,7 +60,35 @@ function Row({ href, title, note }: { href: string; title: string; note: string 
     );
 }
 
-export default function Home({ unfinished, reviews, daily, week, stats, groupNews, events, trainings, announcements }: HomeProps) {
+/** A roadmap the user is on, and its next step */
+function PathCard({ path }: { path: HomeProps['paths'][number] }) {
+    return (
+        <Section
+            title={
+                <Link href={path.url} className="hover:underline">
+                    <bdi>{path.title}</bdi>
+                </Link>
+            }
+        >
+            <div className="flex flex-wrap items-center justify-between gap-4">
+                <div className="grid min-w-52 flex-1 gap-2">
+                    <p className="flex justify-between gap-3 text-sm">
+                        <span className="min-w-0 break-words">
+                            {t('Station {n} of {total}', { n: path.next!.number, total: path.total })}: <bdi>{path.next!.station}</bdi>
+                        </span>
+                        <span className="text-muted-foreground tabular-nums">{path.percent}%</span>
+                    </p>
+                    <ProgressBar label={t('Your progress')} value={path.percent} />
+                </div>
+                <Button asChild>
+                    <Link href={path.next!.url}>{t('Go on from here')}</Link>
+                </Button>
+            </div>
+        </Section>
+    );
+}
+
+export default function Home({ unfinished, reviews, daily, week, stats, groupNews, events, trainings, paths, announcements }: HomeProps) {
     const { user } = usePage().props.auth;
     const numbers = [
         ['Problems solved', stats.solved_problems],
@@ -83,6 +115,9 @@ export default function Home({ unfinished, reviews, daily, week, stats, groupNew
                 <div className="grid content-start gap-4 lg:col-span-2">
                     {trainings.map((training) => (
                         <MyTrainingCard key={training.id} training={training} showCommunity />
+                    ))}
+                    {paths.map((path) => (
+                        <PathCard key={path.id} path={path} />
                     ))}
                     {reviews.length > 0 && (
                         <Section title={t('Review today')}>

@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Support\Collection;
 
 class Problem extends Model
 {
@@ -140,6 +141,38 @@ class Problem extends Model
     public function scopeWithResult(Builder $query): void
     {
         $query->where(fn ($either) => $either->judgeable()->orWhereIn('problems.website', array_keys(LinkedAccount::HANDLES)));
+    }
+
+    /**
+     * What the user did with these problems, by handle. Those they never tried are not in it.
+     *
+     * @return array<string, 'solved'|'attempted'>
+     */
+    public static function statesFor(User $user, Collection $problems): array
+    {
+        $results = Submission::where('owner_id', $user->user_handle)->whereIn('problem_id', $problems->pluck('id'))
+            ->get(['problem_id', 'result'])->groupBy('problem_id');
+        $elsewhere = ExternalProblem::whereIn('problem_id', $problems->pluck('id'))
+            ->whereHas('solves', fn ($solves) => $solves->where('user_id', $user->user_handle))->pluck('problem_id')->flip();
+
+        return $problems->filter(fn (self $problem) => $results->has($problem->id) || $elsewhere->has($problem->id))
+            ->mapWithKeys(fn (self $problem) => [$problem->problem_handle => $elsewhere->has($problem->id)
+                || $results[$problem->id]->contains('result', 'succeeded') ? 'solved' : 'attempted'])
+            ->all();
+    }
+
+    /** What the user did with it: solved (here or on its site), attempted here, or todo. */
+    public function scopeInState(Builder $query, User $user, string $state): void
+    {
+        $mine = fn ($submissions) => $submissions->where('owner_id', $user->user_handle);
+        $succeeded = fn ($submissions) => $mine($submissions)->where('result', 'succeeded');
+        $elsewhere = fn ($solves) => $solves->where('user_id', $user->user_handle);
+
+        match ($state) {
+            'solved' => $query->where(fn ($either) => $either->whereHas('submissions', $succeeded)->orWhereHas('external.solves', $elsewhere)),
+            'attempted' => $query->whereHas('submissions', $mine)->whereDoesntHave('submissions', $succeeded),
+            'todo' => $query->whereDoesntHave('submissions', $mine)->whereDoesntHave('external.solves', $elsewhere),
+        };
     }
 
     /** @return list<string> Languages an answer may be written in */

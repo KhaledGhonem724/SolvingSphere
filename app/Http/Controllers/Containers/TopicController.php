@@ -4,32 +4,38 @@ namespace App\Http\Controllers\Containers;
 
 use App\Http\Controllers\Controller;
 use App\Models\Problem;
+use App\Models\Tag;
 use App\Models\Topic;
+use App\Services\RoadmapProgress;
+use App\Support\Like;
+use App\Support\Markdown;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
-use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
-
 
 class TopicController extends Controller
 {
     /** The page lists titles only, so statements are not loaded. */
-    private const PROBLEM_COLUMNS = 'problems:id,problem_handle,title';
+    private const PROBLEM_COLUMNS = 'problems:id,problem_handle,title,difficulty';
 
-    public function index()
+    public function index(Request $request)
     {
-        $authHandle = auth()->user()->user_handle;
-        $topics = Topic::withCount('problems')
-            ->where(function ($query) use ($authHandle) {
-                $query->where('visibility', 'public')
-                    ->orWhere('owner_id', $authHandle);
-            })
-            ->get();
-
         return Inertia::render('Containers/Topics', [
-            'topics' => $topics,
-            'authHandle' => $authHandle,
+            'topics' => Topic::visibleTo($request->user())->withCount('problems')->get(),
+            'authHandle' => $request->user()->user_handle,
         ]);
+    }
+
+    /** Topics for a roadmap, those of the user first. */
+    public function pick(Request $request): JsonResponse
+    {
+        $term = trim($request->validate(['q' => 'nullable|string|max:200'])['q'] ?? '');
+
+        return response()->json(Topic::visibleTo($request->user())->withCount('problems')
+            ->when($term !== '', fn ($query) => Like::any($query, ['title'], $term))
+            ->orderByRaw('owner_id = ? desc', [$request->user()->user_handle])->latest('updated_at')->latest('id')
+            ->limit(20)->get(['id', 'title', 'visibility', 'owner_id']));
     }
 
     public function create()
@@ -39,119 +45,138 @@ class TopicController extends Controller
 
     public function store(Request $request)
     {
-        $validated = $request->validate([
-            'title' => 'required|string|max:255',
-            'description' => 'nullable|string',
-            'visibility' => 'required|in:public,private',
-        ]);
+        $topic = $this->fill($request, new Topic(['owner_id' => $request->user()->user_handle]));
 
-        $topic = Topic::create([
-            'title' => $validated['title'],
-            'description' => $validated['description'] ?? '',
-            'visibility' => $validated['visibility'],
-            'owner_id' => auth()->user()->user_handle,
-            'share_token' => $validated['visibility'] === 'private' ? Str::random(32) : null,
-        ]);
-
-        return redirect()->route('topics.index')->with('success', 'Topic created successfully.');
+        // Its owner goes on by writing the lesson there
+        return redirect()->route('topics.show', $topic->id)->with('success', 'Topic created successfully.');
     }
 
-
-    public function show($id)
+    public function update(Request $request, Topic $topic)
     {
-        $topic = Topic::with(self::PROBLEM_COLUMNS)->findOrFail($id);
+        abort_unless($topic->isOwnedBy($request->user()), 403);
+        $this->fill($request, $topic);
 
-        if ($topic->visibility === 'public' || $topic->owner_id === auth()->user()->user_handle) {
-            return Inertia::render('Containers/TopicShow', ['topic' => $topic]);
-        }
-
-        abort(403, 'You do not have permission to view this topic.');
+        return to_route('topics.show', $topic->id)->with('success', 'Changes saved.');
     }
 
-    public function destroy(Topic $topic)
+    /** The explanation of the topic, in Markdown. */
+    public function lesson(Request $request, Topic $topic)
     {
-        if ($topic->owner_id !== auth()->user()->user_handle) {
-            abort(403);
-        }
+        abort_unless($topic->isOwnedBy($request->user()), 403);
+        $topic->update($request->validate(['lesson' => 'nullable|string|max:50000']) + ['lesson' => null]);
 
+        return to_route('topics.show', $topic->id)->with('success', 'Changes saved.');
+    }
+
+    /** All its videos and articles, in order. */
+    public function resources(Request $request, Topic $topic): JsonResponse
+    {
+        abort_unless($topic->isOwnedBy($request->user()), 403);
+        $data = $request->validate([
+            'resources' => 'present|array|max:50',
+            'resources.*.type' => ['required', Rule::in(Topic::RESOURCE_TYPES)],
+            'resources.*.title' => 'required|string|max:200',
+            'resources.*.url' => 'required|string|url:http,https|max:2048',
+        ], [
+            'resources.max' => 'A topic has at most 50 videos and articles.',
+            'resources.*.title.required' => 'Write a name for the link.',
+            'resources.*.url.*' => 'Write the full link, starting with https://',
+        ]);
+        $topic->update(['resources' => array_values($data['resources'])]);
+
+        return response()->json(['saved' => true]);
+    }
+
+    /** The whole order after a move, with the level of each problem. */
+    public function arrange(Request $request, Topic $topic): JsonResponse
+    {
+        abort_unless($topic->isOwnedBy($request->user()), 403);
+        $data = $request->validate([
+            'levels' => ['required', 'array:'.implode(',', Topic::LEVELS)],
+            'levels.*' => 'present|array|max:'.Topic::MAX_PROBLEMS,
+            'levels.*.*' => 'required|string|max:255',
+        ]);
+
+        return $topic->arrange($data['levels'])
+            ? response()->json(['saved' => true])
+            : response()->json(['message' => 'The topic was changed somewhere else, so this is how it is now. Try again.'], 422);
+    }
+
+    public function destroy(Request $request, Topic $topic)
+    {
+        abort_unless($topic->isOwnedBy($request->user()), 403);
         $topic->delete();
 
         return redirect()->route('topics.index')->with('success', 'Topic deleted successfully.');
     }
 
-    public function add_problem(Request $request)
-    {
-        $validated = $request->validate([
-            'topic_id' => 'required|exists:topics,id',
-            'problems' => 'required|array',
-            'problems.*.handle' => 'required|string|exists:problems,problem_handle',
-            'problems.*.external_link' => 'nullable|string|url:http,https|max:2048',
-        ], [
-            'problems.*.handle.required' => 'Choose a problem.',
-            'problems.*.handle.exists' => 'There is no problem with this handle. Type a part of its title and choose it from the list.',
-            'problems.*.external_link.url' => 'Write the full link, starting with https://',
-        ]);
-
-        $topic = Topic::findOrFail($validated['topic_id']);
-        abort_unless($topic->owner_id === auth()->user()->user_handle, 403);
-
-        $existingProblemIds = $topic->problems()->pluck('problems.id')->toArray();
-
-        $newProblems = [];
-        $alreadyInTopic = [];
-
-        foreach ($validated['problems'] as $item) {
-            $problem = Problem::where('problem_handle', $item['handle'])->first();
-
-            if (!$problem) continue;
-
-            if (in_array($problem->id, $existingProblemIds)) {
-                $alreadyInTopic[] = $problem->problem_handle;
-            } else {
-                $newProblems[$problem->id] = [
-                    'external_link' => $item['external_link'] ?? null,
-                ];
-            }
-        }
-
-        if (!empty($newProblems)) {
-            $topic->problems()->attach($newProblems);
-        }
-
-        return redirect()->route('topics.show', $topic->id)->with([
-            'success' => !empty($newProblems) ? 'Problems added.' : null,
-            'warning' => !empty($alreadyInTopic) ? 'Some of these problems were already in the list.' : null,
-        ]);
-    }
-
-
-
     public function post(Request $request, Topic $topic)
     {
-        abort_unless($topic->visibility === 'public' || $topic->owner_id === auth()->user()->user_handle, 403);
+        abort_unless($topic->isVisibleTo($request->user()), 403);
 
         return $topic->load('problems');
     }
 
-    public function removeProblem($topicId, $problemHandle)
+    public function show(Request $request, $id)
     {
-        $topic = Topic::findOrFail($topicId);
+        $topic = Topic::findOrFail($id);
+        abort_unless($topic->isVisibleTo($request->user()), 403, 'You do not have permission to view this topic.');
 
-        if ($topic->owner_id !== auth()->user()->user_handle) {
-            abort(403);
-        }
-
-        $problem = Problem::where('problem_handle', $problemHandle)->firstOrFail();
-        $topic->problems()->detach($problem->id);
-
-
-        return back()->with('success', 'Problem removed from topic.');
+        return $this->page($request, $topic);
     }
 
-    public function shared($token)
+    public function shared(Request $request, $token)
     {
-        $topic = Topic::where('share_token', $token)->with(self::PROBLEM_COLUMNS)->firstOrFail();
+        return $this->page($request, Topic::where('share_token', $token)->firstOrFail());
+    }
 
-        return Inertia::render('Containers/TopicShow', ['topic' => $topic]);
+    private function page(Request $request, Topic $topic)
+    {
+        $user = $request->user();
+        $mine = $topic->isOwnedBy($user);
+        $topic->load(self::PROBLEM_COLUMNS)->makeVisible(['resources', ...($mine ? ['lesson'] : [])]);
+        // Asked once, also when only a part of the page is read again
+        $subject = null;
+        $tag = function () use ($topic, &$subject) {
+            return $subject ??= $topic->subject();
+        };
+
+        return Inertia::render('Containers/TopicShow', [
+            'topic' => $topic,
+            'html' => $topic->lesson ? Markdown::html($topic->lesson) : null,
+            // By handle: what the visitor solved or tried
+            'states' => (object) ($user ? Problem::statesFor($user, $topic->problems) : []),
+            'paths' => fn () => $user ? app(RoadmapProgress::class)->through($topic, $user) : [],
+            'subject' => fn () => $tag()?->only(['id', 'name']),
+            'suggestions' => fn () => $mine && $tag() ? $this->suggestions($topic, $tag()) : [],
+            'tags' => fn () => $mine ? Tag::has('problems')->orderBy('name')->get(['id', 'name']) : [],
+        ]);
+    }
+
+    /** Other problems with its tag, some of each difficulty, for its owner to add. */
+    private function suggestions(Topic $topic, Tag $tag): array
+    {
+        return collect(Problem::DIFFICULTIES)->flatMap(fn (string $difficulty) => $tag->problems()
+            ->whereNotIn('problems.id', $topic->problems->modelKeys())->where('difficulty', $difficulty)
+            ->orderByDesc('problems.id')->limit(3)->get(['problems.id', 'problem_handle', 'title', 'website', 'difficulty'])
+            ->map->only(['problem_handle', 'title', 'website', 'difficulty']))->all();
+    }
+
+    private function fill(Request $request, Topic $topic): Topic
+    {
+        $data = $request->validate([
+            'title' => 'required|string|max:255',
+            'description' => 'nullable|string|max:5000',
+            'visibility' => 'required|in:public,private',
+            'tag_id' => 'nullable|integer|exists:tags,id',
+        ]);
+        $topic->fill(['title' => $data['title'], 'description' => $data['description'] ?? '']);
+        if ($request->has('tag_id')) {
+            $topic->tag_id = $data['tag_id'] ?? null;
+        }
+        $topic->setVisibility($data['visibility']);
+        $topic->save();
+
+        return $topic;
     }
 }

@@ -12,7 +12,7 @@ use Illuminate\Database\Seeder;
  */
 class ExercismSeeder extends Seeder
 {
-    private const LINK = 'https://github.com/exercism/problem-specifications/tree/main/exercises/';
+    public const LINK = 'https://github.com/exercism/problem-specifications/tree/main/exercises/';
 
     public function run(ProblemWriter $writer, ?int $limit = null): void
     {

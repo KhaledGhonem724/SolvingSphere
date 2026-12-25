@@ -15,8 +15,8 @@ beforeEach(function () {
 });
 
 dataset('containers', [
-    'sheet' => [Sheet::class, 'sheet', fn ($c) => ['sheet_id' => $c->id, 'problem_handles' => ['p-1']]],
-    'topic' => [Topic::class, 'topics', fn ($c) => ['topic_id' => $c->id, 'problems' => [['handle' => 'p-1']]]],
+    'sheet' => [Sheet::class, 'sheet'],
+    'topic' => [Topic::class, 'topics'],
 ]);
 
 function makeContainer(string $model, User $owner, string $visibility)
@@ -26,23 +26,11 @@ function makeContainer(string $model, User $owner, string $visibility)
     ]);
 }
 
-test('a private container cannot be loaded by another user', function (string $model, string $path, Closure $payload) {
+test('a private container cannot be loaded by another user', function (string $model, string $path) {
     $container = makeContainer($model, $this->owner, 'private');
 
     $this->actingAs($this->other)->post("/$path/{$container->id}")->assertForbidden();
     $this->actingAs($this->owner)->post("/$path/{$container->id}")->assertOk();
-})->with('containers');
-
-test('only the owner can add problems to a container', function (string $model, string $path, Closure $payload) {
-    $container = makeContainer($model, $this->owner, 'public');
-
-    $this->actingAs($this->other)->get("/$path/{$container->id}/add-problem")->assertForbidden();
-    $this->actingAs($this->other)->post("/$path/add-problem", $payload($container))->assertForbidden();
-    expect($container->problems()->count())->toBe(0);
-
-    $this->actingAs($this->owner)->get("/$path/{$container->id}/add-problem")->assertOk();
-    $this->actingAs($this->owner)->post("/$path/add-problem", $payload($container))->assertRedirect();
-    expect($container->problems()->count())->toBe(1);
 })->with('containers');
 
 test('guests are sent to login for blog writes but can still read', function () {

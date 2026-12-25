@@ -1,5 +1,5 @@
 import { InputField } from '@/components/field';
-import { cleanHandles, ProblemListField } from '@/components/problem-list-field';
+import { ProblemListField } from '@/components/problem-list-field';
 import { type TrainingCard, weekName } from '@/components/training';
 import { Button } from '@/components/ui/button';
 import ManageLayout, { type ManagedCommunity } from '@/layouts/manage-layout';
@@ -38,7 +38,7 @@ export default function TrainingWeekForm({ community, training, week, after }: W
         place: times?.place ?? '',
         slides_url: week?.slides_url ?? '',
         recording_url: week?.recording_url ?? '',
-        problems: week?.problems.length ? week.problems : [''],
+        problems: week?.problems ?? [],
     });
 
     const submit = (e: FormEvent) => {
@@ -47,7 +47,6 @@ export default function TrainingWeekForm({ community, training, week, after }: W
             ...form,
             opens_at: toUtc(form.opens_at),
             session_at: toUtc(form.session_at),
-            problems: cleanHandles(form.problems),
         }));
         if (week) put(`${url}/${week.id}`);
         else post(url);
