@@ -65,6 +65,12 @@ The judge runs the code of strangers. Keep it on a computer that has nothing els
 
 Make an account on the site, then `php artisan app:make-admin <user_handle>`.
 
+### The roadmap for beginners
+
+`php artisan app:beginners-path <user_handle>` gives this user the ready roadmap (10 stations, 38 problems that are judged here) as a private draft. It needs the problems of `ExercismSeeder` and `ProblemTypesSeeder`. A coach can review it with its private link. To open it to everybody, change who sees it on its page.
+
+The text is in `database/data/beginners_path`. Every program there has its input and output under it, and the tests run it. Changing the files does not change a draft that was made before.
+
 ## 4. Backups
 
 `php artisan app:backup` writes the whole database to `storage/app/backups` while people use the site. The clock runs it at 04:00 (Cairo). The last 14 files stay. On MySQL it uses `mysqldump`; when that is not in PATH, give the full path in `MYSQLDUMP=` in `.env`.

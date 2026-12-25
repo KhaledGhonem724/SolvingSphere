@@ -4,6 +4,7 @@ use App\Models\Problem;
 use App\Models\Role;
 use App\Models\User;
 use App\Services\Backup;
+use App\Services\BeginnersPath;
 use App\Services\HackerEarthImporter;
 use App\Services\Sources\CodeforcesArchive;
 use App\Services\Sources\ProblemCatalog;
@@ -34,6 +35,26 @@ Artisan::command('app:make-admin {user_handle}', function (string $user_handle) 
     $this->info("{$user_handle} is now a Super Admin.");
 })->purpose('Make an existing user the first Super Admin, and create the default roles and badges');
 
+Artisan::command('app:beginners-path {user_handle}', function (BeginnersPath $path, string $user_handle) {
+    $user = User::find($user_handle);
+    if (! $user) {
+        $this->error("There is no user called {$user_handle}.");
+
+        return 1;
+    }
+
+    try {
+        $roadmap = $path->createFor($user);
+    } catch (RuntimeException $e) {
+        $this->error($e->getMessage());
+
+        return 1;
+    }
+
+    $this->info("{$roadmap->topics()->count()} stations are ready, and only {$user_handle} sees them: ".url($roadmap->urlFor($user)));
+    $this->line('For somebody else to review it: '.route('roadmaps.shared', $roadmap->share_token));
+})->purpose('Give a user the ready roadmap for beginners as a private draft, to review before others see it');
+
 Artisan::command('app:set-password {user_handle}', function (string $user_handle) {
     $user = User::find($user_handle);
     if (! $user) {
@@ -56,7 +77,6 @@ Artisan::command('app:set-password {user_handle}', function (string $user_handle
     $user->update(['password' => $password]);
     $this->info("The password of {$user_handle} was changed.");
 })->purpose('Set a new password for a user from this computer');
-
 
 Artisan::command('app:fetch-difficulties', function (HackerEarthImporter $importer) {
     $problems = Problem::where('website', 'HackerEarth')->whereNull('difficulty')->orderBy('id')->get(['id', 'title', 'link', 'difficulty']);
