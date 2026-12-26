@@ -1,8 +1,9 @@
 import { type Contest, LatestResults, type Row, ScoreTable } from '@/components/contest';
+import { SelectField } from '@/components/field';
 import { Button } from '@/components/ui/button';
 import ContestLayout from '@/layouts/contest-layout';
 import { t } from '@/lib/i18n';
-import { Link, router } from '@inertiajs/react';
+import { Link, router, usePage } from '@inertiajs/react';
 import { Eye, EyeOff, Presentation } from 'lucide-react';
 import { useState } from 'react';
 
@@ -13,10 +14,20 @@ interface ScoreboardProps {
     real: boolean;
 }
 
+/** The teams of one community, with their places among themselves. */
+function among(rows: Row[], community: number): Row[] {
+    const teams = rows.filter((row) => row.community_id === community);
+
+    return teams.map((row) => ({ ...row, rank: 1 + teams.findIndex((other) => other.solved === row.solved && other.penalty === row.penalty) }));
+}
+
 export default function Scoreboard({ contest, rows, real }: ScoreboardProps) {
     const [level, setLevel] = useState<number | null>(null);
     const levels = Array.from(new Set(rows.map((row) => row.level).filter((value) => value !== null))).sort((a, b) => a - b);
-    const shown = level === null ? rows : rows.filter((row) => row.level === level);
+    const asked = Number(new URLSearchParams(usePage().url.split('?')[1]).get('community'));
+    const [community, setCommunity] = useState<number | null>(asked || null);
+    const names = new Map(rows.filter((row) => row.community_id !== null).map((row) => [row.community_id!, row.community!]));
+    const shown = community !== null ? among(rows, community) : level === null ? rows : rows.filter((row) => row.level === level);
     const publish = () => confirm(t('Show the final results to everybody now? This cannot be taken back.')) && router.post(`${contest.url}/reveal`);
 
     return (
@@ -37,6 +48,17 @@ export default function Scoreboard({ contest, rows, real }: ScoreboardProps) {
                                 </Button>
                             ))}
                         </div>
+                    ) : names.size > 1 || community !== null ? (
+                        <SelectField
+                            label={t('Community')}
+                            className="w-full max-w-64"
+                            value={community ?? ''}
+                            options={[
+                                { value: '', label: t('All communities') },
+                                ...Array.from(names, ([value, label]) => ({ value, label })).sort((a, b) => a.label.localeCompare(b.label)),
+                            ]}
+                            onChange={(value) => setCommunity(Number(value) || null)}
+                        />
                     ) : (
                         <span />
                     )}

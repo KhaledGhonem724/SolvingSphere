@@ -1,3 +1,4 @@
+import { ROUND } from '@/components/championship';
 import { letterOf } from '@/components/community';
 import { type Cell, clock, type Contest, type Row, ScoreTable, useContestUpdates, useServerTime } from '@/components/contest';
 import { Button } from '@/components/ui/button';
@@ -90,7 +91,9 @@ export default function Screen({ contest, rows, steps }: ScreenProps) {
         window.addEventListener('resize', measure);
         return () => window.removeEventListener('resize', measure);
     }, []);
-    const fits = Math.max(3, Math.floor((height - AROUND) / ROW));
+    // The community of a team takes a second line
+    const tall = rows.some((row) => row.community) ? 24 : 0;
+    const fits = Math.max(3, Math.floor((height - AROUND) / (ROW + tall)));
     const pages = Math.max(1, Math.ceil(board.length / fits));
     const turn = Math.floor(time / 1000 / SECONDS_ON_A_PAGE) % pages;
     const at = next ? board.findIndex((row) => row.key === next.key) : 0;
@@ -111,6 +114,7 @@ export default function Screen({ contest, rows, steps }: ScreenProps) {
                         </p>
                         <h1 className="flex flex-wrap items-center gap-4 text-4xl font-bold">
                             <bdi>{contest.title}</bdi>
+                            {contest.round && <span className="text-muted-foreground text-2xl">{t(ROUND[contest.round])}</span>}
                             <StateBadge state={state} />
                         </h1>
                     </div>

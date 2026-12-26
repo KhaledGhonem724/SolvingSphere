@@ -152,16 +152,18 @@ class ContestBoard
         return GroupScores::rank(collect($rows), fn ($row) => [$row['solved'], $row['penalty']])->all();
     }
 
-    /** @return list<array{key: string, name: string, handles: list<string>, people: list<string>, team_id: ?int, level: ?int}> */
+    /** @return list<array{key: string, name: string, handles: list<string>, people: list<string>, team_id: ?int, community: ?string, community_id: ?int, level: ?int}> */
     private function sides(GroupEvent $event): array
     {
         $sides = $event->hasEntries()
-            ? $event->entries()->with('players:user_handle,name')->get()->map(fn (ContestTeam $entry) => [
+            ? $event->entries()->with(['players:user_handle,name', 'group'])->get()->map(fn (ContestTeam $entry) => [
                 'key' => "team-{$entry->id}", 'name' => $entry->name, 'handles' => $entry->players->modelKeys(),
                 'people' => $event->for_teams ? $entry->players->pluck('name')->all() : [], 'team_id' => $entry->team_id,
+                // Inside a community everybody knows it
+                'community' => $name = $event->isSiteWide() ? $entry->communityName() : null, 'community_id' => $name === null ? null : $entry->group_id,
             ])
             : $event->group->members()->get(['users.user_handle', 'users.name'])->map(fn (User $member) => [
-                'key' => $member->user_handle, 'name' => $member->name, 'handles' => [$member->user_handle], 'people' => [], 'team_id' => null,
+                'key' => $member->user_handle, 'name' => $member->name, 'handles' => [$member->user_handle], 'people' => [], 'team_id' => null, 'community' => null, 'community_id' => null,
             ]);
         // The levels of the trainings are those of one community
         $levels = $event->isSiteWide() ? [] : Training::levels($event->group_id);

@@ -95,9 +95,11 @@ export function NotPlaying({ contest }: { contest: Contest }) {
             ) : (
                 <>
                     {t('You are not registered. You can solve the problems, but they do not count here.')}{' '}
-                    <Link href={contest.url} className="font-medium underline">
-                        {t('Register for the contest')}
-                    </Link>
+                    {contest.round !== 'final' && (
+                        <Link href={contest.url} className="font-medium underline">
+                            {t('Register for the contest')}
+                        </Link>
+                    )}
                 </>
             )}
         </p>
@@ -125,6 +127,13 @@ export function ContestFacts({ contest }: { contest: Contest }) {
 /** For those who run the contest. */
 export function ContestTools({ contest }: { contest: Contest }) {
     if (!contest.isCoach) return null;
+    if (contest.championship_id) {
+        return (
+            <Button asChild variant="outline" size="sm" className="justify-self-start">
+                <Link href={`/championships/${contest.championship_id}/edit`}>{t('Edit the championship')}</Link>
+            </Button>
+        );
+    }
 
     return (
         <div className="flex flex-wrap gap-2">

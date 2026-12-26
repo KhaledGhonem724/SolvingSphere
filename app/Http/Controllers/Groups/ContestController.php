@@ -11,6 +11,7 @@ use App\Models\ProblemDraft;
 use App\Models\Submission;
 use App\Models\Team;
 use App\Models\User;
+use App\Services\ChampionshipSeats;
 use App\Services\ContestBoard;
 use App\Support\Markdown;
 use Closure;
@@ -42,6 +43,9 @@ class ContestController extends Controller implements HasMiddleware
             abort_unless($event->type === 'contest' && $event->isSiteWide() !== $route->hasParameter('group'), 404);
             // The contest knows its community, so the methods here take only the contest
             $route->forgetParameter('group');
+            if ($event->championship_id) {
+                app(ChampionshipSeats::class)->settle($event->championship);
+            }
 
             return $next($request);
         }];
@@ -77,7 +81,7 @@ class ContestController extends Controller implements HasMiddleware
     private function open(Request $request, GroupEvent $event): Response
     {
         $user = $request->user();
-        $entry = $event->entryOf($user)?->load('team.group');
+        $entry = $event->entryOf($user)?->load(['team', 'group']);
         $canChange = $event->state() === 'upcoming';
         $entries = $event->entries()->when(! $event->for_teams, fn ($query) => $query->has('players'));
 
@@ -86,7 +90,7 @@ class ContestController extends Controller implements HasMiddleware
             'html' => Markdown::html($event->description),
             'count' => $entries->count(),
             // Names are for people who have an account
-            'entries' => $user ? $entries->with(['players:user_handle,name', 'team.group'])->latest('id')->limit(self::LISTED)->get()->map(fn (ContestTeam $row) => [
+            'entries' => $user ? $entries->with(['players:user_handle,name', 'group'])->latest('id')->limit(self::LISTED)->get()->map(fn (ContestTeam $row) => [
                 'id' => $row->id, 'name' => $row->name, 'players' => $row->players->pluck('name'), 'community' => $row->communityName(),
             ]) : [],
             'entry' => $entry ? $entry->only(['id', 'name', 'team_id']) + [
@@ -98,14 +102,20 @@ class ContestController extends Controller implements HasMiddleware
             ] : null,
             // The teams of communities that this person is captain of
             'choices' => $user && $event->for_teams && ($entry ? $canChange && $entry->team_id && $entry->isRunBy($user) : $event->state() !== 'ended')
-                ? $this->teamsOf($user)->when($entry, fn ($teams) => $teams->whereKey($entry->team_id))->orderBy('name')->get()->map($this->choice(...)) : [],
+                && ($event->round !== 'final' || $entry) ? $this->teamsOf($user, $event)->when($entry, fn ($teams) => $teams->whereKey($entry->team_id))->orderBy('name')->get()->map($this->choice(...)) : [],
         ]);
     }
 
-    /** @return Builder<Team> the teams that somebody may enter in a contest of the whole site */
-    protected function teamsOf(User $captain): Builder
+    /**
+     * The teams that somebody may enter in a contest of the whole site. A championship names the community of each team, so
+     * those that are not for everybody are not in it.
+     *
+     * @return Builder<Team>
+     */
+    protected function teamsOf(User $captain, GroupEvent $event): Builder
     {
-        return Team::where('captain_id', $captain->user_handle)->whereHas('group', fn ($group) => $group->where('status', VisibilityStatus::Visible));
+        return Team::where('captain_id', $captain->user_handle)->whereHas('group', fn ($group) => $group->where('status', VisibilityStatus::Visible)
+            ->when($event->championship_id, fn ($public) => $public->where('membership', '!=', 'invite')));
     }
 
     private function choice(Team $team): array
@@ -214,7 +224,7 @@ class ContestController extends Controller implements HasMiddleware
 
         try {
             $entry = DB::transaction(function () use ($event, $team, $players) {
-                $entry = $event->entries()->updateOrCreate(['team_id' => $team->id], ['name' => $team->name, 'captain_id' => $team->captain_id]);
+                $entry = $event->entries()->updateOrCreate(['team_id' => $team->id], ['name' => $team->name, 'captain_id' => $team->captain_id, 'group_id' => $team->group_id]);
                 $entry->setPlayers($players);
 
                 return $entry;
@@ -232,10 +242,16 @@ class ContestController extends Controller implements HasMiddleware
         $isCoach = $event->isRunBy($request->user());
         abort_unless($isCoach || $entry->isRunBy($request->user()), 403);
         abort_unless($this->canEnter($event, $isCoach), 422);
-        $entry->delete();
+        $this->takeOut($event, $entry, $request->user());
         ContestBoard::forget($event->id);
 
         return back()->with('success', $event->for_teams ? 'The team is no longer in the contest.' : 'The registration is cancelled.');
+    }
+
+    /** In the final of a championship the next team gets the place. */
+    protected function takeOut(GroupEvent $event, ContestTeam $entry, User $by): void
+    {
+        $event->round === 'final' ? app(ChampionshipSeats::class)->decline($entry, $by) : $entry->delete();
     }
 
     /** Everybody sees the results that were hidden since the freeze. */
@@ -243,6 +259,9 @@ class ContestController extends Controller implements HasMiddleware
     {
         abort_unless($event->state() === 'ended', 422);
         $event->update(['revealed_at' => $event->revealed_at ?? now()]);
+        if ($event->championship_id) {
+            app(ChampionshipSeats::class)->settle($event->championship->refresh());
+        }
 
         return redirect("{$event->url()}/scoreboard")->with('success', 'Everybody sees the final results now.');
     }
@@ -260,7 +279,7 @@ class ContestController extends Controller implements HasMiddleware
         // My own results are never hidden from me, but my place is the one that everybody sees
         [$public, $real] = $started && $user ? [$row($board->rows($event)), $row($board->rows($event, real: true))] : [null, null];
 
-        return $event->only(['id', 'title', 'starts_at', 'ends_at', 'for_teams']) + [
+        return $event->only(['id', 'title', 'starts_at', 'ends_at', 'for_teams', 'championship_id', 'round']) + [
             'url' => $event->url(),
             'state' => $event->state(),
             // The clocks of computers are often wrong

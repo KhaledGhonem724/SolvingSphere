@@ -6,6 +6,7 @@ import { DraftBadge } from '@/components/workshop/state-badge';
 import { api } from '@/lib/api';
 import { t } from '@/lib/i18n';
 import { type DraftState } from '@/lib/workshop';
+import { Link } from '@inertiajs/react';
 import { ArrowUp, Lock, Plus, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
@@ -27,11 +28,13 @@ interface ProblemListFieldProps {
     secret?: SecretProblem[];
     /** Only problems that are judged here, not on another site */
     here?: boolean;
+    /** Only problems of the workshop that are ready, for a final */
+    onlyNew?: boolean;
 }
 
 /** The problems of an assignment, a contest or a week. */
-export function ProblemListField({ value, onChange, errors, max, secret = [], here }: ProblemListFieldProps) {
-    const [picking, setPicking] = useState(value.length === 0);
+export function ProblemListField({ value, onChange, errors, max, secret = [], here, onlyNew = false }: ProblemListFieldProps) {
+    const [picking, setPicking] = useState(value.length === 0 && !onlyNew);
     // The form keeps handles only
     const [titles, setTitles] = useState<Record<string, string>>(() =>
         Object.fromEntries(secret.map((problem) => [problem.problem_handle, problem.title ?? t('A secret problem')])),
@@ -119,7 +122,15 @@ export function ProblemListField({ value, onChange, errors, max, secret = [], he
                 </ol>
             )}
             <InputError message={Object.entries(errors).find(([key]) => key.startsWith('problems'))?.[1]} />
-            <div className="flex flex-wrap gap-2">
+            {onlyNew && mine.length === 0 && (
+                <p className="text-muted-foreground text-sm">
+                    {t('The final takes only new problems, and none is open to you yet.')}{' '}
+                    <Link href="/workshop" className="underline underline-offset-4">
+                        {t('Go to the workshop')}
+                    </Link>
+                </p>
+            )}
+            <div className="flex flex-wrap gap-2" hidden={onlyNew}>
                 {!picking && (
                     <Button type="button" variant="outline" size="sm" onClick={() => setPicking(true)}>
                         <Plus /> {t('Add problems')}
@@ -136,7 +147,7 @@ export function ProblemListField({ value, onChange, errors, max, secret = [], he
                     <ul className="grid gap-1">
                         {mine.map((problem) => {
                             const inside = value.includes(problem.problem_handle);
-                            const usable = problem.state === 'checked' || problem.state === 'ready';
+                            const usable = problem.state === 'ready' || (problem.state === 'checked' && !onlyNew);
                             return (
                                 <li key={problem.problem_handle} className="flex min-w-0 items-center gap-2 text-sm">
                                     <bdi className="min-w-0 flex-1 truncate">{problem.title}</bdi>
@@ -163,7 +174,11 @@ export function ProblemListField({ value, onChange, errors, max, secret = [], he
                         })}
                     </ul>
                     <p className="text-muted-foreground text-xs">
-                        {t('A problem can be used after its check passed. Nobody else sees it until the contest starts.')}
+                        {onlyNew
+                            ? t(
+                                  'A final takes a problem after its check passed and two reviewers approved it. Nobody else sees it until the final starts.',
+                              )
+                            : t('A problem can be used after its check passed. Nobody else sees it until the contest starts.')}
                     </p>
                 </div>
             )}

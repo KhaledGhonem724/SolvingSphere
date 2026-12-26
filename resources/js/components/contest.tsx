@@ -1,3 +1,4 @@
+import { type Round } from '@/components/championship';
 import { Balloon, BALLOONS, type Community, letterOf } from '@/components/community';
 import { t } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
@@ -22,6 +23,9 @@ export interface Row {
     name: string;
     /** The players of a team */
     people: string[];
+    /** Whose team it is, in a contest of the whole site */
+    community: string | null;
+    community_id: number | null;
     solved: number;
     penalty: number;
     cells: Cell[];
@@ -37,6 +41,9 @@ export interface Contest {
     starts_at: string;
     ends_at: string;
     for_teams: boolean;
+    /** When it is one of the two contests of a championship */
+    championship_id: number | null;
+    round: Round | null;
     state: 'upcoming' | 'running' | 'ended';
     now: string;
     freezes_at: string | null;
@@ -231,8 +238,19 @@ export function ScoreTable({ contest, rows, all = rows, large, next }: ScoreTabl
                                             </span>
                                         )}
                                     </span>
+                                    {large && row.community && (
+                                        <span className="text-muted-foreground block text-base break-words">
+                                            <bdi>{row.community}</bdi>
+                                        </span>
+                                    )}
                                     {row.people.length > 0 && !large && (
                                         <span className="text-muted-foreground block text-xs">
+                                            {row.community && (
+                                                <>
+                                                    <bdi>{row.community}</bdi>
+                                                    {' · '}
+                                                </>
+                                            )}
                                             <People names={row.people} />
                                         </span>
                                     )}

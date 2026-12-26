@@ -7,9 +7,12 @@ use App\Models\GroupEvent;
 use App\Models\Problem;
 use App\Models\ProblemDraft;
 use App\Models\User;
+use App\Notifications\SiteNotification;
 use App\Services\ContestBoard;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
@@ -34,15 +37,30 @@ trait WritesEvents
     {
         [$data, $problems] = $this->validated($request, $event, $event->isSiteWide());
 
-        DB::transaction(function () use ($event, $data, $problems) {
-            // The places are counted again, and a new freeze hides the results again
-            $event->fill($data);
-            $event->settled_at = null;
-            $event->revealed_at = $event->isDirty(['ends_at', 'freeze_minutes']) ? null : $event->revealed_at;
-            $event->save();
-            $event->problems()->sync($problems);
-        });
+        DB::transaction(fn () => $this->write($event, $data, $problems));
+    }
+
+    /** @param  array<int, array{position: int}>  $problems  by id */
+    private function write(GroupEvent $event, array $data, array $problems): void
+    {
+        // The places are counted again, and a new freeze hides the results again
+        $event->fill($data);
+        $event->settled_at = null;
+        $event->revealed_at = $event->isDirty(['ends_at', 'freeze_minutes']) ? null : $event->revealed_at;
+        $event->save();
+        $event->problems()->sync($problems);
         ContestBoard::forget($event->id);
+    }
+
+    /** The players of a contest of the whole site hear of it when it starts at another time. */
+    private function tellNewTime(GroupEvent $event, Carbon $before, User $by): void
+    {
+        if ($event->starts_at->ne($before) && $event->starts_at->isFuture()) {
+            Notification::send(
+                $event->entries()->with('players')->get()->flatMap->players->reject(fn (User $player) => $player->is($by)),
+                new SiteNotification('contest_moved', $event->title, $event->url(), $by),
+            );
+        }
     }
 
     /** What the form starts with. */
@@ -91,21 +109,37 @@ trait WritesEvents
             }
         }
         $data['starts_at'] ??= $event->starts_at ?? now();
-        if ($data['ends_at']->lte($data['starts_at'])) {
-            throw ValidationException::withMessages(['ends_at' => 'The end must be after the start.']);
-        }
-
-        if (($data['freeze_minutes'] ?? 0) >= $data['starts_at']->diffInMinutes($data['ends_at'])) {
-            throw ValidationException::withMessages(['freeze_minutes' => 'The freeze must be shorter than the contest.']);
-        }
+        $this->checkTimes($data);
 
         $order = $this->problemOrder($data['problems'], $isContest ? $request->user() : null, $event);
         unset($data['problems']);
-        // Each solution belongs to the contest it was sent in, and what is sent on another site belongs to none
-        if ($siteWide && Problem::withoutGlobalScope(Problem::VISIBLE)->findMany(array_keys($order))->first(fn (Problem $problem) => ! $problem->canBeJudged())) {
-            throw ValidationException::withMessages(['problems' => 'A contest of the whole site takes only problems that are judged here.']);
+        if ($siteWide) {
+            $this->mustBeJudgedHere(array_keys($order));
         }
 
         return [$data + ($siteWide ? ['type' => 'contest'] : []), $order];
+    }
+
+    /** @param  array{starts_at: Carbon, ends_at: Carbon, freeze_minutes?: int}  $data */
+    private function checkTimes(array $data): void
+    {
+        if ($data['ends_at']->lte($data['starts_at'])) {
+            throw ValidationException::withMessages(['ends_at' => 'The end must be after the start.']);
+        }
+        if (($data['freeze_minutes'] ?? 0) >= $data['starts_at']->diffInMinutes($data['ends_at'])) {
+            throw ValidationException::withMessages(['freeze_minutes' => 'The freeze must be shorter than the contest.']);
+        }
+    }
+
+    /**
+     * Each solution belongs to the contest it was sent in, and what is sent on another site belongs to none.
+     *
+     * @param  list<int>  $ids
+     */
+    private function mustBeJudgedHere(array $ids): void
+    {
+        if (Problem::withoutGlobalScope(Problem::VISIBLE)->findMany($ids)->first(fn (Problem $problem) => ! $problem->canBeJudged())) {
+            throw ValidationException::withMessages(['problems' => 'A contest of the whole site takes only problems that are judged here.']);
+        }
     }
 }

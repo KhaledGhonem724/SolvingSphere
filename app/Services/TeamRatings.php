@@ -76,7 +76,7 @@ class TeamRatings
     private function settle(Group $group): void
     {
         $group->events()->where('for_teams', true)->whereNull('settled_at')->where('ends_at', '<', now())->get()
-            ->reject(fn (GroupEvent $event) => $event->isFrozen() || $this->isJudging($event))
+            ->filter->hasFinalResults()
             ->each(function (GroupEvent $event) {
                 foreach ($this->board->rows($event, real: true) as $row) {
                     $played = collect($row['cells'])->contains(fn ($cell) => $cell['state'] !== 'none');
@@ -84,11 +84,5 @@ class TeamRatings
                 }
                 $event->update(['settled_at' => now()]);
             });
-    }
-
-    /** Solutions sent in the last minute may still wait. One that hangs does not hold the results back for long. */
-    private function isJudging(GroupEvent $event): bool
-    {
-        return $event->ends_at->gt(now()->subHour()) && $event->solutions()->whereIn('status', ['queued', 'running', 'sent'])->exists();
     }
 }

@@ -49,7 +49,9 @@ export default function OpenContest({ contest, html, count, entries, entry, choi
                                 {entries.map((row) => (
                                     <li key={row.id} className="flex items-center justify-between gap-3 py-2">
                                         <span className="min-w-0">
-                                            <bdi className="block font-medium break-words">{row.name}</bdi>
+                                            <span className="block font-medium break-words">
+                                                <bdi>{row.name}</bdi>
+                                            </span>
                                             {for_teams && (
                                                 <span className="text-muted-foreground text-xs">
                                                     {row.community && (

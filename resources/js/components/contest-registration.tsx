@@ -40,6 +40,7 @@ export function ContestRegistration({ contest, entry, choices }: RegistrationPro
         return contest.for_teams ? <MyTeam contest={contest} entry={entry} choices={choices} /> : <Alone contest={contest} entry={entry} />;
     }
     if (isOver) return null;
+    if (contest.round) return <TeamsOfCommunities contest={contest} choices={choices} />;
     if (!props.auth.user) {
         return (
             <Panel title={code ? t('You are invited to a team') : t('Registration is open')}>
@@ -83,6 +84,44 @@ const Done = ({ children }: { children: ReactNode }) => (
         <span className="min-w-0 break-words">{children}</span>
     </>
 );
+
+/** The way into a championship. */
+function TeamsOfCommunities({ contest, choices }: { contest: Contest; choices: Choice[] }) {
+    const { user } = usePage().props.auth;
+    if (contest.round === 'final') {
+        return (
+            <Panel title={t('Only teams from the qualifier play here')}>
+                <p className="text-muted-foreground text-sm">
+                    {t('They enter by themselves when the results of the qualifier are shown.')}{' '}
+                    <Link href={`/championships/${contest.championship_id}`} className="underline underline-offset-4">
+                        {t('See the championship')}
+                    </Link>
+                </p>
+            </Panel>
+        );
+    }
+    if (choices.length > 0) {
+        return (
+            <div className="grid max-w-xl gap-4">
+                <Late contest={contest} />
+                <EnterForm url={contest.url} teams={[]} choices={choices} isCoach={false} />
+            </div>
+        );
+    }
+
+    return (
+        <Panel title={t('Captains enter their teams here')}>
+            <p className="text-muted-foreground text-sm">
+                {t(
+                    'To play, be in a team of a community. Communities that take people only by invitation cannot take part, because everybody sees the names.',
+                )}
+            </p>
+            <Button asChild size="sm" className="justify-self-start">
+                <Link href={user ? '/communities' : `${contest.url}/register`}>{user ? t('Find a community') : t('Sign in')}</Link>
+            </Button>
+        </Panel>
+    );
+}
 
 function RegisterAlone({ contest }: { contest: Contest }) {
     const { post, processing, errors } = useForm({});
@@ -180,12 +219,14 @@ function JoinForm({ contest, code }: { contest: Contest; code: string }) {
 function MyTeam({ contest, entry, choices }: { contest: Contest; entry: MyEntry; choices: Choice[] }) {
     const { user_handle: me } = usePage().props.auth.user;
     const [copied, setCopied] = useState<boolean | null>(null);
+    const isFinal = contest.round === 'final';
     const link = `${window.location.origin}${contest.url}?code=${entry.code}`;
     const remove = (player: Person) =>
         confirm(player.user_handle === me ? t('Leave the team and this contest?') : t('Take {name} out of the team?', { name: player.name })) &&
         router.delete(`${contest.url}/entry/${entry.id}/players/${encodeURIComponent(player.user_handle)}`, { preserveScroll: true });
     const withdraw = () =>
-        confirm(t('Take this team out of the contest?')) && router.delete(`${contest.url}/entry/${entry.id}`, { preserveScroll: true });
+        confirm(isFinal ? t('Give your place in the final to the next team? This cannot be taken back.') : t('Take this team out of the contest?')) &&
+        router.delete(`${contest.url}/entry/${entry.id}`, { preserveScroll: true });
 
     return (
         <div className="grid items-start gap-4 md:grid-cols-2">
@@ -215,7 +256,7 @@ function MyTeam({ contest, entry, choices }: { contest: Contest; entry: MyEntry;
                 </ul>
                 {entry.isMine && entry.canChange && (
                     <Button variant="outline" size="sm" className="justify-self-start" onClick={withdraw}>
-                        {t('Withdraw')}
+                        {isFinal ? t('Give the place up') : t('Withdraw')}
                     </Button>
                 )}
             </Panel>

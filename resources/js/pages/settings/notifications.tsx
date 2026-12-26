@@ -24,6 +24,8 @@ const LABELS: Record<string, string> = {
     contest_entered: 'When a captain enters me in a contest',
     contest_joined: 'When somebody joins my team in a contest',
     contest_moved: 'When a contest I am in gets a new time',
+    championship_qualified: 'When my team reaches a final',
+    championship_out: 'When my team loses its place in a final',
     review_request: 'Invitations to review a problem',
     review: 'When somebody reviews my problem',
     training: 'When a coach adds me to a training',

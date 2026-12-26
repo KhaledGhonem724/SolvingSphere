@@ -1,5 +1,6 @@
 import { AnnouncementList, type Announcement } from '@/components/announcement-list';
 import DifficultyBadge from '@/components/arena/difficulty-badge';
+import { ROUND, type Round } from '@/components/championship';
 import { eventTime, type GroupEventSummary } from '@/components/group-events';
 import { ProgressBar } from '@/components/progress-bar';
 import { MyTrainingCard, type MyTraining } from '@/components/training';
@@ -23,7 +24,7 @@ interface HomeProps {
     /** Roadmaps that were started and are not finished */
     paths: Array<RoadmapPath & { id: number; title: string; url: string }>;
     groupNews: Array<{ type: 'sheet' | 'topic' | 'blog'; title: string; group: string; url: string; created_at: string }>;
-    events: Array<GroupEventSummary & { group: string | null; url: string; solved_count: number | null; plays: boolean }>;
+    events: Array<GroupEventSummary & { group: string | null; url: string; solved_count: number | null; plays: boolean; round: Round | null }>;
     trainings: MyTraining[];
     announcements: Announcement[];
 }
@@ -240,12 +241,15 @@ export default function Home({ unfinished, reviews, daily, week, stats, groupNew
                                         href={event.url}
                                         title={event.title}
                                         note={[
+                                            event.round && t(ROUND[event.round]),
                                             event.group ?? (event.plays ? t('You are registered') : t('Open to everybody')),
                                             eventTime(event),
                                             event.solved_count === null
                                                 ? t('Problems: {n}', { n: event.problems_count })
                                                 : t('Solved {n} of {total}', { n: event.solved_count, total: event.problems_count }),
-                                        ].join(' · ')}
+                                        ]
+                                            .filter(Boolean)
+                                            .join(' · ')}
                                     />
                                 ))}
                             </ul>

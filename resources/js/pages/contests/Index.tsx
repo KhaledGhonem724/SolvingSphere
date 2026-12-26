@@ -1,3 +1,4 @@
+import { type ChampionshipRow, Championships } from '@/components/championship';
 import { type CommunityContest, CommunityContests } from '@/components/community-contests';
 import { Pagination } from '@/components/pagination';
 import { Badge } from '@/components/ui/badge';
@@ -26,11 +27,12 @@ interface Row {
 interface IndexProps {
     /** Running and coming */
     ahead: Row[];
+    championships: ChampionshipRow[];
     ended: Paginated<Row>;
     communities: CommunityContest[];
 }
 
-export default function ContestsIndex({ ahead, ended, communities }: IndexProps) {
+export default function ContestsIndex({ championships, ahead, ended, communities }: IndexProps) {
     const canCreate = usePage().props.auth.authorities.includes('manage_contests');
     const about = t('Everybody can enter these contests: alone, with a team of a community, or with friends.');
 
@@ -46,11 +48,18 @@ export default function ContestsIndex({ ahead, ended, communities }: IndexProps)
                         <p className="text-muted-foreground mt-1 text-sm">{about}</p>
                     </div>
                     {canCreate && (
-                        <Button asChild>
-                            <Link href="/contests/create">{t('New contest')}</Link>
-                        </Button>
+                        <div className="flex flex-wrap gap-2">
+                            <Button asChild variant="outline">
+                                <Link href="/championships/create">{t('New championship')}</Link>
+                            </Button>
+                            <Button asChild>
+                                <Link href="/contests/create">{t('New contest')}</Link>
+                            </Button>
+                        </div>
                     )}
                 </header>
+
+                <Championships rows={championships} />
 
                 <section className="grid grid-cols-1 gap-3">
                     <h2 className="font-semibold">{t('Now and next')}</h2>

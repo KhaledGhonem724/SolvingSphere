@@ -43,6 +43,8 @@ const KINDS = {
     contest_entered: { icon: Trophy, text: '{actor} entered you with the team in "{subject}"' },
     contest_joined: { icon: Users, text: '{actor} joined your team in "{subject}"' },
     contest_moved: { icon: CalendarClock, text: 'The contest "{subject}" has a new time' },
+    championship_qualified: { icon: Trophy, text: 'Your team is in the final of "{subject}"' },
+    championship_out: { icon: Trophy, text: 'Your team is no longer in the final of "{subject}"' },
     review_request: { icon: ClipboardCheck, text: '{actor} invited you to review a secret problem' },
     review: { icon: ClipboardCheck, text: '{actor} reviewed your problem "{subject}"' },
     training: { icon: GraduationCap, text: '{actor} added you to the training "{subject}"' },

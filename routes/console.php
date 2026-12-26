@@ -5,6 +5,7 @@ use App\Models\Role;
 use App\Models\User;
 use App\Services\Backup;
 use App\Services\BeginnersPath;
+use App\Services\ChampionshipSeats;
 use App\Services\HackerEarthImporter;
 use App\Services\Sources\CodeforcesArchive;
 use App\Services\Sources\ProblemCatalog;
@@ -161,3 +162,4 @@ Artisan::command('app:backup', function (Backup $backup) {
 
 Schedule::command('app:refresh-sources')->weekly();
 Schedule::command('app:backup')->dailyAt('04:00');
+Schedule::call(fn (ChampionshipSeats $seats) => $seats->settleAll())->everyFiveMinutes()->name('championships');

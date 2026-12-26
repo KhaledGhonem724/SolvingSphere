@@ -13,11 +13,11 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
  */
 class ContestTeam extends Model
 {
-    protected $fillable = ['group_event_id', 'team_id', 'name', 'place', 'captain_id', 'code'];
+    protected $fillable = ['group_event_id', 'team_id', 'group_id', 'name', 'place', 'captain_id', 'code', 'source_id', 'seat', 'declined_at'];
 
     protected $hidden = ['code'];
 
-    protected $casts = ['place' => 'integer'];
+    protected $casts = ['place' => 'integer', 'declined_at' => 'datetime'];
 
     public function event(): BelongsTo
     {
@@ -27,6 +27,12 @@ class ContestTeam extends Model
     public function team(): BelongsTo
     {
         return $this->belongsTo(Team::class);
+    }
+
+    /** The community it plays for, also when the team is gone. */
+    public function group(): BelongsTo
+    {
+        return $this->belongsTo(Group::class);
     }
 
     public function players(): BelongsToMany
@@ -43,9 +49,7 @@ class ContestTeam extends Model
     /** Everybody sees it on the page of the contest, so communities that are not for everybody are not named. */
     public function communityName(): ?string
     {
-        $group = $this->team?->group;
-
-        return $group && $group->status === VisibilityStatus::Visible && $group->membership !== 'invite' ? $group->name : null;
+        return $this->group && $this->group->status === VisibilityStatus::Visible && $this->group->membership !== 'invite' ? $this->group->name : null;
     }
 
     /** @param  list<string>  $handles */

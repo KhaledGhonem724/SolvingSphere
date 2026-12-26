@@ -1,3 +1,4 @@
+import { ROUND } from '@/components/championship';
 import { Balloon, letterOf } from '@/components/community';
 import { clock, colorOf, type Contest, useContestUpdates, useServerTime } from '@/components/contest';
 import { FlashMessage } from '@/components/flash-message';
@@ -33,7 +34,12 @@ export default function ContestLayout({ contest, title, updates = [], every = 20
     const { state, me, url, community } = contest;
     const focused = problem !== undefined;
     const color = colorOf(contest);
-    const home = community ? { title: community.name, href: `/groups/${community.id}?tab=events` } : { title: t('Contests'), href: '/contests' };
+    const { round, championship_id } = contest;
+    const home = round
+        ? { title: contest.title, href: `/championships/${championship_id}` }
+        : community
+          ? { title: community.name, href: `/groups/${community.id}?tab=events` }
+          : { title: t('Contests'), href: '/contests' };
 
     const left = new Date(state === 'upcoming' ? contest.starts_at : contest.ends_at).getTime() - time;
     const freeze = contest.freezes_at && state === 'running' && !contest.frozen ? new Date(contest.freezes_at).getTime() - time : null;
@@ -63,6 +69,7 @@ export default function ContestLayout({ contest, title, updates = [], every = 20
                         )}
                         <h1 className="flex flex-wrap items-center gap-3 text-xl font-bold break-words sm:text-2xl">
                             <bdi>{contest.title}</bdi>
+                            {round && <Badge variant="secondary">{t(ROUND[round])}</Badge>}
                             <StateBadge state={state} />
                         </h1>
                     </div>
@@ -132,7 +139,11 @@ export default function ContestLayout({ contest, title, updates = [], every = 20
         </main>
     ) : (
         <PublicLayout
-            breadcrumbs={[...(community ? [{ title: t('Communities'), href: '/communities' }] : []), home, { title: contest.title, href: url }]}
+            breadcrumbs={[
+                ...(community ? [{ title: t('Communities'), href: '/communities' }] : round ? [{ title: t('Contests'), href: '/contests' }] : []),
+                home,
+                { title: round ? t(ROUND[round]) : contest.title, href: url },
+            ]}
         >
             {page}
         </PublicLayout>

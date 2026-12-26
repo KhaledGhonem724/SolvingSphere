@@ -8,6 +8,7 @@ use App\Models\GroupEvent;
 use App\Models\Team;
 use App\Models\User;
 use App\Notifications\SiteNotification;
+use App\Services\ChampionshipSeats;
 use App\Services\ContestBoard;
 use Closure;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -31,6 +32,7 @@ class RegistrationController extends ContestController
     public function store(Request $request, GroupEvent $event): RedirectResponse
     {
         $this->mustBeOpen($event);
+        $this->mustTakeAnybody($event);
         $user = $request->user();
         $name = $event->for_teams ? $request->validate([
             'name' => ['required', 'string', 'max:60', Rule::unique('contest_teams', 'name')->where('group_event_id', $event->id)],
@@ -52,10 +54,18 @@ class RegistrationController extends ContestController
         $data = $request->validate([
             'team_id' => 'required|integer', 'players' => 'sometimes|array|min:1|max:'.Team::PLAYERS, 'players.*' => 'string|distinct',
         ], ['players.max' => 'Three people play at most.']);
-        $team = $this->teamsOf($request->user())->find($data['team_id']) ?? abort(403);
+        $team = $this->teamsOf($request->user(), $event)->find($data['team_id']) ?? abort(403);
         $before = $event->entries()->where('team_id', $team->id)->with('players')->first();
         if ($before && $event->state() !== 'upcoming') {
             throw ValidationException::withMessages(['team_id' => 'It is too late to change the teams of this contest.']);
+        }
+        if ($event->round === 'final') {
+            if (! $before) {
+                throw ValidationException::withMessages(['team_id' => 'Only teams that came through the qualifier play in the final.']);
+            }
+            if (ChampionshipSeats::playedForOthers($event, $before->source_id, $data['players'] ?? [])) {
+                throw ValidationException::withMessages(['players' => 'One of these people played for another team in the qualifier.']);
+            }
         }
 
         $players = $this->put($event, $team, $data['players'] ?? null)->players()->get();
@@ -71,6 +81,7 @@ class RegistrationController extends ContestController
     public function join(Request $request, GroupEvent $event): RedirectResponse
     {
         $this->mustBeOpen($event);
+        $this->mustTakeAnybody($event);
         $code = strtoupper(trim($request->validate(['code' => 'required|string|max:20'])['code']));
         $user = $request->user();
 
@@ -101,13 +112,21 @@ class RegistrationController extends ContestController
 
         $left = $entry->players()->pluck('users.user_handle');
         if ($left->isEmpty()) {
-            $entry->delete();
+            $this->takeOut($event, $entry, $request->user());
         } elseif ($entry->captain_id === $player) {
             $entry->update(['captain_id' => $left->first()]);
         }
         ContestBoard::forget($event->id);
 
         return redirect($event->url())->with('success', $itself ? 'You are no longer in the contest.' : 'Removed from the team.');
+    }
+
+    /** A championship is for teams of communities, whose captains enter them. */
+    private function mustTakeAnybody(GroupEvent $event): void
+    {
+        if ($event->championship_id) {
+            throw ValidationException::withMessages(['entry' => 'Only teams of communities play in a championship.']);
+        }
     }
 
     private function mustBeOpen(GroupEvent $event): void

@@ -35,6 +35,12 @@ class GroupEvent extends Model
         return $this->belongsTo(Group::class);
     }
 
+    /** Set for its two contests, and "round" says which one this is: "qualifier" or "final". */
+    public function championship(): BelongsTo
+    {
+        return $this->belongsTo(Championship::class);
+    }
+
     public function problems(): BelongsToMany
     {
         return $this->belongsToMany(Problem::class, 'group_event_problem')->withPivot('position')->orderByPivot('position');
@@ -107,6 +113,14 @@ class GroupEvent extends Model
     public function isFrozen(): bool
     {
         return $this->revealed_at === null && (bool) $this->freezesAt()?->lte(now()) && $this->ends_at->gt(now()->subDays(self::DAYS_HIDDEN));
+    }
+
+    /** It is over, everybody may know how it ended, and nothing changes that any more. */
+    public function hasFinalResults(): bool
+    {
+        // Solutions sent in the last minute may still wait. One that hangs does not hold the results back for long
+        return $this->state() === 'ended' && ! $this->isFrozen()
+            && ! ($this->ends_at->gt(now()->subHour()) && $this->solutions()->whereIn('status', ['queued', 'running', 'sent'])->exists());
     }
 
     /**

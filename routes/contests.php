@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Contests\ChampionshipController;
 use App\Http\Controllers\Contests\RegistrationController;
 use App\Http\Controllers\Contests\SiteContestController;
 use App\Http\Controllers\Groups\ContestController;
@@ -15,6 +16,7 @@ use Illuminate\Support\Facades\Route;
 Route::get('contests', [SiteContestController::class, 'index'])->name('contests.index');
 
 Route::middleware(['auth', 'can_authority:manage_contests'])->group(function () {
+    Route::resource('championships', ChampionshipController::class)->except(['index', 'show']);
     Route::resource('contests', SiteContestController::class)->except(['index', 'show'])->parameters(['contests' => 'event']);
     Route::post('contests/{event}/reveal', [ContestController::class, 'reveal'])->name('contests.reveal');
     Route::post('contests/{event}/announcements', [ContestQuestionController::class, 'announce'])->name('contests.announce');
@@ -22,6 +24,7 @@ Route::middleware(['auth', 'can_authority:manage_contests'])->group(function () 
 });
 
 // After "create" above, which would be read as the id of a contest
+Route::get('championships/{championship}', [ChampionshipController::class, 'show'])->name('championships.show');
 Route::get('contests/{event}', [ContestController::class, 'show'])->name('contests.show');
 
 Route::prefix('contests/{event}')->middleware('auth')->scopeBindings()->name('contests.')->group(function () {

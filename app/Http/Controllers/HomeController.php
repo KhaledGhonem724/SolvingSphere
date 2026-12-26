@@ -112,7 +112,7 @@ class HomeController extends Controller
 
         return GroupEvent::ruling($user)->where('ends_at', '>', now())->with('group:id,name')
             ->withCount(['allProblems as problems_count', 'problems as solved_count' => $solved])->orderBy('ends_at')->limit(4)->get()
-            ->map(fn (GroupEvent $event) => $event->only(['id', 'type', 'title', 'starts_at', 'ends_at', 'problems_count'])
+            ->map(fn (GroupEvent $event) => $event->only(['id', 'type', 'title', 'round', 'starts_at', 'ends_at', 'problems_count'])
                 // The problems of a contest are a surprise, and this number would tell who solved one of them before
                 + ['solved_count' => $event->type === 'contest' ? null : $event->solved_count]
                 + ['state' => $event->state(), 'group' => $event->group?->name, 'url' => $event->url(), 'plays' => $event->isPlayer($user)]);
