@@ -11,7 +11,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
-/** An assignment or a contest: problems a group solves before an end time. */
+/** An assignment or a contest: problems a group solves before an end time. A contest without a group is for the whole site. */
 class GroupEvent extends Model
 {
     public const TYPES = ['assignment', 'contest'];
@@ -46,7 +46,7 @@ class GroupEvent extends Model
         return $this->problems()->withoutGlobalScope(Problem::VISIBLE);
     }
 
-    /** The teams that play this contest. */
+    /** The teams that play this contest. In one of the whole site also each person who plays alone. */
     public function entries(): HasMany
     {
         return $this->hasMany(ContestTeam::class);
@@ -59,7 +59,42 @@ class GroupEvent extends Model
 
     public function url(): string
     {
-        return "/groups/{$this->group_id}/events/{$this->id}";
+        return $this->isSiteWide() ? "/contests/{$this->id}" : "/groups/{$this->group_id}/events/{$this->id}";
+    }
+
+    public function isSiteWide(): bool
+    {
+        return $this->group_id === null;
+    }
+
+    /** People play with a team or after they registered. In a community everybody plays who is a member. */
+    public function hasEntries(): bool
+    {
+        return $this->for_teams || $this->isSiteWide();
+    }
+
+    /** Coaches of the community, or the staff for a contest of the whole site. */
+    public function isRunBy(?User $user): bool
+    {
+        return $user !== null && ($this->isSiteWide() ? $user->hasAuthority('manage_contests') : $user->can('coach', $this->group));
+    }
+
+    /**
+     * What was sent in this contest. Communities also count what their members send from the page of the problem at that time,
+     * but nothing that was sent in another contest.
+     *
+     * @return Builder<Submission>
+     */
+    public function solutions(): Builder
+    {
+        return $this->sentMeanwhile()->where(fn (Builder $its) => $its->where('group_event_id', $this->id)
+            ->when(! $this->isSiteWide(), fn (Builder $either) => $either->orWhereNull('group_event_id')));
+    }
+
+    /** @return Builder<Submission> */
+    public function sentMeanwhile(): Builder
+    {
+        return Submission::whereIn('problem_id', $this->problems()->select('problems.id'))->whereBetween('submissions.created_at', [$this->starts_at, $this->ends_at]);
     }
 
     /** What was sent from this moment on is not on the scoreboard until a coach shows it. */
@@ -79,24 +114,24 @@ class GroupEvent extends Model
      *
      * @return list<string>
      */
-    public function side(User $user): array
+    public function side(?User $user): array
     {
-        return $this->entryOf($user)?->players->modelKeys() ?? [$user->user_handle];
+        return $this->entryOf($user)?->players->modelKeys() ?? ($user ? [$user->user_handle] : []);
     }
 
-    public function entryOf(User $user): ?ContestTeam
+    public function entryOf(?User $user): ?ContestTeam
     {
-        return $this->for_teams
+        return $user && $this->hasEntries()
             ? $this->entries()->whereHas('players', fn ($players) => $players->where('users.user_handle', $user->user_handle))->with('players')->first()
             : null;
     }
 
-    public function isPlayer(User $user): bool
+    public function isPlayer(?User $user): bool
     {
-        return $this->for_teams ? $this->entryOf($user) !== null : $this->group->roleOf($user) !== null;
+        return $user !== null && ($this->hasEntries() ? $this->entryOf($user) !== null : $this->group->roleOf($user) !== null);
     }
 
-    /** @return Collection<int, self> contests of all communities whose last results are hidden now */
+    /** @return Collection<int, self> all contests whose last results are hidden now */
     public static function frozen(): Collection
     {
         return self::where('type', 'contest')->where('freeze_minutes', '>', 0)->whereNull('revealed_at')
@@ -120,6 +155,19 @@ class GroupEvent extends Model
             ->whereHas('members', fn ($members) => $members->where('users.user_handle', $user->user_handle)));
     }
 
+    /** Those whose rules hold for a person. Anybody can enter a contest of the whole site, and help somebody in it. */
+    public function scopeRuling(Builder $query, User $user): void
+    {
+        $query->where(fn (Builder $either) => $either->whereNull('group_id')->orWhere(fn (Builder $theirs) => $theirs->ofMember($user)));
+    }
+
+    /** Contests of communities that did not end, for a page that everybody sees. */
+    public function scopeAheadInCommunities(Builder $query, ?User $viewer): void
+    {
+        $query->where('type', 'contest')->where('ends_at', '>', now())->whereHas('group', fn ($group) => $group->showingEventsTo($viewer))
+            ->with('group:id,name,slug,membership')->orderBy('starts_at');
+    }
+
     /** Running contests with a problem. */
     public function scopeRunningWith(Builder $query, int $problemId): void
     {
@@ -127,16 +175,26 @@ class GroupEvent extends Model
             ->whereHas('problems', fn ($problems) => $problems->whereKey($problemId));
     }
 
-    /** During a contest its members get no AI hints on its problems. */
-    public static function inContest(User $user, int $problemId): bool
+    /**
+     * Where a solution counts that is sent now: in the contest whose page it comes from, else in one of the whole site that
+     * the person plays, so nothing is lost when it is sent from the page of the problem.
+     */
+    public static function counting(User $user, int $problemId, int $from): ?self
     {
-        return self::ofMember($user)->runningWith($problemId)->exists();
+        return self::runningWith($problemId)->get()->filter(fn (self $event) => $event->id === $from || $event->isSiteWide())
+            ->sortByDesc(fn (self $event) => $event->id === $from)->first(fn (self $event) => $event->isPlayer($user));
     }
 
-    /** During a contest its members read only the code of their own team. Coaches read all of it. */
+    /** During a contest there are no AI hints on its problems. */
+    public static function inContest(User $user, int $problemId): bool
+    {
+        return self::ruling($user)->runningWith($problemId)->exists();
+    }
+
+    /** During a contest people read only the code of their own team. Coaches read all of it. */
     public static function hidesCode(User $user, Submission $submission): bool
     {
-        return self::ofMember($user)->runningWith($submission->problem_id)->with('group')->get()
-            ->contains(fn (self $event) => ! in_array($submission->owner_id, $event->side($user), true) && $user->cannot('coach', $event->group));
+        return self::ruling($user)->runningWith($submission->problem_id)->with('group')->get()
+            ->contains(fn (self $event) => ! in_array($submission->owner_id, $event->side($user), true) && ! $event->isRunBy($user));
     }
 }

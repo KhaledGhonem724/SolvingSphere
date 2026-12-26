@@ -26,6 +26,8 @@ class RoleAndAuthoritySeeder extends Seeder
             
              ['name' => 'manage_problems',
              'description' => 'Edit or delete scraped problems.'],
+             ['name' => 'manage_contests',
+             'description' => 'Make contests for the whole site.'],
              ['name' => 'manage_blogs',
              'description' => 'Hide blogs and comments.'],
              ['name' => 'manage_groups',
@@ -43,7 +45,7 @@ class RoleAndAuthoritySeeder extends Seeder
         $roles = [
             'Super Admin' => $authorities->keys()->all(), // all
             'Manager' => ['manage_tasks','manage_announcements', 'manage_badges', 'basic_admin'],
-            'Coach' => ['manage_problems', 'manage_containers', 'manage_users', 'basic_admin'],
+            'Coach' => ['manage_problems', 'manage_contests', 'manage_containers', 'manage_users', 'basic_admin'],
             'Data Analyst' => ['manage_statistics', 'basic_admin'],
             'Inspector' => ['manage_groups', 'manage_blogs', 'manage_users', 'basic_admin'],
         ];

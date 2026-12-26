@@ -26,6 +26,8 @@ interface ProblemPickerProps {
     onToggle: (problem: PickedProblem, add: boolean) => void;
     /** Only problems whose result we can know */
     judged?: boolean;
+    /** Only problems that are judged here, not on another site */
+    here?: boolean;
     /** No more can be added */
     full?: boolean;
 }
@@ -40,7 +42,7 @@ const pickerPage = (query: Record<string, string>, signal?: AbortSignal) =>
     api<Page>(`/problem-picker?${new URLSearchParams(query)}`, 'GET', undefined, signal);
 
 /** Finds problems by name, difficulty and tag, and adds them with one click. */
-export function ProblemPicker({ chosen, onToggle, judged, full }: ProblemPickerProps) {
+export function ProblemPicker({ chosen, onToggle, judged, here, full }: ProblemPickerProps) {
     const [search, setSearch] = useState<Search>({ q: '', difficulty: '', tag: '', todo: false });
     const [tags, setTags] = useState<Array<{ id: number; name: string }>>([]);
     const [found, setFound] = useState<Page | null>(null);
@@ -64,7 +66,15 @@ export function ProblemPicker({ chosen, onToggle, judged, full }: ProblemPickerP
         const timer = setTimeout(
             () => {
                 const { q, difficulty, tag, todo } = search;
-                const query = { q, difficulty, tag, page: String(page), ...(todo && { todo: '1' }), ...(judged && { judged: '1' }) };
+                const query = {
+                    q,
+                    difficulty,
+                    tag,
+                    page: String(page),
+                    ...(todo && { todo: '1' }),
+                    ...(judged && { judged: '1' }),
+                    ...(here && { here: '1' }),
+                };
                 pickerPage(query, controller.signal)
                     .then((next) => {
                         setFound((now) => (page > 1 && now ? { ...next, problems: [...now.problems, ...next.problems] } : next));
@@ -79,7 +89,7 @@ export function ProblemPicker({ chosen, onToggle, judged, full }: ProblemPickerP
             clearTimeout(timer);
             controller.abort();
         };
-    }, [search, page, judged]);
+    }, [search, page, judged, here]);
 
     return (
         <div className="grid min-w-0 gap-3 rounded-lg border p-3">

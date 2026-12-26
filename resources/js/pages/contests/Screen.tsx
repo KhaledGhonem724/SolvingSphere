@@ -104,10 +104,10 @@ export default function Screen({ contest, rows, steps }: ScreenProps) {
             <Head title={`${t('Projector view')}: ${contest.title}`} />
             <header className="flex flex-wrap items-center justify-between gap-x-10 gap-y-3">
                 <div className="flex items-center gap-5">
-                    {community.logo && <img src={community.logo} alt="" className="size-16 rounded-lg bg-white object-contain p-1" />}
+                    {community?.logo && <img src={community.logo} alt="" className="size-16 rounded-lg bg-white object-contain p-1" />}
                     <div>
                         <p className="text-muted-foreground text-xl">
-                            <bdi>{community.name}</bdi>
+                            {community ? <bdi>{community.name}</bdi> : <span dir="ltr">SolvingSphere</span>}
                         </p>
                         <h1 className="flex flex-wrap items-center gap-4 text-4xl font-bold">
                             <bdi>{contest.title}</bdi>
@@ -117,7 +117,7 @@ export default function Screen({ contest, rows, steps }: ScreenProps) {
                 </div>
                 {state !== 'ended' && (
                     <p className="text-end">
-                        <span role="timer" dir="ltr" className="block text-6xl font-bold tabular-nums">
+                        <span role="timer" dir="auto" className="block text-6xl font-bold tabular-nums">
                             {clock(left)}
                         </span>
                         <span className="text-muted-foreground text-xl">{state === 'upcoming' ? t('until it starts') : t('time left')}</span>

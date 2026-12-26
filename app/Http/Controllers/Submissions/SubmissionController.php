@@ -128,7 +128,7 @@ class SubmissionController extends Controller
         $this->submit($request, $problem);
         $event = GroupEvent::runningWith($problem->id)->find($request->integer('contest'));
 
-        return $event ? to_route('groups.contest.problem', [$event->group_id, $event, $problem]) : to_route('problems.show', $problem);
+        return $event ? redirect("{$event->url()}/problems/{$problem->problem_handle}") : to_route('problems.show', $problem);
     }
 
     // Store a new submission; the judge runs it in the background
@@ -146,6 +146,7 @@ class SubmissionController extends Controller
 
         $submission = $problem->submissions()->create($validated + [
             'owner_id' => Auth::user()->user_handle,
+            'group_event_id' => GroupEvent::counting(Auth::user(), $problem->id, $request->integer('contest'))?->id,
             'status' => 'queued',
             'oj_response' => '',
         ]);

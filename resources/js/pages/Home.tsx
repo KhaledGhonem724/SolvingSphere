@@ -23,7 +23,7 @@ interface HomeProps {
     /** Roadmaps that were started and are not finished */
     paths: Array<RoadmapPath & { id: number; title: string; url: string }>;
     groupNews: Array<{ type: 'sheet' | 'topic' | 'blog'; title: string; group: string; url: string; created_at: string }>;
-    events: Array<GroupEventSummary & { group: string; url: string; solved_count: number }>;
+    events: Array<GroupEventSummary & { group: string | null; url: string; solved_count: number | null; plays: boolean }>;
     trainings: MyTraining[];
     announcements: Announcement[];
 }
@@ -240,9 +240,11 @@ export default function Home({ unfinished, reviews, daily, week, stats, groupNew
                                         href={event.url}
                                         title={event.title}
                                         note={[
-                                            event.group,
+                                            event.group ?? (event.plays ? t('You are registered') : t('Open to everybody')),
                                             eventTime(event),
-                                            t('Solved {n} of {total}', { n: event.solved_count, total: event.problems_count }),
+                                            event.solved_count === null
+                                                ? t('Problems: {n}', { n: event.problems_count })
+                                                : t('Solved {n} of {total}', { n: event.solved_count, total: event.problems_count }),
                                         ].join(' · ')}
                                     />
                                 ))}

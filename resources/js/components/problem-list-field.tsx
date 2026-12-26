@@ -25,10 +25,12 @@ interface ProblemListFieldProps {
     max: number;
     /** Problems that nobody else sees, for a contest */
     secret?: SecretProblem[];
+    /** Only problems that are judged here, not on another site */
+    here?: boolean;
 }
 
 /** The problems of an assignment, a contest or a week. */
-export function ProblemListField({ value, onChange, errors, max, secret = [] }: ProblemListFieldProps) {
+export function ProblemListField({ value, onChange, errors, max, secret = [], here }: ProblemListFieldProps) {
     const [picking, setPicking] = useState(value.length === 0);
     // The form keeps handles only
     const [titles, setTitles] = useState<Record<string, string>>(() =>
@@ -165,7 +167,7 @@ export function ProblemListField({ value, onChange, errors, max, secret = [] }: 
                     </p>
                 </div>
             )}
-            {picking && <ProblemPicker chosen={value} onToggle={toggle} full={value.length >= max} judged />}
+            {picking && <ProblemPicker chosen={value} onToggle={toggle} full={value.length >= max} judged here={here} />}
         </fieldset>
     );
 }

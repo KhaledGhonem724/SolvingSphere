@@ -1,8 +1,8 @@
 import { Balloon, letterOf } from '@/components/community';
-import { clock, type Contest, useContestUpdates, useServerTime } from '@/components/contest';
+import { clock, colorOf, type Contest, useContestUpdates, useServerTime } from '@/components/contest';
 import { FlashMessage } from '@/components/flash-message';
 import { Badge } from '@/components/ui/badge';
-import AppLayout from '@/layouts/app-layout';
+import PublicLayout from '@/layouts/public-layout';
 import { t } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import { Head, Link, usePage } from '@inertiajs/react';
@@ -28,9 +28,12 @@ export const markRead = (contest: Contest) => contest.answered_at && localStorag
 export default function ContestLayout({ contest, title, updates = [], every = 20, problem, children }: ContestLayoutProps) {
     useContestUpdates(contest, updates, every);
     const time = useServerTime(contest.now);
-    const path = usePage().url.split('?')[0];
+    const { url: address, props } = usePage();
+    const path = address.split('?')[0];
     const { state, me, url, community } = contest;
     const focused = problem !== undefined;
+    const color = colorOf(contest);
+    const home = community ? { title: community.name, href: `/groups/${community.id}?tab=events` } : { title: t('Contests'), href: '/contests' };
 
     const left = new Date(state === 'upcoming' ? contest.starts_at : contest.ends_at).getTime() - time;
     const freeze = contest.freezes_at && state === 'running' && !contest.frozen ? new Date(contest.freezes_at).getTime() - time : null;
@@ -50,12 +53,12 @@ export default function ContestLayout({ contest, title, updates = [], every = 20
     const page = (
         <div className="grid grid-cols-1 content-start">
             <Head title={`${title}: ${contest.title}`} />
-            <header className="grid gap-x-8 gap-y-3 border-b px-4 pt-4">
+            <header className={cn('grid gap-x-8 gap-y-3 border-b px-4 pt-4', !props.auth.user && 'pb-4')}>
                 <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3">
                     <div className="grid min-w-0 gap-1">
                         {focused && (
-                            <Link href={`/groups/${community.id}?tab=events`} className="text-muted-foreground text-sm hover:underline">
-                                <bdi>{community.name}</bdi>
+                            <Link href={home.href} className="text-muted-foreground text-sm hover:underline">
+                                <bdi>{home.title}</bdi>
                             </Link>
                         )}
                         <h1 className="flex flex-wrap items-center gap-3 text-xl font-bold break-words sm:text-2xl">
@@ -65,7 +68,7 @@ export default function ContestLayout({ contest, title, updates = [], every = 20
                     </div>
                     {state !== 'ended' && (
                         <p className="flex items-baseline gap-2">
-                            <span role="timer" dir="ltr" className="text-2xl font-bold tabular-nums">
+                            <span role="timer" dir="auto" className="text-2xl font-bold tabular-nums">
                                 {clock(left)}
                             </span>
                             <span className="text-muted-foreground text-sm">{state === 'upcoming' ? t('until it starts') : t('time left')}</span>
@@ -73,7 +76,7 @@ export default function ContestLayout({ contest, title, updates = [], every = 20
                     )}
                     {me && (
                         <p className="flex items-center gap-2 rounded-md border px-3 py-2 text-sm font-medium">
-                            <Trophy className="size-4" style={{ color: community.color }} aria-hidden />
+                            <Trophy className="size-4" style={{ color }} aria-hidden />
                             <span>
                                 <bdi>{me.name}</bdi>
                                 {me.rank && <> · {t('Place {n}', { n: me.rank })}</>}
@@ -94,7 +97,8 @@ export default function ContestLayout({ contest, title, updates = [], every = 20
                                 })}
                     </p>
                 )}
-                <nav aria-label={t('Pages of the contest')} className="-mx-1 flex gap-1 overflow-x-auto px-1">
+                {/* Visitors see the first page only, which has a way in */}
+                <nav aria-label={t('Pages of the contest')} hidden={!props.auth.user} className="-mx-1 flex gap-1 overflow-x-auto px-1">
                     {tabs.map((tab) => {
                         const active = tab.active ?? path === tab.href;
                         return (
@@ -102,7 +106,7 @@ export default function ContestLayout({ contest, title, updates = [], every = 20
                                 key={tab.href}
                                 href={tab.href}
                                 aria-current={active ? 'page' : undefined}
-                                style={active ? { borderColor: community.color } : undefined}
+                                style={active ? { borderColor: color } : undefined}
                                 className={cn(
                                     'flex items-center gap-2 border-b-2 px-3 py-2 text-sm whitespace-nowrap',
                                     active ? 'font-semibold' : 'text-muted-foreground hover:text-foreground border-transparent',
@@ -127,15 +131,11 @@ export default function ContestLayout({ contest, title, updates = [], every = 20
             {page}
         </main>
     ) : (
-        <AppLayout
-            breadcrumbs={[
-                { title: t('Communities'), href: '/communities' },
-                { title: community.name, href: `/groups/${community.id}?tab=events` },
-                { title: contest.title, href: url },
-            ]}
+        <PublicLayout
+            breadcrumbs={[...(community ? [{ title: t('Communities'), href: '/communities' }] : []), home, { title: contest.title, href: url }]}
         >
             {page}
-        </AppLayout>
+        </PublicLayout>
     );
 }
 

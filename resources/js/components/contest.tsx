@@ -41,7 +41,8 @@ export interface Contest {
     now: string;
     freezes_at: string | null;
     frozen: boolean;
-    community: Community;
+    /** Null when it is for the whole site */
+    community: Community | null;
     isCoach: boolean;
     plays: boolean;
     /** Empty until the contest starts */
@@ -54,6 +55,9 @@ export interface Contest {
     /** When the last answer that I may read came */
     answered_at: string | null;
 }
+
+/** The color of the community, or that of the site. */
+export const colorOf = ({ community }: Contest) => community?.color ?? 'var(--primary)';
 
 /** The time of the server, second by second. The clock of this computer may be wrong. */
 export function useServerTime(now: string): number {
@@ -77,7 +81,8 @@ export function clock(milliseconds: number): string {
     const days = Math.floor(seconds / 86400);
     const time = [Math.floor(seconds / 3600) % 24, Math.floor(seconds / 60) % 60, seconds % 60].map(two).join(':');
 
-    return days > 0 ? t('{n} d {time}', { n: days, time }) : time;
+    // The marks keep the time apart from an Arabic word before it
+    return days > 0 ? t('{n} d {time}', { n: days, time: `\u2066${time}\u2069` }) : time;
 }
 
 /** Asks for the named props again while the contest runs, and for the whole page when it starts and ends. */
@@ -213,7 +218,7 @@ export function ScoreTable({ contest, rows, all = rows, large, next }: ScoreTabl
                             <tr key={row.key} className={cn('border-t', mine && 'bg-accent', next?.key === row.key && 'bg-amber-200/20')}>
                                 <td
                                     className={cn(cell, 'border-s-4 font-semibold tabular-nums')}
-                                    style={{ borderInlineStartColor: mine || next?.key === row.key ? contest.community.color : 'transparent' }}
+                                    style={{ borderInlineStartColor: mine || next?.key === row.key ? colorOf(contest) : 'transparent' }}
                                 >
                                     {row.rank}
                                 </td>

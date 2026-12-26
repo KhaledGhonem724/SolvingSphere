@@ -9,6 +9,7 @@ import { type ReactNode } from 'react';
 
 const links = [
     { title: 'Problems', href: '/problems' },
+    { title: 'Contests', href: '/contests' },
     { title: 'Communities', href: '/communities' },
     { title: 'Blogs', href: '/blogs' },
 ];

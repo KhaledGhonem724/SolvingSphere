@@ -13,6 +13,7 @@ import {
     MessageSquare,
     MessagesSquare,
     Reply,
+    Trophy,
     UserPlus,
     Users,
 } from 'lucide-react';
@@ -39,6 +40,9 @@ const KINDS = {
     team_invite: { icon: Users, text: '{actor} invited you to the team "{subject}"' },
     team_joined: { icon: Users, text: '{actor} joined your team "{subject}"' },
     contest_answer: { icon: MessageSquare, text: '{actor} answered a question of your side in "{subject}"' },
+    contest_entered: { icon: Trophy, text: '{actor} entered you with the team in "{subject}"' },
+    contest_joined: { icon: Users, text: '{actor} joined your team in "{subject}"' },
+    contest_moved: { icon: CalendarClock, text: 'The contest "{subject}" has a new time' },
     review_request: { icon: ClipboardCheck, text: '{actor} invited you to review a secret problem' },
     review: { icon: ClipboardCheck, text: '{actor} reviewed your problem "{subject}"' },
     training: { icon: GraduationCap, text: '{actor} added you to the training "{subject}"' },

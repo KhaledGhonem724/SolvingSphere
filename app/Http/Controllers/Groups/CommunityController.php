@@ -50,9 +50,7 @@ class CommunityController extends Controller
             'mine' => $mine->map($row)->values(),
             'groups' => $groups->through(fn (Group $group) => $row($group) + ['members_count' => $group->members_count]),
             'filters' => ['search' => $search, 'type' => $type, 'open' => $open],
-            'contests' => GroupEvent::where('type', 'contest')->where('ends_at', '>', now())
-                ->whereHas('group', fn ($query) => $query->showingEventsTo($user))
-                ->with('group:id,name,slug,membership')->orderBy('starts_at')->limit(5)->get()
+            'contests' => GroupEvent::aheadInCommunities($user)->limit(5)->get()
                 ->map(fn (GroupEvent $event) => $this->event($event) + ['community' => $event->group->only(['name', 'slug', 'membership'])]),
         ]);
     }

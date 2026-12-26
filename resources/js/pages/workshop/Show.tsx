@@ -26,7 +26,7 @@ interface ShowProps {
     report: Report | null;
     reviewers: Reviewer[];
     needed: number;
-    contests: Array<{ id: number; title: string; starts_at: string; group: string; url: string; state: string }>;
+    contests: Array<{ id: number; title: string; starts_at: string; group: string | null; url: string; state: string }>;
     languages: string[];
     allTags: string[];
     most: { tests: number; least: number };
@@ -155,7 +155,7 @@ export default function ShowDraft(props: ShowProps) {
                                     <bdi>{contest.title}</bdi>
                                 </Link>{' '}
                                 <span className="text-muted-foreground">
-                                    <bdi>{contest.group}</bdi> · {formatDateTime(contest.starts_at)}
+                                    <bdi>{contest.group ?? t('The whole site')}</bdi> · {formatDateTime(contest.starts_at)}
                                 </span>
                             </p>
                         ))}

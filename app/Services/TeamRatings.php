@@ -4,7 +4,6 @@ namespace App\Services;
 
 use App\Models\Group;
 use App\Models\GroupEvent;
-use App\Models\Submission;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -90,7 +89,6 @@ class TeamRatings
     /** Solutions sent in the last minute may still wait. One that hangs does not hold the results back for long. */
     private function isJudging(GroupEvent $event): bool
     {
-        return $event->ends_at->gt(now()->subHour()) && Submission::whereIn('status', ['queued', 'running', 'sent'])
-            ->whereIn('problem_id', $event->problems()->select('problems.id'))->whereBetween('created_at', [$event->starts_at, $event->ends_at])->exists();
+        return $event->ends_at->gt(now()->subHour()) && $event->solutions()->whereIn('status', ['queued', 'running', 'sent'])->exists();
     }
 }

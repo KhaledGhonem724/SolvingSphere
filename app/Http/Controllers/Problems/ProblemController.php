@@ -108,6 +108,7 @@ class ProblemController extends Controller
             'tag' => 'nullable|integer',
             'todo' => 'nullable|boolean',
             'judged' => 'nullable|boolean',
+            'here' => 'nullable|boolean',
             'handles' => 'nullable|array|max:100',
             'handles.*' => 'string|max:255',
         ]);
@@ -120,6 +121,7 @@ class ProblemController extends Controller
             ->when($data['tag'] ?? null, fn ($query, $tag) => $query->whereHas('tags', fn ($tags) => $tags->where('tags.id', $tag)))
             ->when($data['todo'] ?? false, fn ($query) => $query->inState($user, 'todo'))
             ->when($data['judged'] ?? false, fn ($query) => $query->withResult())
+            ->when($data['here'] ?? false, fn ($query) => $query->judgeable())
             ->orderBy('title')->orderBy('id')->simplePaginate(isset($data['handles']) ? 100 : 12);
         $states = Problem::statesFor($user, $problems->getCollection());
 

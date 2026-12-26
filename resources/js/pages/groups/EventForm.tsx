@@ -9,7 +9,8 @@ import { Head, useForm } from '@inertiajs/react';
 import { type FormEvent } from 'react';
 
 interface EventFormProps {
-    group: { id: number; name: string };
+    /** Null for a contest of the whole site */
+    group: { id: number; name: string } | null;
     event: {
         id: number;
         title: string;
@@ -30,7 +31,7 @@ const inHours = (hours: number) => toLocal(new Date(Date.now() + hours * 3600000
 export default function EventForm({ group, event, type, secret }: EventFormProps) {
     const isContest = type === 'contest';
     const title = event ? t('Edit') : isContest ? t('New contest') : t('New assignment');
-    const url = `/groups/${group.id}`;
+    const url = group ? `/groups/${group.id}/events` : '/contests';
 
     const { data, setData, transform, post, put, processing, errors } = useForm({
         title: event?.title ?? '',
@@ -50,16 +51,20 @@ export default function EventForm({ group, event, type, secret }: EventFormProps
             starts_at: toUtc(form.starts_at),
             ends_at: toUtc(form.ends_at),
         }));
-        if (event) put(`${url}/events/${event.id}`);
-        else post(`${url}/events`);
+        if (event) put(`${url}/${event.id}`);
+        else post(url);
     };
 
     return (
         <AppLayout
             breadcrumbs={[
-                { title: t('Communities'), href: '/communities' },
-                { title: group.name, href: `${url}?tab=events` },
-                { title, href: event ? `${url}/events/${event.id}/edit` : `${url}/events/create?type=${type}` },
+                ...(group
+                    ? [
+                          { title: t('Communities'), href: '/communities' },
+                          { title: group.name, href: `/groups/${group.id}?tab=events` },
+                      ]
+                    : [{ title: t('Contests'), href: '/contests' }]),
+                { title, href: event ? `${url}/${event.id}/edit` : `${url}/create${group ? `?type=${type}` : ''}` },
             ]}
         >
             <Head title={title} />
@@ -67,9 +72,11 @@ export default function EventForm({ group, event, type, secret }: EventFormProps
                 <div>
                     <h1 className="text-2xl font-bold">{title}</h1>
                     <p className="text-muted-foreground mt-1 text-sm">
-                        {isContest
-                            ? t('Members see the problems when it starts. During it there are no AI hints, and nobody can open the code of others.')
-                            : t('Members solve these problems before the due date. What they solved earlier counts too.')}
+                        {!group
+                            ? t('Everybody sees this contest and can register for it. The problems are shown when it starts.')
+                            : isContest
+                              ? t('Members see the problems when it starts. During it there are no AI hints, and nobody can open the code of others.')
+                              : t('Members solve these problems before the due date. What they solved earlier counts too.')}
                     </p>
                 </div>
                 <InputField
@@ -118,7 +125,11 @@ export default function EventForm({ group, event, type, secret }: EventFormProps
                                 </label>
                             ))}
                             {event?.hasTeams && (
-                                <p className="text-muted-foreground">{t('Teams are in this contest already, so this cannot change.')}</p>
+                                <p className="text-muted-foreground">
+                                    {group
+                                        ? t('Teams are in this contest already, so this cannot change.')
+                                        : t('People registered already, so this cannot change.')}
+                                </p>
                             )}
                         </fieldset>
                         <div className="grid gap-1">
@@ -147,6 +158,7 @@ export default function EventForm({ group, event, type, secret }: EventFormProps
                     errors={errors}
                     max={20}
                     secret={secret}
+                    here={!group}
                 />
                 <MarkdownEditor
                     label={t('Notes (optional)')}

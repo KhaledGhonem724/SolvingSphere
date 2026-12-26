@@ -1,5 +1,5 @@
 import { Balloon, letterOf } from '@/components/community';
-import { type Contest } from '@/components/contest';
+import { colorOf, type Contest } from '@/components/contest';
 import { SelectField, TextareaField } from '@/components/field';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -52,7 +52,7 @@ export default function Questions({ contest, questions }: { contest: Contest; qu
                                         <p
                                             dir="auto"
                                             className="border-s-2 ps-3 break-words whitespace-pre-wrap"
-                                            style={{ borderColor: contest.community.color }}
+                                            style={{ borderColor: colorOf(contest) }}
                                         >
                                             {question.answer}
                                         </p>

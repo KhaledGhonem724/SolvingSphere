@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\ContestTeam;
 use App\Models\GroupEvent;
 use App\Models\ProblemDraft;
 use App\Models\Submission;
@@ -111,8 +112,7 @@ class ContestBoard
         }
         $columns = $event->problems()->pluck('problems.id')->flip();
 
-        $tries = Submission::whereIn('owner_id', array_map('strval', array_keys($sideOf)))->whereIn('problem_id', $columns->keys())
-            ->whereBetween('created_at', [$event->starts_at, $event->ends_at])
+        $tries = $event->solutions()->whereIn('owner_id', array_map('strval', array_keys($sideOf)))
             ->where('status', 'done')->where('oj_response', '!=', Submission::NOT_COMPILED)
             ->orderBy('created_at')->orderBy('id')->toBase()->get(['owner_id', 'problem_id', 'result', 'created_at']);
 
@@ -155,15 +155,16 @@ class ContestBoard
     /** @return list<array{key: string, name: string, handles: list<string>, people: list<string>, team_id: ?int, level: ?int}> */
     private function sides(GroupEvent $event): array
     {
-        $sides = $event->for_teams
-            ? $event->entries()->with('players:user_handle,name')->get()->map(fn ($entry) => [
+        $sides = $event->hasEntries()
+            ? $event->entries()->with('players:user_handle,name')->get()->map(fn (ContestTeam $entry) => [
                 'key' => "team-{$entry->id}", 'name' => $entry->name, 'handles' => $entry->players->modelKeys(),
-                'people' => $entry->players->pluck('name')->all(), 'team_id' => $entry->team_id,
+                'people' => $event->for_teams ? $entry->players->pluck('name')->all() : [], 'team_id' => $entry->team_id,
             ])
             : $event->group->members()->get(['users.user_handle', 'users.name'])->map(fn (User $member) => [
                 'key' => $member->user_handle, 'name' => $member->name, 'handles' => [$member->user_handle], 'people' => [], 'team_id' => null,
             ]);
-        $levels = Training::levels($event->group_id);
+        // The levels of the trainings are those of one community
+        $levels = $event->isSiteWide() ? [] : Training::levels($event->group_id);
 
         return $sides->map(fn ($side) => $side + ['level' => collect($side['handles'])->map(fn ($handle) => $levels[$handle] ?? null)->max()])->values()->all();
     }

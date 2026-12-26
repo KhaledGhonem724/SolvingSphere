@@ -109,7 +109,7 @@ class DraftController extends Controller implements HasMiddleware
             ]),
             'needed' => ProblemDraft::APPROVALS,
             'contests' => GroupEvent::where('type', 'contest')->whereHas('allProblems', fn ($problems) => $problems->whereKey($problem->id))->with('group:id,name')->get()
-                ->map(fn (GroupEvent $event) => $event->only(['id', 'title', 'starts_at']) + ['group' => $event->group->name, 'url' => $event->url(), 'state' => $event->state()]),
+                ->map(fn (GroupEvent $event) => $event->only(['id', 'title', 'starts_at']) + ['group' => $event->group?->name, 'url' => $event->url(), 'state' => $event->state()]),
             'languages' => Languages::available(),
             'allTags' => fn () => Tag::has('problems')->orderBy('name')->pluck('name'),
             'most' => ['tests' => DraftCheck::MOST_TESTS, 'least' => DraftCheck::LEAST_TESTS],

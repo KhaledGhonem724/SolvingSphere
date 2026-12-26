@@ -1,6 +1,25 @@
 # Running a contest
 
-A coach creates it on the community page (Events, New contest): who plays (teams of three, or each on their own), the problems, and how many minutes before the end the scoreboard freezes.
+A contest belongs to a community or to the whole site. Both have the same pages: problems, scoreboard, solutions, questions and the projector view.
+
+| | Of a community | Of the whole site |
+| --- | --- | --- |
+| Made by | its coaches, on the community page (Events, New contest) | staff with the authority `manage_contests`, on `/contests` |
+| Who sees it | who may read the community | everybody. Visitors without an account see no names and no scoreboard |
+| Who plays | members, or teams of the community | who registers |
+| Which solutions count | what players send while it runs, also from the page of the problem | only what is sent in this contest |
+
+The form asks who plays (teams of three, or each on their own), the problems, and how many minutes before the end the scoreboard freezes.
+
+## Registration for a contest of the whole site
+
+- People register until the contest ends. The minutes count from the start for everybody, and what somebody sent before registering does not count.
+- In a contest of teams there are two ways: the captain of a team of a community enters it, or somebody makes a team for this contest only and sends its link or code to two more people. Such a team needs no community.
+- Nobody plays for two sides of one contest.
+- Before the start people leave, and captains change who plays. After it only the staff takes somebody out.
+- Such a contest takes only problems that are judged here, because a solution on another site belongs to no contest.
+- While it runs, nobody on the site reads the code of others for its problems, and there are no AI hints for them.
+- Its results do not change the points that teams have in their communities.
 
 ## Before the start
 
