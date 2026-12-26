@@ -59,7 +59,7 @@ class ProblemWriter
         }
         if (! $problem->exists) {
             $problem->fill([
-                'problem_handle' => $this->handle(trim($data['title'])),
+                'problem_handle' => self::handle(trim($data['title'])),
                 'website' => $problem->website ?? Problem::OWN_SITE,
                 'link' => $problem->link ?? '', 'notes' => '',
                 'type' => $data['type'],
@@ -193,11 +193,12 @@ class ProblemWriter
         throw ValidationException::withMessages([$field => $message] + ($detail === '' ? [] : ['detail' => mb_substr($detail, 0, 1000)]));
     }
 
-    private function handle(string $title): string
+    /** A name for the address of its page that no other problem has. */
+    public static function handle(string $title): string
     {
         $base = mb_substr(Str::slug($title), 0, 80) ?: 'problem';
         // "create" is a page
-        for ($handle = $base, $n = 2; $handle === 'create' || Problem::where('problem_handle', $handle)->exists(); $n++) {
+        for ($handle = $base, $n = 2; $handle === 'create' || Problem::withoutGlobalScope(Problem::VISIBLE)->where('problem_handle', $handle)->exists(); $n++) {
             $handle = "{$base}-{$n}";
         }
 

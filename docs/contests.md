@@ -4,6 +4,7 @@ A coach creates it on the community page (Events, New contest): who plays (teams
 
 ## Before the start
 
+- New problems that nobody saw are written in the [workshop](workshop.md).
 - **Use problems that are judged here.** The solutions of problems from other sites are judged by those sites, so their results come late or not at all.
 - Captains enter their teams until the start. After it only coaches can add a team or change its players.
 - **Start enough queue workers.** They judge the solutions. Nothing is judged without them:

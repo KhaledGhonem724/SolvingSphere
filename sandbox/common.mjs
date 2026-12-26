@@ -2,7 +2,7 @@
 import { readFileSync, writeSync } from 'node:fs';
 import { registerHooks } from 'node:module';
 
-export const MAX_OUTPUT = 256 * 1024;
+export const MAX_OUTPUT = 5 * 1024 * 1024;
 
 export const now = performance.now.bind(performance);
 export const memoryUsage = process.memoryUsage.bind(process);

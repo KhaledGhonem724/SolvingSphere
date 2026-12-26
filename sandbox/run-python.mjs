@@ -11,7 +11,7 @@
 import { constants, readFileSync, writeSync } from 'node:fs';
 import { loadPyodide } from 'pyodide';
 
-const MAX_OUTPUT = 256 * 1024;
+const MAX_OUTPUT = 5 * 1024 * 1024;
 const { code, inputs, megabytes } = JSON.parse(readFileSync(0, 'utf8'));
 const now = performance.now.bind(performance);
 

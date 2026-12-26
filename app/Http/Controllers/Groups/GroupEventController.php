@@ -5,6 +5,9 @@ namespace App\Http\Controllers\Groups;
 use App\Http\Controllers\Controller;
 use App\Models\Group;
 use App\Models\GroupEvent;
+use App\Models\Problem;
+use App\Models\ProblemDraft;
+use App\Models\User;
 use App\Notifications\SiteNotification;
 use App\Services\ContestBoard;
 use App\Services\GroupScores;
@@ -29,6 +32,7 @@ class GroupEventController extends Controller
             'group' => $group->only(['id', 'name']),
             'event' => null,
             'type' => $request->query('type') === 'contest' ? 'contest' : 'assignment',
+            'secret' => $request->query('type') === 'contest' ? $this->secret($request->user()) : [],
         ]);
     }
 
@@ -67,14 +71,15 @@ class GroupEventController extends Controller
         ]);
     }
 
-    public function edit(Group $group, GroupEvent $event): Response
+    public function edit(Request $request, Group $group, GroupEvent $event): Response
     {
         return Inertia::render('groups/EventForm', [
             'group' => $group->only(['id', 'name']),
             'event' => $event->only(['id', 'title', 'description', 'starts_at', 'ends_at', 'for_teams', 'freeze_minutes']) + [
-                'problems' => $event->problems->pluck('problem_handle'), 'hasTeams' => $event->entries()->exists(),
+                'problems' => $event->allProblems->pluck('problem_handle'), 'hasTeams' => $event->entries()->exists(),
             ],
             'type' => $event->type,
+            'secret' => $event->type === 'contest' ? $this->secret($request->user(), $event) : [],
         ]);
     }
 
@@ -100,6 +105,21 @@ class GroupEventController extends Controller
         $event->delete();
 
         return to_route('groups.show', [$group, 'tab' => 'events'])->with('success', $event->type === 'contest' ? 'Contest deleted.' : 'Assignment deleted.');
+    }
+
+    /**
+     * The secret problems that this coach may use. Those that others put in the contest have no title here.
+     *
+     * @return list<array{problem_handle: string, title: ?string, state: ?string}>
+     */
+    private function secret(User $coach, ?GroupEvent $contest = null): array
+    {
+        $mine = ProblemDraft::openTo($coach)->whereHas('problem', fn ($problem) => $problem->where('is_secret', true))->with(['problem', 'reviewers'])->get()
+            ->map(fn (ProblemDraft $draft) => $draft->problem->only(['problem_handle', 'title']) + ['state' => $draft->state()]);
+        $others = $contest?->allProblems->where('is_secret', true)->whereNotIn('problem_handle', $mine->pluck('problem_handle'))
+            ->map(fn (Problem $problem) => ['problem_handle' => $problem->problem_handle, 'title' => null, 'state' => null]);
+
+        return [...$mine, ...($others ?? [])];
     }
 
     /** @return array{0: array<string, mixed>, 1: array<int, array{position: int}>} the fields, and the problems by id */
@@ -133,7 +153,7 @@ class GroupEventController extends Controller
             throw ValidationException::withMessages(['freeze_minutes' => 'The freeze must be shorter than the contest.']);
         }
 
-        $order = $this->problemOrder($data['problems']);
+        $order = $this->problemOrder($data['problems'], $isContest ? $request->user() : null, $event);
         unset($data['problems']);
 
         return [$data, $order];

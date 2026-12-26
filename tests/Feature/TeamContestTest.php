@@ -223,8 +223,7 @@ test('a contest is played from its own pages', function () {
     $this->getJson("/problems/{$handle}/run/{$run}")->assertExactJson(['status' => 'waiting']);
     expect(Submission::count())->toBe(2);
     $judge = $this->mock(Judge::class);
-    $judge->shouldReceive('run')->andReturn([['output' => "1\n", 'error' => null, 'ms' => 3, 'mb' => 9]]);
-    $judge->shouldReceive('matches')->andReturn(true);
+    $judge->shouldReceive('test')->andReturn([['passed' => true, 'output' => "1\n", 'error' => null, 'ms' => 3, 'mb' => 9]]);
     Queue::pushed(RunSamples::class)->sole()->handle($judge);
     $this->getJson("/problems/{$handle}/run/{$run}")->assertJsonPath('runs.0.passed', true);
     ($this->as)('a2')->getJson("/problems/{$handle}/run/{$run}")->assertExactJson(['status' => 'waiting']);

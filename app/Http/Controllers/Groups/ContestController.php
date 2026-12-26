@@ -7,6 +7,7 @@ use App\Models\ContestTeam;
 use App\Models\Group;
 use App\Models\GroupEvent;
 use App\Models\Problem;
+use App\Models\ProblemDraft;
 use App\Models\Submission;
 use App\Models\Team;
 use App\Models\User;
@@ -17,6 +18,7 @@ use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -102,10 +104,12 @@ class ContestController extends Controller implements HasMiddleware
             'problem' => fn () => $problem->only(['problem_handle', 'title', 'type', 'details']) + [
                 'html' => Markdown::html($problem->statement),
                 'samples' => $problem->sampleTests(),
-                'hiddenTests' => count($problem->hiddenTests()),
+                'hiddenTests' => $problem->countHiddenTests(),
                 'languages' => $problem->languages(),
                 'limits' => $problem->isQuiz() ? null : array_map($problem->limits(...), array_combine($problem->languages(), $problem->languages())),
             ],
+            // Somebody on my side knew it before the others
+            'insider' => array_intersect($side, ProblemDraft::insiders([$problem->id])[$problem->id] ?? []) !== [],
             'last' => fn () => $tries()->where('owner_id', $user->user_handle)->latest('id')->first()
                 ?->only(['id', 'status', 'result', 'oj_response', 'judge_results', 'language', 'code', 'hint_status']),
             'tries' => fn () => $tries()->with('owner:user_handle,name')->latest('id')->limit(20)->get()->map($this->row($event)),
@@ -203,13 +207,34 @@ class ContestController extends Controller implements HasMiddleware
             'community' => $event->group->card(),
             'isCoach' => $isCoach,
             'plays' => $entry !== null || (! $event->for_teams && $event->group->roleOf($user) !== null),
-            'problems' => self::showsProblems($event, $isCoach) ? $event->problems->map->only(['problem_handle', 'title']) : [],
+            'problems' => self::showsProblems($event, $isCoach) ? self::problems($event, $user) : [],
             'me' => $real ? ['name' => $real['name'], 'rank' => $public['rank'] ?? null, 'solved' => $real['solved'], 'cells' => $real['cells'], 'key' => $real['key']]
                 : ($entry ? ['name' => $entry->name, 'rank' => null, 'solved' => 0, 'cells' => [], 'key' => "team-{$entry->id}"] : null),
             // Coaches are told how many wait, the others when the last answer came
             'waiting' => $isCoach ? $event->questions()->whereNull('answered_at')->count() : 0,
             'answered_at' => $event->questions()->visibleTo($side)->whereNotNull('answered_at')->latest('answered_at')->first()?->answered_at,
         ];
+    }
+
+    /**
+     * Before the start a secret problem has a title only for those who prepare it, and its page is in the workshop.
+     *
+     * @return Collection<int, array{problem_handle: string, title: ?string, workshop?: ?int}>
+     */
+    private static function problems(GroupEvent $event, User $user): Collection
+    {
+        if ($event->state() !== 'upcoming') {
+            return $event->problems->toBase()->map->only(['problem_handle', 'title']);
+        }
+        $all = $event->allProblems->toBase();
+        $public = $event->problems->pluck('id')->flip();
+        $mine = $public->count() === $all->count() ? collect() : ProblemDraft::openTo($user)->whereIn('problem_id', $all->pluck('id'))->pluck('id', 'problem_id');
+
+        return $all->map(fn (Problem $problem) => match (true) {
+            $public->has($problem->id) => $problem->only(['problem_handle', 'title']),
+            $mine->has($problem->id) => $problem->only(['problem_handle', 'title']) + ['workshop' => $mine[$problem->id]],
+            default => ['problem_handle' => $problem->problem_handle, 'title' => null, 'workshop' => null],
+        });
     }
 
     /** The problems of a contest are a surprise. */

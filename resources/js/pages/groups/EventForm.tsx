@@ -1,6 +1,6 @@
 import { InputField } from '@/components/field';
 import MarkdownEditor from '@/components/markdown-editor';
-import { ProblemListField } from '@/components/problem-list-field';
+import { ProblemListField, type SecretProblem } from '@/components/problem-list-field';
 import { Button } from '@/components/ui/button';
 import AppLayout from '@/layouts/app-layout';
 import { toLocal, toUtc } from '@/lib/dates';
@@ -22,11 +22,12 @@ interface EventFormProps {
         hasTeams: boolean;
     } | null;
     type: 'assignment' | 'contest';
+    secret: SecretProblem[];
 }
 
 const inHours = (hours: number) => toLocal(new Date(Date.now() + hours * 3600000));
 
-export default function EventForm({ group, event, type }: EventFormProps) {
+export default function EventForm({ group, event, type, secret }: EventFormProps) {
     const isContest = type === 'contest';
     const title = event ? t('Edit') : isContest ? t('New contest') : t('New assignment');
     const url = `/groups/${group.id}`;
@@ -140,7 +141,13 @@ export default function EventForm({ group, event, type }: EventFormProps) {
                         </div>
                     </>
                 )}
-                <ProblemListField value={data.problems} onChange={(problems) => setData('problems', problems)} errors={errors} max={20} />
+                <ProblemListField
+                    value={data.problems}
+                    onChange={(problems) => setData('problems', problems)}
+                    errors={errors}
+                    max={20}
+                    secret={secret}
+                />
                 <MarkdownEditor
                     label={t('Notes (optional)')}
                     value={data.description}

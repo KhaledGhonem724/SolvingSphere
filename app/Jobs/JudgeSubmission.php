@@ -50,25 +50,24 @@ class JudgeSubmission implements ShouldQueue
     /** @return array{bool, string, list<array>} */
     private function tests(Judge $judge): array
     {
+        // Tests can be big, and they are here twice while the sandbox gets them
+        ini_set('memory_limit', '512M');
         $problem = $this->submission->problem;
         $samples = count($problem->sampleTests());
         $tests = [...$problem->sampleTests(), ...$problem->hiddenTests()];
         $language = $this->submission->language;
         try {
-            $runs = $judge->run($language, $this->submission->code, array_column($tests, 'input'), $problem->details['schema'] ?? '', $problem->limits($language));
+            $runs = $judge->test($problem, $language, $this->submission->code, $tests, $samples, $problem->judge['checker'] ?? null);
         } catch (CompileError $e) {
             return [false, Submission::NOT_COMPILED, [['passed' => false, 'compiler' => true, 'output' => '', 'error' => $e->getMessage(), 'ms' => null, 'mb' => null]]];
         }
 
         $results = [];
         $failure = null;
-        foreach ($tests as $i => $test) {
-            ['output' => $output, 'error' => $error, 'ms' => $ms, 'mb' => $mb] = $runs[$i];
+        foreach ($runs as $i => ['passed' => $passed, 'output' => $output, 'error' => $error, 'ms' => $ms, 'mb' => $mb]) {
             $cost = ['ms' => $ms, 'mb' => $mb] + ($error === Sandbox::NOT_RUN ? ['skipped' => true] : []);
-            $passed = $error === null && $judge->matches($problem, $output, $test['output']);
-
             if ($i < $samples) {
-                $results[] = ['passed' => $passed, 'output' => mb_substr($output, 0, 2000), 'error' => $error] + $cost;
+                $results[] = ['passed' => $passed, 'output' => $output, 'error' => $error] + $cost;
                 $failure ??= $passed ? null : mb_substr($error ?? 'Wrong answer', 0, 250);
             } else {
                 // A program can print its input or put it in an error, so none of that is kept

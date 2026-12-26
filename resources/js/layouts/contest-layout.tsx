@@ -163,7 +163,7 @@ function Strip({ contest, problem }: { contest: Contest; problem: number }) {
                         href={`${contest.url}/problems/${problem_handle}`}
                         aria-current={index === problem ? 'page' : undefined}
                         aria-label={[`${letterOf(index)}: ${title}`, words].filter(Boolean).join(' · ')}
-                        title={title}
+                        title={title ?? undefined}
                         className={cn('relative rounded-full', index === problem && 'ring-foreground ring-offset-background ring-2 ring-offset-2')}
                     >
                         <Balloon index={index} full={state === 'solved'} className="size-10 text-base" />

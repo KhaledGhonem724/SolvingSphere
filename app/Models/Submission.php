@@ -135,6 +135,6 @@ class Submission extends Model
 
     public function problem()
     {
-        return $this->belongsTo(Problem::class, 'problem_id');
+        return $this->belongsTo(Problem::class, 'problem_id')->withoutGlobalScope(Problem::VISIBLE);
     }
 }

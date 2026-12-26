@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\GroupEvent;
+use App\Models\ProblemDraft;
 use App\Models\Submission;
 use App\Models\Training;
 use App\Models\User;
@@ -118,7 +119,12 @@ class ContestBoard
         $empty = ['state' => 'none', 'wrong' => 0, 'minutes' => null, 'hidden' => 0, 'first' => false];
         $rows = array_map(fn ($side) => $side + ['cells' => array_fill(0, count($columns), $empty)], $sides);
         $taken = [];
+        // Who prepared a problem gets nothing for it, nor does their team
+        $insiders = array_map(fn ($handles) => array_intersect_key($sideOf, array_flip($handles)), ProblemDraft::insiders($columns->keys()));
         foreach ($tries as $try) {
+            if (in_array($sideOf[$try->owner_id], $insiders[$try->problem_id] ?? [], true)) {
+                continue;
+            }
             $column = $columns[$try->problem_id];
             $cell = &$rows[$sideOf[$try->owner_id]]['cells'][$column];
             $sent = Carbon::parse($try->created_at);

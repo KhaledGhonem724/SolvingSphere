@@ -111,7 +111,7 @@ class HomeController extends Controller
             ->where('owner_id', $user->user_handle)->where('status', 'done')->where('result', 'succeeded'));
 
         return GroupEvent::ofMember($user)->where('ends_at', '>', now())->with('group:id,name')
-            ->withCount(['problems', 'problems as solved_count' => $solved])->orderBy('ends_at')->limit(4)->get()
+            ->withCount(['allProblems as problems_count', 'problems as solved_count' => $solved])->orderBy('ends_at')->limit(4)->get()
             ->map(fn (GroupEvent $event) => $event->only(['id', 'type', 'title', 'starts_at', 'ends_at', 'problems_count', 'solved_count'])
                 + ['state' => $event->state(), 'group' => $event->group->name, 'url' => "/groups/{$event->group_id}/events/{$event->id}"]);
     }

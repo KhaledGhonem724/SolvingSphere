@@ -23,7 +23,7 @@ class ContestQuestionController extends ContestController
     public function index(Request $request, Group $group, GroupEvent $event): Response
     {
         $isCoach = $request->user()->can('coach', $group);
-        $places = $event->problems->modelKeys();
+        $places = $event->allProblems->modelKeys();
 
         return Inertia::render('contests/Questions', [
             'contest' => fn () => self::frame($request, $event),
@@ -75,10 +75,10 @@ class ContestQuestionController extends ContestController
     /** The text, and the problem it is about by its place in the contest. */
     private function read(Request $request, GroupEvent $event, array $rules): array
     {
-        $data = $request->validate($rules + ['problem' => 'nullable|integer|min:0|max:'.($event->problems->count() - 1)]);
+        $data = $request->validate($rules + ['problem' => 'nullable|integer|min:0|max:'.($event->allProblems->count() - 1)]);
         $place = $data['problem'] ?? null;
         unset($data['problem']);
 
-        return $data + ['problem_id' => $place === null ? null : $event->problems[$place]->id];
+        return $data + ['problem_id' => $place === null ? null : $event->allProblems[$place]->id];
     }
 }

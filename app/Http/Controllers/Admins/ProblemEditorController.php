@@ -30,11 +30,17 @@ class ProblemEditorController extends Controller
 
     public function edit(Problem $problem)
     {
+        // Its tests come from the workshop
+        if ($draft = $problem->draft) {
+            return to_route('workshop.show', $draft);
+        }
+
         return $this->form($problem);
     }
 
     public function update(StoreProblemRequest $request, Problem $problem, ProblemWriter $writer)
     {
+        abort_if($problem->draft()->exists(), 403);
         $writer->save($problem, $request->validated());
 
         return to_route('problems.show', $problem)->with('success', 'Problem saved.');
@@ -65,7 +71,7 @@ class ProblemEditorController extends Controller
 
     private function canDelete(Problem $problem): bool
     {
-        return $problem->isOwn() && $problem->submissions()->doesntExist()
+        return $problem->isOwn() && $problem->draft()->doesntExist() && $problem->submissions()->doesntExist()
             && DB::table('group_event_problem')->where('problem_id', $problem->id)->doesntExist()
             && DB::table('training_week_problem')->where('problem_id', $problem->id)->doesntExist();
     }

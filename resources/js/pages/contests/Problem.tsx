@@ -36,9 +36,11 @@ interface ProblemProps {
     last: (JudgedSubmission & { code: string; language: string }) | null;
     /** Of my side */
     tries: Try[];
+    /** I or somebody of my team prepared this problem */
+    insider: boolean;
 }
 
-export default function ContestProblem({ contest, problem, last, tries }: ProblemProps) {
+export default function ContestProblem({ contest, problem, last, tries, insider }: ProblemProps) {
     const { user } = usePage().props.auth;
     const place = contest.problems.findIndex((one) => one.problem_handle === problem.problem_handle);
     const letter = letterOf(place);
@@ -86,6 +88,11 @@ export default function ContestProblem({ contest, problem, last, tries }: Proble
                     aria-label={t('Your solution')}
                     className="grid min-w-0 grid-cols-1 content-start gap-6 border-t p-4 lg:border-s lg:border-t-0 lg:p-8"
                 >
+                    {insider && (
+                        <p className="rounded-lg border p-3 text-sm">
+                            {t('You or somebody of your team prepared this problem, so it does not count for you on the scoreboard.')}
+                        </p>
+                    )}
                     <AnswerForm
                         key={problem.problem_handle}
                         url={`${url}/submissions/create`}

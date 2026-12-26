@@ -35,6 +35,7 @@ export default function ManageLayout({ community, title, section, training, chil
         { title: 'Overview', href: `${inside}/manage` },
         { title: 'Join requests', href: `${inside}/manage/requests`, count: community.requests },
         { title: 'Training levels', href: `${inside}/manage/trainings` },
+        { title: 'Problem workshop', href: '/workshop' },
         ...(community.isAdmin
             ? [
                   { title: 'People and roles', href: `${inside}/manage/people` },

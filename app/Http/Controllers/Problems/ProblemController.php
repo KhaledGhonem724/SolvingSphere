@@ -16,6 +16,7 @@ use App\Support\Markdown;
 
 use App\Models\LinkedAccount;
 use App\Models\Problem;
+use App\Models\ProblemDraft;
 use App\Models\ProblemReview;
 use App\Models\Tag;
 use App\Models\Submission;
@@ -80,6 +81,7 @@ class ProblemController extends Controller
         return Inertia::render('problems/Index', [
             'problems' => $problems,
             'allTags' => $allTags,
+            'mayWrite' => $user !== null && ProblemDraft::mayWrite($user),
             'websites' => Problem::distinct()->orderBy('website')->pluck('website'),
             'filters' => [
                 'title' => $request->string('title'),
@@ -234,7 +236,7 @@ class ProblemController extends Controller
         return Inertia::render('problems/Show', [
             'problem' => $problem,
             'samples' => $problem->sampleTests(),
-            'hiddenTests' => count($problem->hiddenTests()),
+            'hiddenTests' => $problem->countHiddenTests(),
             'judgeable' => $problem->canBeJudged(),
             'languages' => $problem->languages(),
             'fromBrowser' => self::needsBrowser($problem),

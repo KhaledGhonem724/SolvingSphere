@@ -63,7 +63,7 @@ class CommunityController extends Controller
         $me = $user ? $group->people()->find($user->user_handle)?->pivot : null;
         $canRead = $group->canBeReadBy($user);
 
-        $contests = fn () => $group->events()->where('type', 'contest')->withCount('problems');
+        $contests = fn () => $group->events()->where('type', 'contest')->withCount('allProblems as problems_count');
         $showsEvents = Group::showingEventsTo($user)->whereKey($group->id)->exists();
         $next = $showsEvents ? $contests()->where('starts_at', '>', now())->orderBy('starts_at')->first() : null;
         $last = $showsEvents ? $contests()->where('starts_at', '<=', now())->orderByDesc('starts_at')->first() : null;

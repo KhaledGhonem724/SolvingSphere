@@ -2,10 +2,19 @@ import InputError from '@/components/input-error';
 import { type PickedProblem, ProblemPicker } from '@/components/problem-picker';
 import { SheetImport, type SheetProblem } from '@/components/sheet-import';
 import { Button } from '@/components/ui/button';
+import { DraftBadge } from '@/components/workshop/state-badge';
 import { api } from '@/lib/api';
 import { t } from '@/lib/i18n';
-import { ArrowUp, Plus, X } from 'lucide-react';
+import { type DraftState } from '@/lib/workshop';
+import { ArrowUp, Lock, Plus, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
+
+/** From the workshop. Those that somebody else put in the contest have no title here. */
+export interface SecretProblem {
+    problem_handle: string;
+    title: string | null;
+    state: DraftState | null;
+}
 
 interface ProblemListFieldProps {
     /** Handles, in order */
@@ -14,13 +23,19 @@ interface ProblemListFieldProps {
     /** All errors of the form: those of the list start with "problems" */
     errors: Partial<Record<string, string>>;
     max: number;
+    /** Problems that nobody else sees, for a contest */
+    secret?: SecretProblem[];
 }
 
 /** The problems of an assignment, a contest or a week. */
-export function ProblemListField({ value, onChange, errors, max }: ProblemListFieldProps) {
+export function ProblemListField({ value, onChange, errors, max, secret = [] }: ProblemListFieldProps) {
     const [picking, setPicking] = useState(value.length === 0);
     // The form keeps handles only
-    const [titles, setTitles] = useState<Record<string, string>>({});
+    const [titles, setTitles] = useState<Record<string, string>>(() =>
+        Object.fromEntries(secret.map((problem) => [problem.problem_handle, problem.title ?? t('A secret problem')])),
+    );
+    const isSecret = (handle: string) => secret.some((problem) => problem.problem_handle === handle);
+    const mine = secret.filter((problem) => problem.title !== null);
     const [taken, setTaken] = useState('');
     const know = (problems: SheetProblem[]) =>
         setTitles((now) => ({ ...now, ...Object.fromEntries(problems.map((problem) => [problem.problem_handle, problem.title])) }));
@@ -72,6 +87,7 @@ export function ProblemListField({ value, onChange, errors, max }: ProblemListFi
                                 <span className="text-muted-foreground w-5 text-sm tabular-nums">{index + 1}</span>
                                 <span className="min-w-0 flex-1 text-sm break-words">
                                     <bdi>{title}</bdi>
+                                    {isSecret(handle) && <Lock className="text-muted-foreground ms-2 inline size-3.5" aria-label={t('Secret')} />}
                                 </span>
                                 {index > 0 && (
                                     <Button
@@ -112,6 +128,43 @@ export function ProblemListField({ value, onChange, errors, max }: ProblemListFi
             <p role="status" className={taken ? 'text-muted-foreground text-sm' : 'sr-only'}>
                 {taken}
             </p>
+            {mine.length > 0 && (
+                <div className="grid gap-2 rounded-lg border p-3">
+                    <p className="text-sm font-medium">{t('Secret problems from the workshop')}</p>
+                    <ul className="grid gap-1">
+                        {mine.map((problem) => {
+                            const inside = value.includes(problem.problem_handle);
+                            const usable = problem.state === 'checked' || problem.state === 'ready';
+                            return (
+                                <li key={problem.problem_handle} className="flex min-w-0 items-center gap-2 text-sm">
+                                    <bdi className="min-w-0 flex-1 truncate">{problem.title}</bdi>
+                                    <DraftBadge state={problem.state!} />
+                                    <Button
+                                        type="button"
+                                        size="sm"
+                                        variant={inside ? 'secondary' : 'outline'}
+                                        disabled={!inside && (!usable || value.length >= max)}
+                                        aria-pressed={inside}
+                                        aria-label={t(inside ? 'Take out {name}' : 'Add {name}', { name: problem.title! })}
+                                        onClick={() =>
+                                            onChange(
+                                                inside
+                                                    ? value.filter((handle) => handle !== problem.problem_handle)
+                                                    : [...value, problem.problem_handle],
+                                            )
+                                        }
+                                    >
+                                        {t(inside ? 'Added' : 'Add')}
+                                    </Button>
+                                </li>
+                            );
+                        })}
+                    </ul>
+                    <p className="text-muted-foreground text-xs">
+                        {t('A problem can be used after its check passed. Nobody else sees it until the contest starts.')}
+                    </p>
+                </div>
+            )}
             {picking && <ProblemPicker chosen={value} onToggle={toggle} full={value.length >= max} judged />}
         </fieldset>
     );

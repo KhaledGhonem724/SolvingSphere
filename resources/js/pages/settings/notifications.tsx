@@ -21,6 +21,8 @@ const LABELS: Record<string, string> = {
     team_invite: 'Invitations to a team',
     team_joined: 'When somebody joins my team',
     contest_answer: 'Answers to my questions in a contest',
+    review_request: 'Invitations to review a problem',
+    review: 'When somebody reviews my problem',
     training: 'When a coach adds me to a training',
     training_done: 'When I finish a training',
     badge: 'New badges',

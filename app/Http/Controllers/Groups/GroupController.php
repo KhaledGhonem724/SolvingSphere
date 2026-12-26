@@ -177,7 +177,7 @@ class GroupController extends Controller
 
     private function events(Group $group): Collection
     {
-        return $group->events()->withCount('problems')->orderByDesc('ends_at')->limit(50)->get()
+        return $group->events()->withCount('allProblems as problems_count')->orderByDesc('ends_at')->limit(50)->get()
             ->map(fn (GroupEvent $event) => $event->only(['id', 'type', 'title', 'starts_at', 'ends_at', 'problems_count']) + ['state' => $event->state()]);
     }
 

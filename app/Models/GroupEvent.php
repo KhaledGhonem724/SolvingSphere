@@ -40,6 +40,12 @@ class GroupEvent extends Model
         return $this->belongsToMany(Problem::class, 'group_event_problem')->withPivot('position')->orderByPivot('position');
     }
 
+    /** With those that are secret until it starts. Only for counting them, and for people who may know them. */
+    public function allProblems(): BelongsToMany
+    {
+        return $this->problems()->withoutGlobalScope(Problem::VISIBLE);
+    }
+
     /** The teams that play this contest. */
     public function entries(): HasMany
     {

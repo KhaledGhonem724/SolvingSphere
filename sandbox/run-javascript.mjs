@@ -11,7 +11,7 @@ import variant from '@jitl/quickjs-wasmfile-release-sync';
 import { readFileSync, writeSync } from 'node:fs';
 import { newQuickJSWASMModuleFromVariant } from 'quickjs-emscripten-core';
 
-const MAX_OUTPUT = 256 * 1024;
+const MAX_OUTPUT = 5 * 1024 * 1024;
 const { code, inputs, megabytes } = JSON.parse(readFileSync(0, 'utf8'));
 
 const emit = (row) => {

@@ -7,6 +7,7 @@ use App\Services\Arena\CompileError;
 use App\Services\Arena\Judge;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Throwable;
@@ -27,18 +28,14 @@ class RunSamples implements ShouldQueue
     {
         $samples = $this->problem->sampleTests();
         try {
-            $runs = $judge->run($this->language, $this->code, array_column($samples, 'input'), $this->problem->details['schema'] ?? '', $this->problem->limits($this->language));
+            $runs = $judge->test($this->problem, $this->language, $this->code, $samples, count($samples), $this->problem->judge['checker'] ?? null);
         } catch (CompileError $e) {
             $this->keep(['status' => 'done', 'compiler' => $e->getMessage(), 'runs' => []]);
 
             return;
         }
 
-        $this->keep(['status' => 'done', 'compiler' => null, 'runs' => array_map(fn ($run, $sample) => [
-            'passed' => $run['error'] === null && $judge->matches($this->problem, $run['output'], $sample['output']),
-            'output' => mb_substr($run['output'], 0, 2000),
-            'error' => $run['error'],
-        ], $runs, $samples)]);
+        $this->keep(['status' => 'done', 'compiler' => null, 'runs' => array_map(fn ($run) => Arr::only($run, ['passed', 'output', 'error']), $runs)]);
     }
 
     public function failed(?Throwable $e): void

@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import ContestLayout from '@/layouts/contest-layout';
 import { formatDateTime, formatLength, t } from '@/lib/i18n';
 import { Link, router, useForm } from '@inertiajs/react';
+import { Lock } from 'lucide-react';
 import { type FormEvent } from 'react';
 
 interface Person {
@@ -65,10 +66,23 @@ export default function ShowContest({ contest, html, teams, entry, choices, hasT
                             <ol className="divide-y rounded-lg border">
                                 {contest.problems.map((problem, index) => {
                                     const cell = contest.me?.cells[index];
+                                    if (problem.title === null) {
+                                        return (
+                                            <li key={problem.problem_handle} className="flex min-h-14 items-center gap-4 px-4 py-3">
+                                                <Balloon index={index} full={false} className="size-9 text-sm" />
+                                                <span className="text-muted-foreground flex items-center gap-2">
+                                                    <Lock className="size-4" aria-hidden />
+                                                    {t('A secret problem')}
+                                                </span>
+                                            </li>
+                                        );
+                                    }
                                     return (
                                         <li key={problem.problem_handle}>
                                             <Link
-                                                href={`${url}/problems/${problem.problem_handle}`}
+                                                href={
+                                                    problem.workshop ? `/workshop/${problem.workshop}` : `${url}/problems/${problem.problem_handle}`
+                                                }
                                                 className="hover:bg-accent flex min-h-14 items-center gap-4 px-4 py-3"
                                             >
                                                 <Balloon index={index} full={cell?.state === 'solved'} className="size-9 text-sm" />

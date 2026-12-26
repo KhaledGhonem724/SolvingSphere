@@ -45,7 +45,8 @@ export interface Contest {
     isCoach: boolean;
     plays: boolean;
     /** Empty until the contest starts */
-    problems: Array<{ problem_handle: string; title: string }>;
+    /** Before the start a secret one has a title only for those who prepare it, and "workshop" is where it is */
+    problems: Array<{ problem_handle: string; title: string | null; workshop?: number | null }>;
     /** My side, with my own results. The place is the public one. */
     me: { key: string; name: string; rank: number | null; solved: number; cells: Cell[] } | null;
     /** Questions without an answer, for coaches */
@@ -189,7 +190,7 @@ export function ScoreTable({ contest, rows, all = rows, large, next }: ScoreTabl
                             <th
                                 key={problem.problem_handle}
                                 scope="col"
-                                title={problem.title}
+                                title={problem.title ?? undefined}
                                 className={cn(cell, 'w-0 border-s text-center font-medium')}
                             >
                                 <span className="inline-grid justify-items-center gap-1">
