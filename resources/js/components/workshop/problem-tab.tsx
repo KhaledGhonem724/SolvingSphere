@@ -75,7 +75,9 @@ export function ProblemTab({ data, setData, errors, allTags }: TabProps & { allT
                 error={errors.explanation}
                 rows={5}
             />
-            <p className="text-muted-foreground -mt-3 text-sm">{t('People see it after they solve the problem.')}</p>
+            <p className="text-muted-foreground -mt-3 text-sm">
+                {t('People see it after they solve the problem. When a contest with it ends, everybody sees it there, with the main solution.')}
+            </p>
         </div>
     );
 }

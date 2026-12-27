@@ -2,6 +2,7 @@ import { Balloon, letterOf } from '@/components/community';
 import { type Contest } from '@/components/contest';
 import { Pagination } from '@/components/pagination';
 import { OutcomeBadge } from '@/components/submission-result';
+import { Badge } from '@/components/ui/badge';
 import ContestLayout from '@/layouts/contest-layout';
 import { t } from '@/lib/i18n';
 import { LANGUAGES } from '@/lib/problems';
@@ -19,6 +20,8 @@ export interface Try {
     minutes: number;
     /** Its place in the contest */
     problem: number;
+    /** Those who run the contest said so */
+    voided: boolean;
 }
 
 interface SubmissionsProps {
@@ -66,6 +69,11 @@ export default function Submissions({ contest, submissions }: SubmissionsProps) 
                                                 <OutcomeBadge submission={row} />
                                                 {row.status === 'done' && row.oj_response && <span>{t(row.oj_response)}</span>}
                                             </Link>
+                                            {row.voided && (
+                                                <Badge variant="outline" className="ms-2">
+                                                    {t('Does not count')}
+                                                </Badge>
+                                            )}
                                         </td>
                                         <td className="p-3">{LANGUAGES[row.language] ?? row.language}</td>
                                     </tr>

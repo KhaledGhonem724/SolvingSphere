@@ -8,7 +8,7 @@ import { t } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import { Head, Link, usePage } from '@inertiajs/react';
 import { Check, Snowflake, Trophy } from 'lucide-react';
-import { type ReactNode } from 'react';
+import { type ReactNode, useEffect, useRef } from 'react';
 
 interface ContestLayoutProps {
     contest: Contest;
@@ -29,6 +29,9 @@ export const markRead = (contest: Contest) => contest.answered_at && localStorag
 export default function ContestLayout({ contest, title, updates = [], every = 20, problem, children }: ContestLayoutProps) {
     useContestUpdates(contest, updates, every);
     const time = useServerTime(contest.now);
+    // On a phone the open tab can be outside the row
+    const nav = useRef<HTMLElement>(null);
+    useEffect(() => nav.current?.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center' }), []);
     const { url: address, props } = usePage();
     const path = address.split('?')[0];
     const { state, me, url, community } = contest;
@@ -49,11 +52,15 @@ export default function ContestLayout({ contest, title, updates = [], every = 20
         contest.answered_at > (localStorage.getItem(seenKey(contest)) ?? '') &&
         !path.endsWith('/questions');
 
-    const tabs = [
+    const tabs: Array<{ title: string; href: string; active?: boolean; count?: number; news?: boolean }> = [
         { title: 'Problems', href: url, active: path === url || focused },
         { title: 'Scoreboard', href: `${url}/scoreboard` },
         { title: contest.isCoach ? 'All solutions' : contest.for_teams ? 'Solutions of my team' : 'My solutions', href: `${url}/submissions` },
         { title: 'Questions', href: `${url}/questions`, count: contest.waiting, news: unread },
+        ...(state === 'ended' || contest.isCoach ? [{ title: 'Explanations and practice', href: `${url}/explanations` }] : []),
+        ...(state !== 'upcoming' && contest.isCoach
+            ? [{ title: 'Similar solutions', href: `${url}/similar`, active: path.startsWith(`${url}/similar`) }]
+            : []),
     ];
 
     const page = (
@@ -105,7 +112,7 @@ export default function ContestLayout({ contest, title, updates = [], every = 20
                     </p>
                 )}
                 {/* Visitors see the first page only, which has a way in */}
-                <nav aria-label={t('Pages of the contest')} hidden={!props.auth.user} className="-mx-1 flex gap-1 overflow-x-auto px-1">
+                <nav ref={nav} aria-label={t('Pages of the contest')} hidden={!props.auth.user} className="-mx-1 flex gap-1 overflow-x-auto px-1">
                     {tabs.map((tab) => {
                         const active = tab.active ?? path === tab.href;
                         return (

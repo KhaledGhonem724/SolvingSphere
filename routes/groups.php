@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Contests\AfterContestController;
 use App\Http\Controllers\Groups\CommunityController;
 use App\Http\Controllers\Groups\ContestController;
 use App\Http\Controllers\Groups\ContestQuestionController;
@@ -74,6 +75,12 @@ Route::middleware('auth')->group(function () {
         Route::post('groups/{group}/events/{event}/reveal', [ContestController::class, 'reveal'])->name('groups.contest.reveal');
         Route::post('groups/{group}/events/{event}/announcements', [ContestQuestionController::class, 'announce'])->name('groups.contest.announce');
         Route::patch('groups/{group}/events/{event}/questions/{question}', [ContestQuestionController::class, 'answer'])->name('groups.contest.answer');
+        Route::controller(AfterContestController::class)->prefix('groups/{group}/events/{event}')->name('groups.contest.')->group(function () {
+            Route::put('explanations/{problem}', 'explain')->name('explain');
+            Route::get('similar', 'similar')->name('similar');
+            Route::get('similar/{first}/{second}', 'pair')->withoutScopedBindings()->name('similar.pair');
+            Route::patch('submissions/{submission}', 'void')->withoutScopedBindings()->name('void');
+        });
         Route::prefix('groups/{group}/manage/trainings')->name('groups.trainings.')->group(function () {
             Route::controller(TrainingManageController::class)->group(function () {
                 Route::get('', 'index')->name('index');
@@ -108,6 +115,7 @@ Route::middleware('auth')->group(function () {
         Route::get('scoreboard', [ContestController::class, 'scoreboard'])->name('scoreboard');
         Route::get('screen', [ContestController::class, 'screen'])->name('screen');
         Route::get('submissions', [ContestController::class, 'submissions'])->name('submissions');
+        Route::get('explanations', [AfterContestController::class, 'explanations'])->name('explanations');
         Route::get('questions', [ContestQuestionController::class, 'index'])->name('questions');
     });
     Route::get('groups/{group}/trainings/{training}', [TrainingController::class, 'show'])

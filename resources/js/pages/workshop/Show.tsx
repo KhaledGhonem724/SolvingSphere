@@ -2,7 +2,7 @@ import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { CheckTab } from '@/components/workshop/check-tab';
 import { ProblemTab } from '@/components/workshop/problem-tab';
-import { type Reviewer, ReviewersTab } from '@/components/workshop/reviewers-tab';
+import { type Reviewer, ReviewersTab, type Tester } from '@/components/workshop/reviewers-tab';
 import { SolutionsTab } from '@/components/workshop/solutions-tab';
 import { DraftBadge } from '@/components/workshop/state-badge';
 import { TestsTab } from '@/components/workshop/tests-tab';
@@ -25,6 +25,7 @@ interface ShowProps {
     cannotStart: string[];
     report: Report | null;
     reviewers: Reviewer[];
+    testers: Tester[];
     needed: number;
     contests: Array<{ id: number; title: string; starts_at: string; group: string | null; url: string; state: string }>;
     languages: string[];
@@ -40,7 +41,23 @@ const tabOf = (field: string): Tab =>
     /^(samples|manual|script|stress|programs|compare)/.test(field) ? 'tests' : field.startsWith('solutions') ? 'solutions' : 'problem';
 
 export default function ShowDraft(props: ShowProps) {
-    const { draft, author, isAuthor, canDelete, state, missing, cannotStart, report, reviewers, needed, contests, languages, allTags, most } = props;
+    const {
+        draft,
+        author,
+        isAuthor,
+        canDelete,
+        state,
+        missing,
+        cannotStart,
+        report,
+        reviewers,
+        testers,
+        needed,
+        contests,
+        languages,
+        allTags,
+        most,
+    } = props;
     const url = `/workshop/${draft.id}`;
     const page = usePage().props.errors as Record<string, string>;
     const [tab, setTab] = useState<Tab>(() => {
@@ -245,7 +262,7 @@ export default function ShowDraft(props: ShowProps) {
                         {...{ url, state, report, missing, skip, approvals, needed }}
                     />
                 ) : tab === 'reviewers' ? (
-                    <ReviewersTab checked={state === 'checked' || state === 'ready'} {...{ url, reviewers, author, isAuthor, needed }} />
+                    <ReviewersTab checked={state === 'checked' || state === 'ready'} {...{ url, reviewers, testers, author, isAuthor, needed }} />
                 ) : (
                     <fieldset disabled={!isAuthor} className="min-w-0">
                         {tab === 'problem' && <ProblemTab errors={allErrors} {...{ data, setData, allTags }} />}

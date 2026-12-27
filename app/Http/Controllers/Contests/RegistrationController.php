@@ -34,6 +34,7 @@ class RegistrationController extends ContestController
         $this->mustBeOpen($event);
         $this->mustTakeAnybody($event);
         $user = $request->user();
+        $event->refuseTesters([$user->user_handle]);
         $name = $event->for_teams ? $request->validate([
             'name' => ['required', 'string', 'max:60', Rule::unique('contest_teams', 'name')->where('group_event_id', $event->id)],
         ], ['name.unique' => 'Another team in this contest has this name.'])['name'] : mb_substr($user->name, 0, 60);
@@ -84,6 +85,7 @@ class RegistrationController extends ContestController
         $this->mustTakeAnybody($event);
         $code = strtoupper(trim($request->validate(['code' => 'required|string|max:20'])['code']));
         $user = $request->user();
+        $event->refuseTesters([$user->user_handle]);
 
         $entry = $this->once(function () use ($event, $code, $user) {
             // One after the other, so no team gets four people

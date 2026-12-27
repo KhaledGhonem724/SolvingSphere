@@ -3,6 +3,7 @@
 use App\Models\Blog;
 use App\Models\Group;
 use App\Models\Problem;
+use App\Models\Submission;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
@@ -52,6 +53,11 @@ dataset('community routes', [
     'groups.contest.problem' => ['GET', '/groups/{id}/events/{event}/problems/p-1', [], [302, 404, 200, 200, 200, 200]],
     'groups.contest.submissions' => ['GET', '/groups/{id}/events/{event}/submissions', [], [302, 404, 200, 200, 200, 200]],
     'groups.contest.questions' => ['GET', '/groups/{id}/events/{event}/questions', [], [302, 404, 200, 200, 200, 200]],
+    'groups.contest.explanations' => ['GET', '/groups/{id}/events/{ended}/explanations', [], [302, 404, 200, 200, 200, 200]],
+    'groups.contest.explain' => ['PUT', '/groups/{id}/events/{event}/explanations/p-1', ['text' => 'Sort'], [302, 403, 403, 200, 200, 200]],
+    'groups.contest.similar' => ['GET', '/groups/{id}/events/{ended}/similar', [], [302, 403, 403, 200, 200, 200]],
+    'groups.contest.similar.pair' => ['GET', '/groups/{id}/events/{ended}/similar/{sent}/{copy}', [], [302, 403, 403, 200, 200, 200]],
+    'groups.contest.void' => ['PATCH', '/groups/{id}/events/{ended}/submissions/{sent}', ['voided' => true], [302, 403, 403, 200, 200, 200]],
     'groups.contest.enter' => ['PUT', '/groups/{id}/events/{event}/entry', ['team_id' => '{team}'], [302, 403, 403, 200, 200, 200]],
     'groups.contest.withdraw' => ['DELETE', '/groups/{id}/events/{event}/entry/{entry}', [], [302, 403, 403, 200, 200, 200]],
     'groups.contest.ask' => ['POST', '/groups/{id}/events/{running}/questions', ['question' => 'Why?'], [302, 403, 200, 200, 200, 200]],
@@ -124,8 +130,11 @@ beforeEach(function () {
     $team = $this->group->teams()->create(['name' => 'T', 'captain_id' => 'target']);
     $team->people()->attach('target', ['status' => 'active']);
     $entry = $event->entries()->create(['team_id' => $team->id, 'name' => 'T']);
+    $ended->problems()->sync([$problem->id => ['position' => 0]]);
+    [$sent, $copy] = array_map(fn ($handle) => tap(Submission::factory()->create(['owner_id' => $handle, 'problem_id' => $problem->id, 'status' => 'done', 'result' => 'succeeded']),
+        fn ($one) => $one->forceFill(['group_event_id' => $ended->id, 'created_at' => now()->subHours(30)])->save()), ['target', 'member']);
     $question = $event->questions()->create(['user_id' => 'target', 'question' => 'Why?']);
-    $this->ids = ['{running}' => $running->id, '{ended}' => $ended->id, '{team}' => $team->id, '{entry}' => $entry->id, '{question}' => $question->id, '{training}' => $training->id, '{week}' => $week->id, '{id}' => $this->group->id, '{event}' => $event->id, '{post}' => $post->id, '{blog}' => $blog->id];
+    $this->ids = ['{sent}' => $sent->id, '{copy}' => $copy->id, '{running}' => $running->id, '{ended}' => $ended->id, '{team}' => $team->id, '{entry}' => $entry->id, '{question}' => $question->id, '{training}' => $training->id, '{week}' => $week->id, '{id}' => $this->group->id, '{event}' => $event->id, '{post}' => $post->id, '{blog}' => $blog->id];
 });
 
 test('each role gets only what is its own', function (string $method, string $address, array $data, array $answers) {

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Contests;
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Groups\WritesEvents;
 use App\Models\Championship;
+use App\Models\ContestTrial;
 use App\Models\GroupEvent;
 use App\Services\ChampionshipSeats;
 use Illuminate\Http\RedirectResponse;
@@ -27,6 +28,9 @@ class SiteContestController extends Controller
             + ['url' => $event->url(), 'state' => $event->state(), 'plays' => $event->isPlayer($user)];
 
         return Inertia::render('contests/Index', [
+            // What I was asked to try before the others
+            'trials' => $user ? ContestTrial::where('user_id', $user->user_handle)->whereHas('event', fn ($event) => $event->where('starts_at', '>', now()))->with('event')->get()
+                ->map(fn (ContestTrial $trial) => ['id' => $trial->id, 'title' => $trial->event->title, 'starts_at' => $trial->event->starts_at, 'state' => $trial->state()]) : [],
             // The last ones, with those that go on first
             'championships' => Championship::with(['qualifier' => fn ($event) => $event->withCount('entries'), 'final'])->latest('id')->limit(6)->get()
                 ->map(fn (Championship $row) => $row->only(['id', 'title']) + [

@@ -28,11 +28,13 @@ interface IndexProps {
     /** Running and coming */
     ahead: Row[];
     championships: ChampionshipRow[];
+    /** What I was asked to try before the others */
+    trials: Array<{ id: number; title: string; starts_at: string; state: string }>;
     ended: Paginated<Row>;
     communities: CommunityContest[];
 }
 
-export default function ContestsIndex({ championships, ahead, ended, communities }: IndexProps) {
+export default function ContestsIndex({ championships, trials, ahead, ended, communities }: IndexProps) {
     const canCreate = usePage().props.auth.authorities.includes('manage_contests');
     const about = t('Everybody can enter these contests: alone, with a team of a community, or with friends.');
 
@@ -59,6 +61,19 @@ export default function ContestsIndex({ championships, ahead, ended, communities
                     )}
                 </header>
 
+                {trials.map((trial) => (
+                    <p key={trial.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 rounded-lg border p-4 text-sm">
+                        <span className="min-w-0 flex-1 basis-60">
+                            <span className="block font-semibold break-words">
+                                {t('Secret trial')}: <bdi>{trial.title}</bdi>
+                            </span>
+                            <span className="text-muted-foreground">{t('Open until {time}', { time: formatDateTime(trial.starts_at) })}</span>
+                        </span>
+                        <Button asChild size="sm" variant={trial.state === 'over' ? 'outline' : 'default'}>
+                            <Link href={`/trials/${trial.id}`}>{t('Open the trial')}</Link>
+                        </Button>
+                    </p>
+                ))}
                 <Championships rows={championships} />
 
                 <section className="grid grid-cols-1 gap-3">

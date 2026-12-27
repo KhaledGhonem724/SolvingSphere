@@ -36,6 +36,7 @@ class Submission extends Model
     protected $casts = [
         'judge_results' => 'array',
         'hint_requested_at' => 'datetime',
+        'voided_at' => 'datetime',
     ];
 
     /** The judge found nothing to run. In a contest that is not a wrong try. */

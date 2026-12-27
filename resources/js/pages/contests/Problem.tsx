@@ -6,6 +6,7 @@ import { type Contest } from '@/components/contest';
 import { NotPlaying } from '@/components/contest-page';
 import { Markdown } from '@/components/markdown';
 import { type JudgedSubmission, OutcomeBadge, SubmissionResult, useJudgeUpdates } from '@/components/submission-result';
+import { Badge } from '@/components/ui/badge';
 import ContestLayout from '@/layouts/contest-layout';
 import { t } from '@/lib/i18n';
 import { isQuiz } from '@/lib/problems';
@@ -37,7 +38,7 @@ interface ProblemProps {
     last: (JudgedSubmission & { code: string; language: string }) | null;
     /** Of my side */
     tries: Try[];
-    /** I or somebody of my team prepared this problem */
+    /** I or somebody of my team prepared this problem, or tried it before the contest */
     insider: boolean;
 }
 
@@ -92,7 +93,7 @@ export default function ContestProblem({ contest, problem, last, tries, insider 
                     <NotPlaying contest={contest} />
                     {insider && (
                         <p className="rounded-lg border p-3 text-sm">
-                            {t('You or somebody of your team prepared this problem, so it does not count for you on the scoreboard.')}
+                            {t('You or somebody of your team knew this problem before the contest, so it does not count for you on the scoreboard.')}
                         </p>
                     )}
                     <AnswerForm
@@ -131,6 +132,7 @@ export default function ContestProblem({ contest, problem, last, tries, insider 
                                             <span className="text-muted-foreground w-14 tabular-nums">{t('{n} min', { n: row.minutes })}</span>
                                             <OutcomeBadge submission={row} />
                                             <span className="min-w-0 flex-1">{row.status === 'done' && t(row.oj_response ?? '')}</span>
+                                            {row.voided && <Badge variant="outline">{t('Does not count')}</Badge>}
                                             <bdi className="text-muted-foreground">{row.by}</bdi>
                                         </Link>
                                     </li>

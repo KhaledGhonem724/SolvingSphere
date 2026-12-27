@@ -14,6 +14,7 @@ use App\Support\HtmlSanitizer;
 use App\Support\Like;
 use App\Support\Markdown;
 
+use App\Models\GroupEvent;
 use App\Models\LinkedAccount;
 use App\Models\Problem;
 use App\Models\ProblemDraft;
@@ -260,8 +261,8 @@ class ProblemController extends Controller
                 'submitUrl' => $external->submitUrl(),
                 'account' => $account?->only(['handle', 'status']),
             ] : null,
-            // It would give the answer away
-            'explanation' => $solved && ($problem->judge['explanation'] ?? '') !== '' ? Markdown::html($problem->judge['explanation']) : null,
+            // It would give the answer away, also to others while it is in a contest
+            'explanation' => $solved && GroupEvent::runningWith($problem->id)->doesntExist() && ($problem->judge['explanation'] ?? '') !== '' ? Markdown::html($problem->judge['explanation']) : null,
             'userSubmission' => $last ? $last->only([
                 'id', 'status', 'result', 'oj_response', 'judge_results', 'language', 'code', 'hint_status',
             ]) + ['hint' => $last->ai_response, 'standing' => $last->standing()] : null,

@@ -8,7 +8,8 @@ Only its author and the reviewers that the author invites, until a contest with 
 
 - The rule is one global scope, `Problem::VISIBLE`. A query that must see secret problems says so with `withoutGlobalScope`.
 - Somebody who can read the database can read the problems. Give that access to nobody who plays.
-- What the author and the reviewers solve in a contest with their problem does not count, nor what their team solves.
+- What the author and the reviewers solve in a contest with their problem does not count, nor what their team solves. The same holds for testers of a [secret trial](contests.md#the-secret-trial), who can read the problem too.
+- When a contest with the problem ends, everybody sees its explanation and its main solution on the page of the contest.
 
 ## What a ready problem has
 

@@ -127,16 +127,25 @@ export function ContestFacts({ contest }: { contest: Contest }) {
 /** For those who run the contest. */
 export function ContestTools({ contest }: { contest: Contest }) {
     if (!contest.isCoach) return null;
+    const trial = (
+        <Button asChild variant="outline" size="sm">
+            <Link href={`/contest-trials/${contest.id}`}>{t('Secret trial')}</Link>
+        </Button>
+    );
     if (contest.championship_id) {
         return (
-            <Button asChild variant="outline" size="sm" className="justify-self-start">
-                <Link href={`/championships/${contest.championship_id}/edit`}>{t('Edit the championship')}</Link>
-            </Button>
+            <div className="flex flex-wrap gap-2">
+                {trial}
+                <Button asChild variant="outline" size="sm">
+                    <Link href={`/championships/${contest.championship_id}/edit`}>{t('Edit the championship')}</Link>
+                </Button>
+            </div>
         );
     }
 
     return (
         <div className="flex flex-wrap gap-2">
+            {trial}
             <Button asChild variant="outline" size="sm">
                 <Link href={`${contest.url}/edit`}>{t('Edit')}</Link>
             </Button>

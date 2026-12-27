@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Validation\ValidationException;
 
 /** An assignment or a contest: problems a group solves before an end time. A contest without a group is for the whole site. */
 class GroupEvent extends Model
@@ -61,6 +62,24 @@ class GroupEvent extends Model
     public function questions(): HasMany
     {
         return $this->hasMany(ContestQuestion::class);
+    }
+
+    /** Those who try it in secret before it starts. */
+    public function trials(): HasMany
+    {
+        return $this->hasMany(ContestTrial::class);
+    }
+
+    /**
+     * Who saw the problems before does not play.
+     *
+     * @param  list<string>  $players
+     */
+    public function refuseTesters(array $players): void
+    {
+        if ($this->trials()->whereIn('user_id', $players)->exists()) {
+            throw ValidationException::withMessages(['entry' => $text = 'Who tries this contest before it starts cannot play in it.', 'players' => $text]);
+        }
     }
 
     public function url(): string

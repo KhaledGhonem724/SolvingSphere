@@ -74,15 +74,27 @@ class ProblemDraft extends Model
     }
 
     /**
-     * Who knew these problems before the others. What they solve does not count in a contest.
+     * Who knew these problems before the others: who prepared them, and who tried them before a contest. What they solve
+     * does not count in a contest.
      *
      * @param  iterable<int>  $problems  ids
      * @return array<int, list<string>> handles by the id of the problem
      */
-    public static function insiders(iterable $problems): array
+    public static function insiders(iterable $problems, int $contest): array
     {
-        return self::whereIn('problem_id', $problems)->with('everyReviewer:user_handle')->get(['id', 'problem_id', 'author_id'])
-            ->mapWithKeys(fn (self $draft) => [$draft->problem_id => array_values(array_filter([$draft->author_id, ...$draft->everyReviewer->modelKeys()]))])->all();
+        $drafts = self::whereIn('problem_id', $problems)->with('everyReviewer:user_handle')->get(['id', 'problem_id', 'author_id']);
+        $known = $drafts->mapWithKeys(fn (self $draft) => [$draft->problem_id => array_filter([$draft->author_id, ...$draft->everyReviewer->modelKeys()])])->all();
+
+        // A trial of another contest matters only for a problem that was secret then
+        $testers = DB::table('contest_trials')->whereNotNull('started_at')->join('group_event_problem', 'group_event_problem.group_event_id', '=', 'contest_trials.group_event_id')
+            ->whereIn('problem_id', $problems)
+            ->where(fn ($either) => $either->where('contest_trials.group_event_id', $contest)->orWhereIn('problem_id', $drafts->pluck('problem_id')))
+            ->get(['problem_id', 'user_id']);
+        foreach ($testers as $tester) {
+            $known[$tester->problem_id][] = $tester->user_id;
+        }
+
+        return array_map(fn (array $handles) => array_values(array_unique($handles)), $known);
     }
 
     /** Changes with everything that the check looks at. */

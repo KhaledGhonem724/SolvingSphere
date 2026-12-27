@@ -10,7 +10,7 @@ use Illuminate\Notifications\Notification;
  */
 class SiteNotification extends Notification
 {
-    public const KINDS = ['comment', 'reply', 'answer', 'blog', 'group_invite', 'group_request', 'group_joined', 'group_post', 'group_event', 'team_invite', 'team_joined', 'contest_answer', 'contest_entered', 'contest_joined', 'contest_moved', 'championship_qualified', 'championship_out', 'review_request', 'review', 'training', 'training_done', 'badge', 'announcement'];
+    public const KINDS = ['comment', 'reply', 'answer', 'blog', 'group_invite', 'group_request', 'group_joined', 'group_post', 'group_event', 'team_invite', 'team_joined', 'contest_answer', 'contest_entered', 'contest_joined', 'contest_moved', 'championship_qualified', 'championship_out', 'contest_void', 'trial_invite', 'trial_opened', 'review_request', 'review', 'training', 'training_done', 'badge', 'announcement'];
 
     /**
      * @param  string  $subject  The blog, group, badge or announcement it is about

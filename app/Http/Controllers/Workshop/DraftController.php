@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Workshop;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\SaveDraftRequest;
+use App\Models\ContestTrial;
 use App\Models\GroupEvent;
 use App\Models\Problem;
 use App\Models\ProblemDraft;
@@ -108,6 +109,11 @@ class DraftController extends Controller implements HasMiddleware
                 'note' => $reviewer->pivot->note, 'approved' => $reviewer->pivot->approved_hash === $hash, 'approvedOld' => $reviewer->pivot->approved_hash !== null,
             ]),
             'needed' => ProblemDraft::APPROVALS,
+            'testers' => ContestTrial::whereNotNull('started_at')->whereHas('event.allProblems', fn ($problems) => $problems->whereKey($problem->id))
+                ->with(['user:user_handle,name', 'event', 'tries'])->oldest('started_at')->get()->map(fn (ContestTrial $trial) => [
+                    'id' => $trial->id, 'name' => $trial->user->name, 'contest' => $trial->event->title,
+                    'cell' => $trial->cells([$problem->id])[0], 'note' => $trial->notes[$problem->id] ?? null,
+                ]),
             'contests' => GroupEvent::where('type', 'contest')->whereHas('allProblems', fn ($problems) => $problems->whereKey($problem->id))->with('group:id,name')->get()
                 ->map(fn (GroupEvent $event) => $event->only(['id', 'title', 'starts_at']) + ['group' => $event->group?->name, 'url' => $event->url(), 'state' => $event->state()]),
             'languages' => Languages::available(),

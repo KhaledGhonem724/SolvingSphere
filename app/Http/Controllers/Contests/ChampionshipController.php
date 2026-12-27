@@ -237,7 +237,7 @@ class ChampionshipController extends Controller
             'final_problems' => $final->state() === 'upcoming' && $new === [],
             ...collect($final->state() === 'upcoming' ? $this->flaws($new, $final) : [])->mapWithKeys(fn ($flaw) => ["final_{$flaw}" => true]),
             'final_insiders' => $final->state() !== 'ended' && DB::table('contest_players')->where('group_event_id', $final->id)
-                ->whereIn('user_id', array_merge(...array_values(ProblemDraft::insiders($new)) ?: [[]]))->exists(),
+                ->whereIn('user_id', array_merge(...array_values(ProblemDraft::insiders($new, $final->id)) ?: [[]]))->exists(),
             'reveal' => $qualifier->state() === 'ended' && $qualifier->isFrozen(),
             'reveal_final' => $final->state() === 'ended' && $final->isFrozen(),
         ]));

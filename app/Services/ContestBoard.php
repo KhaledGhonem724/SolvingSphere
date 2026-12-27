@@ -112,15 +112,15 @@ class ContestBoard
         }
         $columns = $event->problems()->pluck('problems.id')->flip();
 
-        $tries = $event->solutions()->whereIn('owner_id', array_map('strval', array_keys($sideOf)))
+        $tries = $event->solutions()->whereIn('owner_id', array_map('strval', array_keys($sideOf)))->whereNull('voided_at')
             ->where('status', 'done')->where('oj_response', '!=', Submission::NOT_COMPILED)
             ->orderBy('created_at')->orderBy('id')->toBase()->get(['owner_id', 'problem_id', 'result', 'created_at']);
 
         $empty = ['state' => 'none', 'wrong' => 0, 'minutes' => null, 'hidden' => 0, 'first' => false];
         $rows = array_map(fn ($side) => $side + ['cells' => array_fill(0, count($columns), $empty)], $sides);
         $taken = [];
-        // Who prepared a problem gets nothing for it, nor does their team
-        $insiders = array_map(fn ($handles) => array_intersect_key($sideOf, array_flip($handles)), ProblemDraft::insiders($columns->keys()));
+        // Who prepared or tried a problem before gets nothing for it, nor does their team
+        $insiders = array_map(fn ($handles) => array_intersect_key($sideOf, array_flip($handles)), ProblemDraft::insiders($columns->keys(), $event->id));
         foreach ($tries as $try) {
             if (in_array($sideOf[$try->owner_id], $insiders[$try->problem_id] ?? [], true)) {
                 continue;
@@ -152,8 +152,12 @@ class ContestBoard
         return GroupScores::rank(collect($rows), fn ($row) => [$row['solved'], $row['penalty']])->all();
     }
 
-    /** @return list<array{key: string, name: string, handles: list<string>, people: list<string>, team_id: ?int, community: ?string, community_id: ?int, level: ?int}> */
-    private function sides(GroupEvent $event): array
+    /**
+     * Also those who sent nothing.
+     *
+     * @return list<array{key: string, name: string, handles: list<string>, people: list<string>, team_id: ?int, community: ?string, community_id: ?int, level: ?int}>
+     */
+    public function sides(GroupEvent $event): array
     {
         $sides = $event->hasEntries()
             ? $event->entries()->with(['players:user_handle,name', 'group'])->get()->map(fn (ContestTeam $entry) => [

@@ -48,6 +48,16 @@ The choice of the finalists happens when somebody opens a page of the contests, 
 
   Each worker judges one solution at a time. This is one more process, not an option of the command: start it as many times as you need workers.
 
+## The secret trial
+
+Before a contest a few people play it in secret, to find what is unclear, too hard or too easy. Who runs the contest invites them on its page (Secret trial), until it starts.
+
+- Each tester has a clock of their own, as long as the contest. The contest itself ends every trial that still runs.
+- Their solutions are judged in the same way, but they are in a table of their own (`trial_tries`). No list, profile or ranking shows them, and a secret problem stays secret.
+- They write a note on each problem and say how hard it is. The author reads that in the workshop. Who runs the contest sees the results, and the text of the notes only for problems that are open to them.
+- **Testers cannot play in the contest**, and players cannot become testers. In a contest of a community, where every member plays, what a tester solves does not count. The same holds later for a secret problem in another contest.
+- The authors of secret problems are told who can read them. Somebody who started a trial stays on the list.
+
 ## How many workers
 
 Measured on 25 December 2026 on one Windows computer with 12 threads, which also ran the site. A solution takes about 2.2 seconds, nearly all of it to start the sandbox, so the number of tests changes little. A try on the samples costs the same as a solution.
@@ -74,6 +84,19 @@ So 2 workers are enough for a usual contest of 50 teams, and 4 for its last minu
 - After the freeze nobody sees new results of others: not on the scoreboard, the list of solutions, the page of the problem or the ranking of the community. Everybody still sees their own.
 - The projector page never shows a hidden result by itself, also when a coach opens it. After the end a coach shows them there one by one, with the space bar or the button, and then to everybody.
 - Without that, everybody sees them three days after the end.
+
+## After the contest
+
+**Explanations and practice** is a page of every contest that is over. It has the explanation of each problem, the main solution when the problem is from the workshop, and what the reader solved in the contest, solved later, or still has to solve. Solutions that are sent now change nothing in the results. Who runs the contest can write an explanation for this contest, which is shown in place of that of the problem. While a problem is in another running contest, its explanation is hidden.
+
+**Similar solutions** is only for those who run the contest, from its start on. It compares accepted solutions of different sides for the same problem and language:
+
+- Names, numbers, texts, spaces and comments do not matter. Code becomes a row of signs, and pieces of 12 signs are compared. The number is the share of the shorter solution that is in the other one, and pairs from 60% on are shown.
+- Very short solutions are left out, and so is what many solutions have in common, and code that everybody was given.
+- It does not find a copy in another language, or one from outside the contest.
+- **It only says where to look.** Easy problems are often solved in the same way. Read both, and speak with the people, before you decide.
+
+A solution can be stopped from counting there, and counted again. Its owner is told. In the qualifier of a championship do this before the hidden results are shown: afterwards the teams of the final are chosen, and a team is taken out on the page of the final.
 
 ## Points of the teams
 

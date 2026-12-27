@@ -3,9 +3,7 @@
 namespace App\Jobs;
 
 use App\Models\Submission;
-use App\Services\Arena\CompileError;
-use App\Services\Arena\Judge;
-use App\Services\Arena\Sandbox;
+use App\Services\Arena\Verdict;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\Log;
@@ -22,68 +20,13 @@ class JudgeSubmission implements ShouldQueue
 
     public function __construct(public Submission $submission) {}
 
-    public function handle(Judge $judge): void
+    public function handle(Verdict $verdict): void
     {
         $this->submission->update(['status' => 'running']);
 
-        [$solved, $message, $results] = $this->submission->problem->isQuiz() ? $this->quiz($judge) : $this->tests($judge);
+        [$solved, $message, $results] = $verdict->of($this->submission->problem, $this->submission->language, $this->submission->code);
 
         $this->submission->finish($solved, $message, $results);
-    }
-
-    /** @return array{bool, string, null} */
-    private function quiz(Judge $judge): array
-    {
-        $problem = $this->submission->problem;
-        $answer = $this->submission->code;
-
-        if ($problem->type === 'output') {
-            $right = $judge->matches($problem, $answer, $problem->judge['answer']);
-        } else {
-            $picked = explode("\n", $answer);
-            $right = array_diff($picked, $problem->judge['answers']) === [] && array_diff($problem->judge['answers'], $picked) === [];
-        }
-
-        return [$right, $right ? 'Right answer' : 'Wrong answer', null];
-    }
-
-    /** @return array{bool, string, list<array>} */
-    private function tests(Judge $judge): array
-    {
-        // Tests can be big, and they are here twice while the sandbox gets them
-        ini_set('memory_limit', '512M');
-        $problem = $this->submission->problem;
-        $samples = count($problem->sampleTests());
-        $tests = [...$problem->sampleTests(), ...$problem->hiddenTests()];
-        $language = $this->submission->language;
-        try {
-            $runs = $judge->test($problem, $language, $this->submission->code, $tests, $samples, $problem->judge['checker'] ?? null);
-        } catch (CompileError $e) {
-            return [false, Submission::NOT_COMPILED, [['passed' => false, 'compiler' => true, 'output' => '', 'error' => $e->getMessage(), 'ms' => null, 'mb' => null]]];
-        }
-
-        $results = [];
-        $failure = null;
-        foreach ($runs as $i => ['passed' => $passed, 'output' => $output, 'error' => $error, 'ms' => $ms, 'mb' => $mb]) {
-            $cost = ['ms' => $ms, 'mb' => $mb] + ($error === Sandbox::NOT_RUN ? ['skipped' => true] : []);
-            if ($i < $samples) {
-                $results[] = ['passed' => $passed, 'output' => $output, 'error' => $error] + $cost;
-                $failure ??= $passed ? null : mb_substr($error ?? 'Wrong answer', 0, 250);
-            } else {
-                // A program can print its input or put it in an error, so none of that is kept
-                $results[] = ['passed' => $passed, 'hidden' => true, 'output' => '', 'error' => null] + $cost;
-                $failure ??= match (true) {
-                    $passed => null,
-                    $error === null => 'Wrong answer on a hidden test',
-                    in_array($error, [Sandbox::OUT_OF_TIME, Sandbox::OUT_OF_MEMORY], true) => $error,
-                    default => 'The program stops with an error on a hidden test',
-                };
-            }
-        }
-
-        $solved = $results !== [] && $failure === null;
-
-        return [$solved, $failure ?? (count($tests) > $samples ? 'Passed all the tests' : 'Passed the sample tests'), $results];
     }
 
     public function failed(?Throwable $e): void

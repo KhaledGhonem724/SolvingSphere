@@ -170,7 +170,7 @@ class ContestController extends Controller implements HasMiddleware
                 'limits' => $problem->isQuiz() ? null : array_map($problem->limits(...), array_combine($problem->languages(), $problem->languages())),
             ],
             // Somebody on my side knew it before the others
-            'insider' => array_intersect($side, ProblemDraft::insiders([$problem->id])[$problem->id] ?? []) !== [],
+            'insider' => array_intersect($side, ProblemDraft::insiders([$problem->id], $event->id)[$problem->id] ?? []) !== [],
             'last' => fn () => $tries()->where('owner_id', $user->user_handle)->latest('id')->first()
                 ?->only(['id', 'status', 'result', 'oj_response', 'judge_results', 'language', 'code', 'hint_status']),
             'tries' => fn () => $tries()->with('owner:user_handle,name')->latest('id')->limit(20)->get()->map($this->row($event)),
@@ -218,6 +218,7 @@ class ContestController extends Controller implements HasMiddleware
     {
         $members = $team->members()->get();
         $players ??= $members->reject(fn (User $member) => $member->pivot->is_reserve)->modelKeys();
+        $event->refuseTesters($players);
         if ($players === [] || array_diff($players, $members->modelKeys()) !== []) {
             throw ValidationException::withMessages(['players' => 'Only members of the team can play for it.']);
         }
@@ -337,12 +338,13 @@ class ContestController extends Controller implements HasMiddleware
         return ($event->isPlayer($user) ? $event->solutions() : $event->sentMeanwhile())->whereIn('owner_id', $event->side($user));
     }
 
-    private function row(GroupEvent $event): Closure
+    protected function row(GroupEvent $event): Closure
     {
         $places = $event->problems->modelKeys();
 
         return fn (Submission $submission) => $submission->only(['id', 'status', 'result', 'oj_response', 'language']) + [
             'by' => $submission->owner->name,
+            'voided' => $submission->voided_at !== null,
             'minutes' => (int) $event->starts_at->diffInMinutes($submission->created_at),
             'problem' => array_search($submission->problem_id, $places, true),
         ];
