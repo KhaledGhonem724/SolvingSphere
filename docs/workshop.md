@@ -30,7 +30,7 @@ Limits: 10 to 100 hidden tests, 24 MB for all of them together.
 
 ## The check
 
-`CheckDraft` runs one step at a time in the queue, and each step puts the next one at its end, so solutions that wait are judged in between. A problem with 15 tests of up to 200,000 numbers and 5 solutions takes about two minutes. One step can keep a worker busy for half a minute: during a contest have at least two workers (see [contests.md](contests.md)).
+`CheckDraft` runs one step at a time in the queue, and each step puts the next one at its end, so solutions that wait are judged in between. A problem with 15 tests of up to 200,000 numbers and 5 solutions took about two minutes before the judge was made faster. One step can keep a worker busy for half a minute: during a contest have at least two workers (see [contests.md](contests.md)).
 
 The tests of a check that did not pass do not replace the last good ones.
 

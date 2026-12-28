@@ -37,6 +37,15 @@ Run it again after a change in `sandbox/languages/`, or after an update of a too
 
 `app/Services/Arena/CompiledSandbox.php` and `sandbox/common.mjs` are where to start reading.
 
+## What makes it fast
+
+To start a language is most of the work of a small program. Two things save it, and each program still has a process of its own:
+
+- **Python** starts from a picture of its memory after the start (`storage/app/private/python`, 30 MB). It is made once, when the first program runs after an update of Python, and holds nothing of any user. Without it, or when it is broken, Python starts in the usual way, which takes two seconds more.
+- **The compiler of C and C++** stays started while a queue worker lives (`sandbox/compile-cpp.mjs`). It never runs what it compiles. Each program gets a new instance of the compiler, with a memory of its own and files that are only there. It takes about 350 MB for each worker, is started again after 200 programs, and ends after ten minutes without work.
+
+Java, C# and Go still start their compiler for each program: Java takes 3 to 4 seconds.
+
 ## What is different from other judges
 
 - C++ uses libc++ of clang: `<bits/stdc++.h>` works, `<ext/pb_ds/...>` does not exist.

@@ -63,7 +63,7 @@ const steps = {
         const { 'libjudge.a': archive } = await runLLVM(['ar', 'rcs', 'libjudge.a', ...Object.keys(objects)], objects, say);
         writeFileSync(join(tools, 'cpp/libjudge.a'), archive);
 
-        // The options must be the same as in run-cpp.mjs
+        // The options must be the same as in compile-cpp.mjs
         const command = [
             'clang++',
             '-std=gnu++20',

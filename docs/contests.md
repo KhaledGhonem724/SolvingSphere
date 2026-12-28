@@ -60,16 +60,16 @@ Before a contest a few people play it in secret, to find what is unclear, too ha
 
 ## How many workers
 
-A solution takes 3 to 4 seconds of a whole processor thread, nearly all of it to start the sandbox (JavaScript under 1), so the number of tests changes little. A try on the samples costs the same as a solution. Measured on 28 December 2026 on a laptop with 12 threads (i7-10750H, Windows), half C++ and half Python, with nothing else running:
+A solution in C++ or Python takes about one second of the judge, and nearly nothing of it depends on the number of tests. Java takes 3 to 4. A try on the samples costs the same as a solution. Measured on 28 December 2026 on a laptop with 12 threads (i7-10750H, Windows), half C++ and half Python, with nothing else running. The last column is from before [the judge was made faster](languages.md#what-makes-it-fast):
 
-| Workers | Solutions a minute |
-| --- | --- |
-| 1 | 18 |
-| 2 | 35 |
-| 4 | 49 |
-| 6 | 61 |
+| Workers | Solutions a minute | Before |
+| --- | --- | --- |
+| 1 | 39 | 11 to 18 |
+| 2 | 90 | 31 to 35 |
+| 4 | 130 | 49 to 52 |
+| 6 | 141 | 61 |
 
-What decides is **the rush of the last minutes**, not the usual pace. Our guess for a real contest is two solutions a minute for each five teams there: 2 workers for up to 50 teams, 4 for up to 100. With more, results come late but none is lost, and the scoreboard is right when the queue is empty. More than one worker for each 3 threads makes the pages slower and judges little more.
+What decides is **the rush of the last minutes**, not the usual pace. Our guess for a real contest is two solutions a minute for each five teams there, so 2 workers are enough for 100 teams, and 4 leave room for Java. When more come than are judged, results are late but none is lost, and the scoreboard is right when the queue is empty. Each worker takes about 350 MB for the compiler of C++. More than one worker for each 3 threads makes the pages slower and judges little more.
 
 ## The rehearsal
 
@@ -81,14 +81,14 @@ On 27 and 28 December 2026 a championship was played from its first form to the 
 
 Contests of some minutes are much denser than real ones: 50 teams sent about 200 solutions in 6 minutes.
 
-| | 150 people, 50 teams | 300 people, 100 teams |
-| --- | --- | --- |
-| PHP processes, workers | 4, 2 | 6, 4, with `php artisan optimize` |
-| Failed requests | 0 of 7,900 | 0 of 8,100 |
-| First page at the start, when all come within 3 seconds: half, 95% | 1.4 s, 2.5 s | 2.2 s, 3.9 s |
-| Scoreboard: half, 95% | 0.1 s, 0.7 s | 0.1 s, 1.8 s |
-| Most solutions sent in a minute | 51 | 53 |
-| Wait for a result: at the usual pace, for the last ones | 3 s, 83 s | 5 s, 72 s |
+| | 150 people, 50 teams | 300 people, 100 teams | The same with the faster judge |
+| --- | --- | --- | --- |
+| PHP processes, workers | 4, 2 | 6, 4, with `php artisan optimize` | 6, 4, with `php artisan optimize` |
+| Failed requests | 0 of 7,900 | 0 of 8,100 | 0 of 6,300 |
+| First page at the start, when all come within 3 seconds: half, 95% | 1.4 s, 2.5 s | 2.2 s, 3.9 s | 2.8 s, 5.0 s |
+| Scoreboard: half, 95% | 0.1 s, 0.7 s | 0.1 s, 1.8 s | 0.1 s, 1.9 s |
+| Most solutions sent in a minute | 51 | 53 | 55 |
+| Wait for a result: at the usual pace, for the last ones | 3 s, 83 s | 5 s, 72 s | 2 s, 1 s |
 
 `php artisan optimize` makes the site answer half as many requests more (48 to 72 a second with 4 processes), so turn it on before a contest.
 

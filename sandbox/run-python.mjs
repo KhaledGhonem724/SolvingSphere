@@ -1,18 +1,19 @@
 /**
  * Runs one untrusted Python program against many inputs, inside WebAssembly.
  *
- * stdin:  {"code": "...", "inputs": ["...", ...], "megabytes": 256}
+ * stdin:  {"code": "...", "inputs": ["...", ...], "megabytes": 256, "picture": "..."}
+ *         "picture" is the file of picture-python.mjs, or null to start without it
  * stdout: {"ready": true}, then one JSON line per finished input: {"index", "output", "error", "ms", "mb"}
  *         "mb" is the most memory so far, with the language itself in it
  *
  * Start it only through App\Services\Arena\PythonSandbox, which adds the outer
  * layers: Node's permission model (no writes, no processes) and a hard timeout.
  */
-import { constants, readFileSync, writeSync } from 'node:fs';
-import { loadPyodide } from 'pyodide';
+import { readFileSync, writeSync } from 'node:fs';
+import { MODULES, start } from './python.mjs';
 
 const MAX_OUTPUT = 5 * 1024 * 1024;
-const { code, inputs, megabytes } = JSON.parse(readFileSync(0, 'utf8'));
+const { code, inputs, megabytes, picture } = JSON.parse(readFileSync(0, 'utf8'));
 const now = performance.now.bind(performance);
 
 const emit = (row) => {
@@ -29,10 +30,8 @@ WebAssembly.Memory.prototype.grow = function (pages) {
     return grow.call(this, pages);
 };
 
-// Pyodide asks for the fs constants through process.binding, which Node's permission model blocks.
-process.binding = () => ({ fs: constants });
-
-const python = await loadPyodide({ jsglobals: Object.create(null), env: { HOME: '/home', _: 'python' } });
+// A picture that is broken only costs time
+const python = await (picture ? start({ _loadSnapshot: readFileSync(picture) }).catch(() => start()) : start());
 
 // Programs print through a captured sys.stdout. Anything written straight to the
 // file descriptors is dropped, so a program cannot forge a result line.
@@ -45,8 +44,9 @@ const run = python.runPython(`
 def _make():
     import sys, io, traceback, builtins
     import pyodide.code, pyodide.ffi, _pyodide_core, importlib
-    # Common modules, loaded before the import machinery is trimmed.
-    import math, collections, heapq, bisect, itertools, functools, re, string, random, decimal, fractions, operator, typing, dataclasses, datetime, json, copy
+    import ${MODULES}
+    # Everybody starts from the same picture, and would get the same numbers
+    random.seed()
 
     blocked = ('js', 'pyodide', '_pyodide', 'pyodide_js', '_pyodide_core', 'micropip', 'pyodide_http')
     for name in list(sys.modules):
@@ -93,10 +93,25 @@ for (const name of ['fetch', 'WebSocket', 'EventSource', 'XMLHttpRequest', 'requ
 }
 
 emit({ ready: true });
-inputs.forEach((input, index) => {
-    const start = now();
-    const result = run(code, input);
-    const [output, error] = result.toJs();
-    result.destroy();
-    emit({ index, output, error: error ?? null, ms: Math.round(now() - start), mb: Math.ceil(python._module.HEAP8.length / 1024 / 1024) });
-});
+const megabytesNow = () => Math.ceil(python._module.HEAP8.length / 1024 / 1024);
+for (const [index, input] of inputs.entries()) {
+    const begin = now();
+    const time = () => Math.round(now() - begin);
+    try {
+        const result = run(code, input);
+        const [output, error] = result.toJs();
+        result.destroy();
+        emit({ index, output, error: error ?? null, ms: time(), mb: megabytesNow() });
+    } catch (e) {
+        // With a high limit for calls the stack of the engine is full before Python says so. Nothing runs in it after that
+        const deep = /call stack/.test(String(e?.message ?? e));
+        emit({
+            index,
+            output: '',
+            error: deep ? 'RecursionError: maximum recursion depth exceeded' : 'The program crashed',
+            ms: time(),
+            mb: megabytesNow(),
+        });
+        break;
+    }
+}
