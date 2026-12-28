@@ -10,6 +10,7 @@ use App\Models\Role;
 use App\Models\Submission;
 use App\Models\User;
 use App\Services\Arena\Judge;
+use App\Services\Arena\Languages;
 use App\Services\ContestBoard;
 use App\Services\Workshop\DraftCheck;
 use Illuminate\Support\Facades\Queue;
@@ -117,6 +118,10 @@ test('a problem goes through the whole check', function () {
 });
 
 test('the check says what is wrong', function (array $change, string $message, string $detail = '') {
+    $language = $change['programs']['generator']['language'] ?? 'javascript';
+    if (! in_array($language, Languages::available(), true)) {
+        $this->markTestSkipped("The tools of {$language} are not on this computer.");
+    }
     $draft = ($this->make)($change);
     $this->post("/workshop/{$draft->id}/check")->assertSessionHasNoErrors();
     $draft = $draft->fresh();

@@ -114,6 +114,7 @@ test('one Java compiler serves many programs, and nothing of one is there for th
 });
 
 test('Java code that is too much for the compiler does not stop the next program', function () {
+    ($this->java)('class Main { public static void main(String[] a) { } }'); // Before expect(), which would take the skip for the wrong error
     $sum = '('.str_repeat('(', 5000).'1'.str_repeat(')', 5000).')';
     expect(fn () => ($this->java)("class Main { public static void main(String[] a) { System.out.print({$sum}); } }"))->toThrow(CompileError::class, 'out of resources')
         ->and(fn () => ($this->java)('class Main { String s = "سلام" - 1; }'))->toThrow(CompileError::class, 'سلام')

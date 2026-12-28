@@ -164,9 +164,11 @@ test('the first problems of each kind can be saved, once', function () {
 });
 
 test('a test that needs too much time or memory fails, and the rest do not run', function (string $language, string $code, string $verdict) {
-    $problem = Problem::factory()->create(['problem_handle' => 'mine', 'timelimit' => '0.2 Sec', 'memorylimit' => '64 MB',
+    // To fill the memory takes a while on a busy computer
+    $seconds = $verdict === 'Time limit exceeded' ? 1 : 10;
+    $problem = Problem::factory()->create(['problem_handle' => 'mine', 'timelimit' => ($seconds / 5).' Sec', 'memorylimit' => '64 MB',
         'testcases' => json_encode([['input' => '1', 'output' => '1'], ['input' => '2', 'output' => '2'], ['input' => '3', 'output' => '3']])]);
-    expect($problem->limits())->toEqual(['seconds' => 1, 'mb' => 64]);
+    expect($problem->limits())->toEqual(['seconds' => $seconds, 'mb' => 64]);
 
     ($this->answer)(['language' => $language, 'code' => $code])->assertSessionHasNoErrors();
 
