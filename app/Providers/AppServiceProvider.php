@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Models\Group;
 use App\Services\Arena\CppCompiler;
+use App\Services\Arena\JavaCompiler;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Routing\Route as RoutingRoute;
 use Illuminate\Support\Facades\Http;
@@ -21,8 +22,9 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        // It stays started from one solution to the next
+        // They stay started from one solution to the next
         $this->app->singleton(CppCompiler::class);
+        $this->app->singleton(JavaCompiler::class);
     }
 
     /**

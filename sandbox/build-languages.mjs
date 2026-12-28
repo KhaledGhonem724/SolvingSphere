@@ -7,6 +7,7 @@
  */
 import { execFileSync } from 'node:child_process';
 import { copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { STANDARD_HEADER } from './languages/cpp/standard-header.mjs';
@@ -123,36 +124,45 @@ const steps = {
 
     async java() {
         const bin = join(tools, 'jdk/bin');
-        const out = make(join(tools, 'java/classes'));
+        const folder = make(join(tools, 'java-compiler'));
+        const out = make(join(folder, 'classes'));
         const jars = readdirSync(join(tools, 'teavm')).map((name) => join(tools, 'teavm', name));
         const sources = readdirSync(join(here, 'java'), { recursive: true }).filter((name) => name.endsWith('.java') && !name.startsWith('stub'));
         const all = sources.map((name) => join(here, 'java', name));
         run(join(bin, 'javac'), ['-nowarn', '-cp', jars.join(';'), '-sourcepath', join(here, 'java/stub'), '-implicit:none', '-d', out, ...all]);
-        run(join(bin, 'jar'), ['cf', join(tools, 'java/judge.jar'), '-C', out, '.']);
+        run(join(bin, 'jar'), ['cf', join(folder, 'judge.jar'), '-C', out, '.']);
 
         const runtime = execFileSync(join(bin, 'jshell'), ['-s', '-'], {
             input: `try (var jar = new java.util.jar.JarFile("${join(tools, 'teavm/teavm-core.jar').replaceAll('\\', '/')}")) { System.out.print(new String(jar.getInputStream(jar.getEntry("org/teavm/backend/wasm/wasm-gc-module-runtime.js")).readAllBytes(), "UTF-8")); }\n/exit\n`,
         });
-        writeFileSync(join(tools, 'java/runtime.mjs'), runtime);
+        writeFileSync(join(make(join(tools, 'java')), 'runtime.mjs'), runtime);
 
-        // A picture of the compiler after it has started once, so it starts faster. The options must be the same as in JavaSandbox.
-        const trial = make(join(tools, 'java/trial'));
-        copyFileSync(join(here, 'java/stub/Main.java'), join(trial, 'Main.java'));
-        const picture = join(tools, 'java/compiler.jsa');
+        // A picture of the compiler after it has compiled once, so it starts faster. The options must be the same as in JavaSandbox.
+        const picture = join(folder, 'compiler.jsa');
         rmSync(picture, { force: true });
-        const classPath = [join(tools, 'java/judge.jar'), ...jars].map((path) => path.replaceAll('\\', '/')).join(';');
-        writeFileSync(join(tools, 'java/classpath.txt'), classPath);
-        run(join(bin, 'java'), [
-            `-XX:ArchiveClassesAtExit=${picture}`,
+        // Ours come first: some take the place of a class of TeaVM
+        const classPath = [join(folder, 'judge.jar'), ...jars].map((path) => path.replaceAll('\\', '/')).join(';');
+        writeFileSync(join(folder, 'classpath.txt'), classPath);
+        const trial = readFileSync(join(here, 'java/stub/Main.java')).toString('base64');
+        const options = [
             '-Xlog:cds=off',
-            '-XX:TieredStopAtLevel=1',
             '-XX:+UseSerialGC',
-            '-cp',
-            classPath,
-            'JudgeBuild',
-            trial,
-            'Main.java',
-        ]);
+            '-Xms128m',
+            '-Xmx768m',
+            '-XX:MinHeapFreeRatio=10',
+            '-XX:MaxHeapFreeRatio=30',
+            '-XX:MaxMetaspaceSize=256m',
+            '-XX:ReservedCodeCacheSize=160m',
+        ];
+        const said = execFileSync(
+            join(bin, 'java'),
+            [`-XX:ArchiveClassesAtExit=${picture}`, ...options, '-cp', classPath, 'JudgeCompiler', tmpdir()],
+            {
+                input: JSON.stringify({ id: 'trial', files: { 'Main.java': trial } }) + '\n',
+                maxBuffer: 64 * 1024 * 1024,
+            },
+        );
+        if (!JSON.parse(said.toString()).wasm) throw new Error(`The compiler of Java does not work: ${said.toString().slice(0, 500)}`);
     },
 
     async csharp() {

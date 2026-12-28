@@ -60,7 +60,7 @@ Before a contest a few people play it in secret, to find what is unclear, too ha
 
 ## How many workers
 
-A solution in C++ or Python takes about one second of the judge, and nearly nothing of it depends on the number of tests. Java takes 3 to 4. A try on the samples costs the same as a solution. Measured on 28 December 2026 on a laptop with 12 threads (i7-10750H, Windows), half C++ and half Python, with nothing else running. The last column is from before [the judge was made faster](languages.md#what-makes-it-fast):
+A solution in C++, Python or Java takes about one second of the judge, and nearly nothing of it depends on the number of tests. A try on the samples costs the same as a solution. Measured on 28 December 2026 on a laptop with 12 threads (i7-10750H, Windows), half C++ and half Python, with nothing else running. The last column is from before [the judge was made faster](languages.md#what-makes-it-fast):
 
 | Workers | Solutions a minute | Before |
 | --- | --- | --- |
@@ -69,7 +69,9 @@ A solution in C++ or Python takes about one second of the judge, and nearly noth
 | 4 | 130 | 49 to 52 |
 | 6 | 141 | 61 |
 
-What decides is **the rush of the last minutes**, not the usual pace. Our guess for a real contest is two solutions a minute for each five teams there, so 2 workers are enough for 100 teams, and 4 leave room for Java. When more come than are judged, results are late but none is lost, and the scoreboard is right when the queue is empty. Each worker takes about 350 MB for the compiler of C++. More than one worker for each 3 threads makes the pages slower and judges little more.
+With Java alone 2 workers judge 96 a minute and 4 judge 126 (before 28 and 42).
+
+What decides is **the rush of the last minutes**, not the usual pace. Our guess for a real contest is two solutions a minute for each five teams there, so 2 workers are enough for 100 teams, and 4 leave room. When more come than are judged, results are late but none is lost, and the scoreboard is right when the queue is empty. Each worker takes about 350 MB for the compiler of C++ and 300 MB for that of Java, while there are such solutions. More than one worker for each 3 threads makes the pages slower and judges little more.
 
 ## The rehearsal
 

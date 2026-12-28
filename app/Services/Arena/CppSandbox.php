@@ -27,6 +27,6 @@ class CppSandbox extends CompiledSandbox
             base_path('sandbox/compile-cpp.mjs'), $this->tools(), (string) self::STACK,
         ];
 
-        return ['program' => $this->compiler->compile($code, static::LANGUAGE, $command, $this->emptyEnvironment(), self::COMPILE_TIME), 'stack' => self::STACK];
+        return ['program' => $this->compiler->compile(['code' => $code, 'language' => static::LANGUAGE], $command, $this->emptyEnvironment(), self::COMPILE_TIME), 'stack' => self::STACK];
     }
 }

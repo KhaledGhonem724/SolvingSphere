@@ -2,14 +2,16 @@
 
 use App\Services\Arena\CompileError;
 use App\Services\Arena\CppCompiler;
+use App\Services\Arena\JavaCompiler;
 use App\Services\Arena\Languages;
 use App\Services\Arena\PythonSandbox;
+use App\Services\Arena\WarmCompiler;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
 
 /*
-| What makes the judge fast: Python starts from a picture of its memory, and the compiler of C++ stays started. Neither may let
-| one program notice another.
+| What makes the judge fast: Python starts from a picture of its memory, and the compilers of C++ and Java stay started. None of
+| them may let one program notice another.
 */
 
 beforeEach(function () {
@@ -20,6 +22,13 @@ beforeEach(function () {
         }
 
         return Languages::sandbox('cpp')->run($code, $inputs, 5, 256);
+    };
+    $this->java = function (string $code, array $inputs = ['']) {
+        if (! in_array('java', Languages::available(), true)) {
+            $this->markTestSkipped('The tools of Java are not on this computer.');
+        }
+
+        return Languages::sandbox('java')->run($code, $inputs, 5, 256);
     };
     $this->python = fn (string $code, array $inputs = ['']) => (new PythonSandbox)->run($code, $inputs, 5, 256);
 });
@@ -72,7 +81,7 @@ test('a big global array is compiled in time', function () {
 test('an answer to an earlier question is never taken for this one, and a compiler that is gone is started again', function () {
     ($this->cpp)('int main() { }');
     $compiler = app(CppCompiler::class);
-    $secret = fn (string $name) => (new ReflectionProperty(CppCompiler::class, $name))->getValue($compiler);
+    $secret = fn (string $name) => (new ReflectionProperty(WarmCompiler::class, $name))->getValue($compiler);
 
     // Somebody asked and did not wait
     $secret('input')->write(json_encode(['id' => 'lost', 'code' => 'int main() { return 9; }', 'language' => 'cpp'])."\n");
@@ -80,4 +89,25 @@ test('an answer to an earlier question is never taken for this one, and a compil
 
     $secret('process')->stop(0);
     expect(($this->cpp)("#include <cstdio>\nint main() { puts(\"again\"); }")[0]['output'])->toBe("again\n");
+});
+
+test('one Java compiler serves many programs, and nothing of one is there for the next', function () {
+    $main = fn (string $body, string $more = '') => "import java.util.*; public class Main { public static void main(String[] args) throws Exception { {$body} } } {$more}";
+    $print = 'System.out.print(new Helper().say());';
+
+    expect(($this->java)($main($print, 'class Helper { String say() { return "first"; } }'))[0]['output'])->toBe('first')
+        // The class of the program before is gone, and another one can have its name
+        ->and(fn () => ($this->java)($main($print)))->toThrow(CompileError::class, 'cannot find symbol')
+        ->and(($this->java)($main($print, 'class Helper { String say() { return "second"; } }'))[0]['output'])->toBe('second')
+        // Nobody takes the place of what starts the program, for themselves or for the next
+        ->and(($this->java)($main('System.out.print("real");', 'class JudgeLaunch { public static void main(String[] a) { System.out.print("forged"); } }'))[0]['output'])->toBe('real')
+        ->and(($this->java)($main('var m = new TreeMap<String, Integer>(); m.put("a", 1); System.out.print(m);'))[0]['output'])->toBe('{a=1}')
+        ->and(app(JavaCompiler::class))->toBe(app(JavaCompiler::class))->not->toBe(app(CppCompiler::class));
+});
+
+test('Java code that is too much for the compiler does not stop the next program', function () {
+    $sum = '('.str_repeat('(', 5000).'1'.str_repeat(')', 5000).')';
+    expect(fn () => ($this->java)("class Main { public static void main(String[] a) { System.out.print({$sum}); } }"))->toThrow(CompileError::class, 'out of resources')
+        ->and(fn () => ($this->java)('class Main { String s = "سلام" - 1; }'))->toThrow(CompileError::class, 'سلام')
+        ->and(($this->java)('class Main { public static void main(String[] a) { System.out.print(3); } }')[0]['output'])->toBe('3');
 });
