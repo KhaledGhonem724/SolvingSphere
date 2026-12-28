@@ -71,13 +71,14 @@ class GroupEvent extends Model
     }
 
     /**
-     * Who saw the problems before does not play.
+     * Who saw the problems before does not play. In a championship the teams of the qualifier can reach the final.
      *
      * @param  list<string>  $players
      */
     public function refuseTesters(array $players): void
     {
-        if ($this->trials()->whereIn('user_id', $players)->exists()) {
+        $events = $this->championship_id ? self::where('championship_id', $this->championship_id)->pluck('id') : [$this->id];
+        if (ContestTrial::whereIn('group_event_id', $events)->whereIn('user_id', $players)->exists()) {
             throw ValidationException::withMessages(['entry' => $text = 'Who tries this contest before it starts cannot play in it.', 'players' => $text]);
         }
     }

@@ -60,16 +60,17 @@ class RegistrationController extends ContestController
         if ($before && $event->state() !== 'upcoming') {
             throw ValidationException::withMessages(['team_id' => 'It is too late to change the teams of this contest.']);
         }
+        $chosen = $data['players'] ?? $this->usual($team);
         if ($event->round === 'final') {
             if (! $before) {
                 throw ValidationException::withMessages(['team_id' => 'Only teams that came through the qualifier play in the final.']);
             }
-            if (ChampionshipSeats::playedForOthers($event, $before->source_id, $data['players'] ?? [])) {
+            if (ChampionshipSeats::playedForOthers($event, $before->source_id, $chosen)) {
                 throw ValidationException::withMessages(['players' => 'One of these people played for another team in the qualifier.']);
             }
         }
 
-        $players = $this->put($event, $team, $data['players'] ?? null)->players()->get();
+        $players = $this->put($event, $team, $chosen)->players()->get();
         Notification::send(
             $players->reject(fn (User $player) => $player->is($request->user()) || $before?->players->contains($player)),
             new SiteNotification('contest_entered', $event->title, $event->url(), $request->user()),

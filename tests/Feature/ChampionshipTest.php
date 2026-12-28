@@ -73,7 +73,7 @@ beforeEach(function () {
         $draft->forceFill(['problem_id' => $problem->id, 'author_id' => 'staff'])->save();
         $draft->forceFill(['passed_hash' => $draft->refresh()->contentHash()])->save();
         foreach (['other', 'c1'] as $index => $reviewer) {
-            $draft->everyReviewer()->attach($reviewer, ['is_active' => true, 'approved_hash' => $index < $approvals ? $draft->reviewHash() : null]);
+            $draft->everyReviewer()->attach($reviewer, ['is_active' => true, 'seen_at' => now(), 'approved_hash' => $index < $approvals ? $draft->reviewHash() : null]);
         }
 
         return $draft;
@@ -336,4 +336,28 @@ test('the winners are on the page when the final is over, and home names the rou
     foreach (['scoreboard', 'screen', 'submissions', 'questions'] as $tab) {
         $this->get("/contests/{$final->id}/{$tab}")->assertOk();
     }
+});
+
+test('who tries the final in secret does not play in the qualifier', function () {
+    $cup = ($this->make)();
+    ($this->as)('staff')->post("/contest-trials/{$cup->final->id}", ['user' => 'a1'])->assertSessionHasNoErrors();
+    ($this->as)('a1')->put("/contests/{$cup->qualifier->id}/entry", ['team_id' => $this->teams['a1']->id])->assertSessionHasErrors('players');
+    expect($cup->qualifier->entries()->count())->toBe(0);
+});
+
+test('a team of the final gets nobody from another team, also when no players are named', function () {
+    $cup = ($this->make)(['wildcards' => 0]);
+    ($this->enter)($cup, ['a1', 'b1']);
+    ($this->solve)($cup, 'a1', 0, 5);
+    ($this->at)(121);
+    ($this->as)('staff')->post("{$cup->qualifier->url()}/reveal");
+    expect(($this->inFinal)($cup))->toBe(['A1' => 'community']);
+
+    // "b1" played for another community, and joins this team afterwards
+    $this->groups['Ants']->people()->attach('b1', ['role' => 'member', 'status' => 'active']);
+    $this->teams['a1']->people()->attach('b1', ['status' => 'active']);
+    $url = "{$cup->final->url()}/entry";
+    ($this->as)('a1')->put($url, ['team_id' => $this->teams['a1']->id])->assertSessionHasErrors('players');
+    $this->put($url, ['team_id' => $this->teams['a1']->id, 'players' => ['a1']])->assertSessionHasNoErrors();
+    expect($cup->final->entries()->sole()->players()->pluck('users.user_handle')->all())->toBe(['a1']);
 });

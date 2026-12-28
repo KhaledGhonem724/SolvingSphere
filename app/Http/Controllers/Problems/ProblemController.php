@@ -64,7 +64,7 @@ class ProblemController extends Controller
             $problems->where('type', $request->type);
         }
 
-        $allTags = Tag::orderBy('name')->get();
+        $allTags = Tag::inUse()->orderBy('name')->get();
         $user = Auth::user();
 
         // Filter by the user's status in SQL, so pagination counts stay correct

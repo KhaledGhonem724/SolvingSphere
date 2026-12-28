@@ -49,7 +49,9 @@ test('code that does not compile says why', function (string $language, string $
 ]);
 
 test('errors, too much time and too much memory end a program', function (string $language, string $code, string $error) {
-    expect(($this->runs)($language, $code, ["1\n"], 1, 200)[0]['error'])->toBe($error);
+    // To fill a stack or the memory takes half a second, and more on a busy computer
+    $seconds = $error === 'Time limit exceeded' ? 1 : 5;
+    expect(($this->runs)($language, $code, ["1\n"], $seconds, 200)[0]['error'])->toBe($error);
 })->with([
     'C++ error' => ['cpp', "#include <stdexcept>\nint main() { throw std::runtime_error(\"bad\"); }", 'Uncaught exception: bad'],
     'C++ time' => ['cpp', 'int main() { volatile int i = 0; for (;;) i = i + 1; }', 'Time limit exceeded'],

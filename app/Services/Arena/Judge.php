@@ -136,7 +136,8 @@ class Judge
     public function matches(Problem $problem, string $output, string $expected): bool
     {
         if ($problem->type !== 'sql') {
-            return ($problem->details['compare'] ?? 'lines') === 'numbers'
+            // A problem of the workshop is judged in the way that its last check proved
+            return ($problem->judge['compare'] ?? $problem->details['compare'] ?? 'lines') === 'numbers'
                 ? $this->near($output, $expected)
                 : $this->scorer->matches($output, $expected);
         }

@@ -106,7 +106,7 @@ class ProblemEditorController extends Controller
                 ),
             ] : null,
             'languages' => Languages::available(),
-            'allTags' => Tag::orderBy('name')->pluck('name'),
+            'allTags' => Tag::inUse()->orderBy('name')->pluck('name'),
         ]);
     }
 }

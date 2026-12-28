@@ -316,3 +316,34 @@ test('only the staff sees similar solutions, and can stop one from counting', fu
     $practice = Submission::factory()->create(['owner_id' => 'x', 'problem_id' => $this->public->id]);
     $this->patch("{$url}/submissions/{$practice->id}", ['voided' => true])->assertNotFound();
 });
+
+test('a coach has no say about solutions of people who are not in the contest', function () {
+    $group = Group::create(['name' => 'Club', 'membership' => 'open', 'owner_id' => 'z']);
+    foreach (['z' => 'admin', 'x' => 'member'] as $handle => $role) {
+        $group->people()->attach($handle, ['role' => $role, 'status' => 'active']);
+    }
+    $this->event = ($this->contest)(['group_id' => $group->id, 'user_id' => 'z']);
+    ($this->at)(5);
+    // "y" solves it from the page of the problem, and knows nothing of this community
+    [$mine, $other] = [($this->send)('x', 'public'), ($this->send)('y', 'public')];
+    $url = $this->event->url();
+    ($this->as)('z')->patch("{$url}/submissions/{$other->id}", ['voided' => true])->assertNotFound();
+    $this->get("{$url}/similar/{$mine->id}/{$other->id}")->assertNotFound();
+    expect($other->refresh()->voided_at)->toBeNull()->and($this->people['y']->notifications()->count())->toBe(0);
+    $this->patch("{$url}/submissions/{$mine->id}", ['voided' => true])->assertSessionHasNoErrors();
+    expect($mine->refresh()->voided_at)->not->toBeNull();
+});
+
+test('to delete a contest changes nothing in another one', function () {
+    $group = Group::create(['name' => 'Club', 'membership' => 'open', 'owner_id' => 'staff']);
+    foreach (['staff' => 'admin', 'x' => 'member', 'y' => 'member'] as $handle => $role) {
+        $group->people()->attach($handle, ['role' => $role, 'status' => 'active']);
+    }
+    $theirs = ($this->contest)(['title' => 'Club contest', 'group_id' => $group->id]);
+    ($this->enter)('x');
+    ($this->at)(5);
+    ($this->send)('x', 'public');
+    ($this->as)('staff')->delete($this->event->url())->assertSessionHasNoErrors();
+    ContestBoard::forget($theirs->id);
+    expect(app(ContestBoard::class)->rows($theirs))->toBe([]);
+});

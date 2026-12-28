@@ -125,7 +125,8 @@ class AfterContestController extends ContestController
     public function void(Request $request, GroupEvent $event, Submission $submission): RedirectResponse
     {
         abort_unless($this->of($event)->whereKey($submission->id)->exists(), 404);
-        $isVoid = $request->validate(['voided' => 'required|boolean'])['voided'];
+        $request->validate(['voided' => 'required|boolean']);
+        $isVoid = $request->boolean('voided');
 
         if ($isVoid !== ($submission->voided_at !== null)) {
             $submission->forceFill(['voided_at' => $isVoid ? now() : null])->save();
@@ -143,9 +144,16 @@ class AfterContestController extends ContestController
         return back()->with('success', $isVoid ? 'This solution does not count any more.' : 'This solution counts again.');
     }
 
-    /** @return Builder<Submission> what players sent in it */
+    /**
+     * What the players of this contest sent in it. A contest of a community also reads what was sent from the page of the
+     * problem, and there others solve the same problem at the same time.
+     *
+     * @return Builder<Submission>
+     */
     private function of(GroupEvent $event): Builder
     {
-        return $event->solutions();
+        $players = array_merge(...array_column(app(ContestBoard::class)->sides($event), 'handles'));
+
+        return $event->solutions()->whereIn('owner_id', array_map('strval', $players));
     }
 }

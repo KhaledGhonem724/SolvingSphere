@@ -109,6 +109,8 @@ class DraftCheck
     public function step(ProblemDraft $draft): bool
     {
         $report = $draft->report;
+        // In the new way, not in that of the last check. This is not saved: publish() reads the problem again
+        $draft->problem->judge = array_diff_key($draft->problem->judge ?? [], ['compare' => 0]);
         try {
             $report['step'] = match ($report['step']) {
                 'tests' => $this->generate($draft, $report),
@@ -456,10 +458,10 @@ class DraftCheck
             $this->newTests($draft)->where('position', '<', $report['samples'])->delete();
             $hidden = $this->newTests($draft)->update(['is_new' => false]);
 
-            $judge = array_diff_key($problem->judge ?? [], ['tests' => 0, 'checker' => 0]);
+            $judge = array_diff_key($problem->judge ?? [], ['tests' => 0, 'checker' => 0, 'compare' => 0]);
             $problem->update([
                 'testcases' => json_encode($samples->map->only(['input', 'output']), JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE),
-                'judge' => ['stored' => $hidden] + array_filter(['checker' => $draft->programs['checker'] ?? null]) + $judge,
+                'judge' => ['stored' => $hidden, 'compare' => $problem->details['compare'] ?? 'lines'] + array_filter(['checker' => $draft->programs['checker'] ?? null]) + $judge,
             ]);
             $draft->setRelation('problem', $problem);
         });

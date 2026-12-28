@@ -70,19 +70,26 @@ class ProblemDraft extends Model
     public function opensFor(User $user): bool
     {
         return $this->author_id === $user->user_handle || $this->reviewers->contains($user)
-            || (! $this->problem->is_secret && $user->hasAuthority('manage_problems'));
+            || ($user->hasAuthority('manage_problems') && (! $this->problem->is_secret || $this->hadItsContests()));
+    }
+
+    /** A contest made it public without the author, and none with it runs or comes now. */
+    private function hadItsContests(): bool
+    {
+        return Problem::whereKey($this->problem_id)->exists() && GroupEvent::where('type', 'contest')->where('ends_at', '>', now())
+            ->whereHas('allProblems', fn ($problems) => $problems->whereKey($this->problem_id))->doesntExist();
     }
 
     /**
      * Who knew these problems before the others: who prepared them, and who tried them before a contest. What they solve
-     * does not count in a contest.
+     * does not count in a contest. Somebody who was only invited to review one, and never opened it, knows nothing.
      *
      * @param  iterable<int>  $problems  ids
      * @return array<int, list<string>> handles by the id of the problem
      */
     public static function insiders(iterable $problems, int $contest): array
     {
-        $drafts = self::whereIn('problem_id', $problems)->with('everyReviewer:user_handle')->get(['id', 'problem_id', 'author_id']);
+        $drafts = self::whereIn('problem_id', $problems)->with(['everyReviewer' => fn ($reviewers) => $reviewers->select('user_handle')->wherePivotNotNull('seen_at')])->get(['id', 'problem_id', 'author_id']);
         $known = $drafts->mapWithKeys(fn (self $draft) => [$draft->problem_id => array_filter([$draft->author_id, ...$draft->everyReviewer->modelKeys()])])->all();
 
         // A trial of another contest matters only for a problem that was secret then

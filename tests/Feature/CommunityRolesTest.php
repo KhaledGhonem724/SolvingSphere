@@ -131,6 +131,10 @@ beforeEach(function () {
     $team->people()->attach('target', ['status' => 'active']);
     $entry = $event->entries()->create(['team_id' => $team->id, 'name' => 'T']);
     $ended->problems()->sync([$problem->id => ['position' => 0]]);
+    // Coaches decide only about solutions of those who play
+    foreach (['target', 'member'] as $player) {
+        $ended->entries()->create(['name' => $player])->setPlayers([$player]);
+    }
     [$sent, $copy] = array_map(fn ($handle) => tap(Submission::factory()->create(['owner_id' => $handle, 'problem_id' => $problem->id, 'status' => 'done', 'result' => 'succeeded']),
         fn ($one) => $one->forceFill(['group_event_id' => $ended->id, 'created_at' => now()->subHours(30)])->save()), ['target', 'member']);
     $question = $event->questions()->create(['user_id' => 'target', 'question' => 'Why?']);

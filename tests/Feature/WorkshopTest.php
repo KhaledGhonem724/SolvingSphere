@@ -9,6 +9,7 @@ use App\Models\ProblemDraft;
 use App\Models\Role;
 use App\Models\Submission;
 use App\Models\User;
+use App\Services\Arena\Judge;
 use App\Services\ContestBoard;
 use App\Services\Workshop\DraftCheck;
 use Illuminate\Support\Facades\Queue;
@@ -327,4 +328,59 @@ test('a line of the script can make many tests', function () {
         ->and(DraftCheck::expand('[1..2] x [7..8]'))->toBe(['1 x 7', '1 x 8', '2 x 7', '2 x 8'])
         ->and(count(DraftCheck::expand('[1..999999] [1..999999]')))->toBeLessThan(200)
         ->and(DraftCheck::clean("1 \r\n2\t\n\n"))->toBe("1\n2\n");
+});
+
+test('only reviewers who opened a problem know it, in whatever way they opened it', function () {
+    $draft = ($this->pass)(($this->make)());
+    $draft->reviewers()->attach(['player', 'reader']);
+    $event = ($this->contest)($draft->problem);
+    expect(ProblemDraft::insiders([$draft->problem_id], $event->id)[$draft->problem_id])->toBe(['author']);
+
+    ($this->as)('reader')->getJson("/workshop/{$draft->id}/tests/1")->assertOk();
+    ($this->as)('author')->delete("/workshop/{$draft->id}/reviewers/reader");
+    expect(ProblemDraft::insiders([$draft->problem_id], $event->id)[$draft->problem_id])->toBe(['author', 'reader']);
+});
+
+test('people are judged as before until a check of the new way passed', function () {
+    $draft = ($this->pass)(($this->make)(['compare' => 'numbers']));
+    $near = fn () => app(Judge::class)->matches($draft->problem()->first(), '1.0000000001', '1');
+    expect($near())->toBeTrue();
+
+    $checker = ['language' => 'javascript', 'code' => "console.log('OK')"];
+    ($this->as)('author')->put("/workshop/{$draft->id}", array_replace_recursive($this->fields, ['compare' => 'checker', 'programs' => ['checker' => $checker]]))->assertSessionHasNoErrors();
+    expect($draft->problem()->first()->details['compare'])->toBe('checker')->and($near())->toBeTrue();
+    $this->put("/workshop/{$draft->id}", array_replace_recursive($this->fields, ['compare' => 'lines']))->assertSessionHasNoErrors();
+    expect($near())->toBeTrue();
+
+    // The check itself uses the new way, and from its end on everybody
+    $this->post("/workshop/{$draft->id}/check")->assertSessionHasNoErrors();
+    expect($draft->fresh()->report['error'])->toBeNull()->and($draft->fresh()->state())->toBe('checked')->and($near())->toBeFalse();
+});
+
+test('staff opens a problem of the workshop when its contests are over, and not before', function () {
+    $draft = ($this->pass)(($this->make)());
+    $event = ($this->contest)($draft->problem);
+    $role = Role::create(['name' => 'Problems', 'description' => '']);
+    $role->authorities()->attach(Authority::firstOrCreate(['name' => 'manage_problems'], ['description' => '']));
+    $this->people['stranger']->update(['role_id' => $role->id]);
+    $open = fn () => ($this->as)('stranger')->get("/workshop/{$draft->id}");
+
+    $open()->assertNotFound();
+    $this->travelTo($event->starts_at->copy()->addMinutes(5));
+    $open()->assertNotFound();
+    $this->travelTo($event->ends_at->copy()->addMinute());
+    $this->get("/staff/problems/{$draft->problem->problem_handle}/edit")->assertRedirect("/workshop/{$draft->id}");
+    $open()->assertOk();
+    // It will be in another one
+    ($this->contest)($draft->problem);
+    $open()->assertNotFound();
+});
+
+test('a new tag says nothing about a secret problem', function () {
+    $draft = ($this->make)(['tags' => ['Centroid decomposition']]);
+    foreach (['/problems' => 'allTags.*.name', '/blogs' => 'allTags.*.name', '/blogs/create' => 'tags'] as $page => $names) {
+        expect(data_get(($this->as)('player')->get($page)->assertOk()->inertiaPage()['props'], $names))->not->toContain('Centroid decomposition');
+    }
+    $draft->problem->update(['is_secret' => false]);
+    expect(data_get($this->get('/problems')->inertiaPage()['props'], 'allTags.*.name'))->toContain('Centroid decomposition');
 });

@@ -213,13 +213,18 @@ class ContestController extends Controller implements HasMiddleware
         return back()->with('success', 'The team is in the contest.');
     }
 
-    /** @param  ?list<string>  $players  all but the reserve when nobody was chosen */
+    /** @return list<string> who plays for a team when nobody was chosen: all but the reserve */
+    protected function usual(Team $team): array
+    {
+        return $team->members()->get()->reject(fn (User $member) => $member->pivot->is_reserve)->modelKeys();
+    }
+
+    /** @param  ?list<string>  $players */
     protected function put(GroupEvent $event, Team $team, ?array $players): ContestTeam
     {
-        $members = $team->members()->get();
-        $players ??= $members->reject(fn (User $member) => $member->pivot->is_reserve)->modelKeys();
+        $players ??= $this->usual($team);
         $event->refuseTesters($players);
-        if ($players === [] || array_diff($players, $members->modelKeys()) !== []) {
+        if ($players === [] || array_diff($players, $team->members()->get()->modelKeys()) !== []) {
             throw ValidationException::withMessages(['players' => 'Only members of the team can play for it.']);
         }
 

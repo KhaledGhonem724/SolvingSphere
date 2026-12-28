@@ -34,6 +34,11 @@ class DraftController extends Controller implements HasMiddleware
         return [function (Request $request, Closure $next) {
             if ($draft = $request->route('draft')) {
                 abort_unless($draft->opensFor($request->user()), 404);
+                // From now on this person knows it, whatever part of it they read
+                $reviewer = $draft->reviewers->find($request->user()->user_handle)?->pivot;
+                if ($reviewer && $reviewer->seen_at === null) {
+                    $reviewer->update(['seen_at' => now()]);
+                }
                 $reads = $request->isMethod('GET') || $request->routeIs('workshop.review');
                 abort_unless($reads || $draft->author_id === $request->user()->user_handle, 403);
             }
@@ -85,7 +90,6 @@ class DraftController extends Controller implements HasMiddleware
         $user = $request->user();
         $problem = $draft->problem;
         $hash = $draft->reviewHash();
-        $draft->reviewers->find($user->user_handle)?->pivot->update(['seen_at' => now()]);
 
         return Inertia::render('workshop/Show', [
             'draft' => fn () => [
@@ -132,7 +136,9 @@ class DraftController extends Controller implements HasMiddleware
                 'title' => trim($data['title']), 'statement' => $data['statement'] ?? '', 'difficulty' => $data['difficulty'] ?? null,
                 'timelimit' => (float) $data['time_limit'].' Sec', 'memorylimit' => (int) $data['memory_limit'].' MB',
                 'details' => $data['compare'] === 'lines' ? [] : ['compare' => $data['compare']],
-                'judge' => ['explanation' => $data['explanation'] ?? ''] + ($problem->judge ?? []),
+                // Answers are compared as before until a check of the new way passes
+                'judge' => ['explanation' => $data['explanation'] ?? ''] + ($problem->judge ?? [])
+                    + ($draft->passed_hash === null ? [] : ['compare' => $problem->details['compare'] ?? 'lines']),
             ]);
             $problem->tags()->sync(array_unique(array_map(fn ($name) => Tag::named($name)->id, $data['tags'] ?? [])));
             $draft->fill($request->draft());
