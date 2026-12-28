@@ -54,7 +54,7 @@ Then `php artisan optimize`, and again after every change of `.env` or of the co
 | --- | --- | --- |
 | The site | nginx or Apache with PHP-FPM, with `public/` as its folder. **Not** `php artisan serve` | |
 | Queue workers | `php artisan queue:work --sleep=0.3 --tries=2`, twice or more (see [contests.md](contests.md)) | No solution is judged |
-| The clock | `php artisan schedule:run` every minute (cron or the Windows Task Scheduler) | No backup |
+| The clock | `php artisan schedule:run` every minute (cron or the Windows Task Scheduler) | No backup, and the final of a championship fills only when somebody opens a page of the contests |
 | The live server | `php artisan reverb:start`, only with `BROADCAST_CONNECTION=reverb` | Chats refresh every few seconds instead |
 
 After new code: `php artisan queue:restart`. The workers keep the old code until then.

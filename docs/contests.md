@@ -60,24 +60,44 @@ Before a contest a few people play it in secret, to find what is unclear, too ha
 
 ## How many workers
 
-Measured on 25 December 2026 on one Windows computer with 12 threads, which also ran the site. A solution takes about 2.2 seconds, nearly all of it to start the sandbox, so the number of tests changes little. A try on the samples costs the same as a solution.
+A solution takes 3 to 4 seconds of a whole processor thread, nearly all of it to start the sandbox (JavaScript under 1), so the number of tests changes little. A try on the samples costs the same as a solution. Measured on 28 December 2026 on a laptop with 12 threads (i7-10750H, Windows), half C++ and half Python, with nothing else running:
 
 | Workers | Solutions a minute |
 | --- | --- |
-| 1 | 24 |
-| 2 | 43 |
-| 4 | 67 |
-| 6 | 78 |
+| 1 | 18 |
+| 2 | 35 |
+| 4 | 49 |
+| 6 | 61 |
 
-With 150 people in 50 teams, 4 PHP processes and 2 workers (MySQL), all with an open page that asks for news:
+What decides is **the rush of the last minutes**, not the usual pace. Our guess for a real contest is two solutions a minute for each five teams there: 2 workers for up to 50 teams, 4 for up to 100. With more, results come late but none is lost, and the scoreboard is right when the queue is empty. More than one worker for each 3 threads makes the pages slower and judges little more.
 
-| | 32 solutions a minute | 150 solutions a minute |
+## The rehearsal
+
+On 27 and 28 December 2026 a championship was played from its first form to the winners, with scripts that act as browsers, on the same laptop. It ran the site, MySQL, the judges and all the players at once.
+
+- Two new problems went through the workshop, their check and two reviewers. A tester played the trial.
+- 50 teams of 10 communities played a qualifier of six minutes, and 24 of them the final. One finalist gave the place up, and the next team got it and was told.
+- The frozen scoreboard, the real one, the finalists and the replacement were counted again from the plain rows of the database by a separate script. Everything was the same. No solution got a wrong verdict.
+
+Contests of some minutes are much denser than real ones: 50 teams sent about 200 solutions in 6 minutes.
+
+| | 150 people, 50 teams | 300 people, 100 teams |
 | --- | --- | --- |
-| Failed requests | 0 | 0 |
-| Scoreboard, 95% of the requests | 0.4 s | 2.0 s |
-| Wait for a result, half of them | 4 s | over 25 s, and growing |
+| PHP processes, workers | 4, 2 | 6, 4, with `php artisan optimize` |
+| Failed requests | 0 of 7,900 | 0 of 8,100 |
+| First page at the start, when all come within 3 seconds: half, 95% | 1.4 s, 2.5 s | 2.2 s, 3.9 s |
+| Scoreboard: half, 95% | 0.1 s, 0.7 s | 0.1 s, 1.8 s |
+| Most solutions sent in a minute | 51 | 53 |
+| Wait for a result: at the usual pace, for the last ones | 3 s, 83 s | 5 s, 72 s |
 
-So 2 workers are enough for a usual contest of 50 teams, and 4 for its last minutes. More than one worker for each 3 threads makes the pages slower and judges little more.
+`php artisan optimize` makes the site answer half as many requests more (48 to 72 a second with 4 processes), so turn it on before a contest.
+
+### On the day
+
+1. `php artisan optimize`, and the queue workers after it.
+2. The clock runs (`php artisan schedule:run` every minute, see [launch.md](launch.md)). It also fills the final of a championship.
+3. Send one solution in each language, and see that it is judged within some seconds.
+4. After the end wait until the list of all solutions has none that waits, look at the similar solutions, and only then show the hidden results.
 
 ## Freeze and results
 

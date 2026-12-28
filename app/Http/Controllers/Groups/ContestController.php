@@ -307,6 +307,8 @@ class ContestController extends Controller implements HasMiddleware
      */
     private static function problems(GroupEvent $event, ?User $user): Collection
     {
+        // Open pages ask for this all the time, and the tests of a problem can be very big
+        $event->loadMissing(['problems' => fn ($problems) => $problems->select(['problems.id', 'problem_handle', 'title'])]);
         if ($event->state() !== 'upcoming') {
             return $event->problems->toBase()->map->only(['problem_handle', 'title']);
         }

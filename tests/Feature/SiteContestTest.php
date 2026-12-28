@@ -10,6 +10,7 @@ use App\Models\Role;
 use App\Models\Submission;
 use App\Models\User;
 use App\Services\ContestBoard;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 
 /*
@@ -331,4 +332,15 @@ test('a contest stays when the accounts of who made it and of its players go', f
 
     expect(($this->board)($event))->toBe([]);
     ($this->as)('y')->get($event->url())->assertOk()->assertInertia(fn ($page) => $page->where('count', 0)->has('entries', 0));
+});
+
+test('open pages that ask for news do not load the tests of the problems', function () {
+    $event = ($this->contest)();
+    $event->entries()->create(['name' => 'X', 'captain_id' => 'x'])->setPlayers(['x']);
+    ($this->at)(5);
+    $version = ($this->as)('x')->get("{$event->url()}/scoreboard")->inertiaPage()['version'];
+    DB::enableQueryLog();
+    $this->get("{$event->url()}/scoreboard", ['X-Inertia' => 'true', 'X-Inertia-Version' => $version, 'X-Inertia-Partial-Component' => 'contests/Scoreboard', 'X-Inertia-Partial-Data' => 'contest,rows'])
+        ->assertOk()->assertJsonPath('props.contest.problems.1.title', $this->problems[1]->title);
+    expect(collect(DB::getQueryLog())->pluck('query')->filter(fn ($query) => str_contains($query, '"problems".*')))->toBeEmpty();
 });

@@ -19,7 +19,8 @@ class Languages
     /** @return list<string> */
     public static function available(): array
     {
-        return array_keys(array_filter(self::ALL, fn ($sandbox) => $sandbox::isReady()));
+        // It looks at many files, and one page asks for it several times
+        return once(fn () => array_keys(array_filter(self::ALL, fn ($sandbox) => $sandbox::isReady())));
     }
 
     public static function sandbox(string $language): Sandbox
