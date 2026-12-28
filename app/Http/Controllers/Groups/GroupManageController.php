@@ -36,7 +36,7 @@ class GroupManageController extends Controller
                 ->orderBy('opens_at')->limit(5)->get()->map($row),
             'session' => $session ? $row($session) + ['students' => $session->training->students()->count(), 'canMark' => $session->canMarkAttendance()] : null,
             'coaches' => $group->members()->wherePivotIn('role', ['admin', 'coach'])->count(),
-            'events' => $group->events()->withCount('problems')->where('ends_at', '>', now())->orderBy('starts_at')->limit(5)->get()
+            'events' => $group->events()->withCount('allProblems as problems_count')->where('ends_at', '>', now())->orderBy('starts_at')->limit(5)->get()
                 ->map(fn (GroupEvent $event) => $event->only(['id', 'type', 'title', 'starts_at', 'ends_at', 'problems_count']) + ['state' => $event->state()]),
         ]);
     }

@@ -14,7 +14,7 @@ namespace System
     /// <summary>Stops a program that prints without end.</summary>
     internal sealed class Output : Stream
     {
-        private const int Most = 256 * 1024;
+        private const int Most = 5 * 1024 * 1024;
         private static int _size;
         private readonly FileStream _file = new("/output", FileMode.Append, FileAccess.Write, FileShare.ReadWrite, 0);
 

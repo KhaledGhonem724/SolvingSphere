@@ -104,16 +104,18 @@ class HomeController extends Controller
         })->all();
     }
 
-    /** Assignments and contests of the user's groups that have not ended, the nearest end first. */
+    /** Assignments and contests of the user's groups and contests of the whole site that have not ended, the nearest end first. */
     private function events(User $user): Collection
     {
         $solved = fn ($problems) => $problems->whereHas('submissions', fn ($tries) => $tries
             ->where('owner_id', $user->user_handle)->where('status', 'done')->where('result', 'succeeded'));
 
-        return GroupEvent::ofMember($user)->where('ends_at', '>', now())->with('group:id,name')
-            ->withCount(['problems', 'problems as solved_count' => $solved])->orderBy('ends_at')->limit(4)->get()
-            ->map(fn (GroupEvent $event) => $event->only(['id', 'type', 'title', 'starts_at', 'ends_at', 'problems_count', 'solved_count'])
-                + ['state' => $event->state(), 'group' => $event->group->name, 'url' => "/groups/{$event->group_id}/events/{$event->id}"]);
+        return GroupEvent::ruling($user)->where('ends_at', '>', now())->with('group:id,name')
+            ->withCount(['allProblems as problems_count', 'problems as solved_count' => $solved])->orderBy('ends_at')->limit(4)->get()
+            ->map(fn (GroupEvent $event) => $event->only(['id', 'type', 'title', 'round', 'starts_at', 'ends_at', 'problems_count'])
+                // The problems of a contest are a surprise, and this number would tell who solved one of them before
+                + ['solved_count' => $event->type === 'contest' ? null : $event->solved_count]
+                + ['state' => $event->state(), 'group' => $event->group?->name, 'url' => $event->url(), 'plays' => $event->isPlayer($user)]);
     }
 
     /** What members shared lately in the user's groups. */

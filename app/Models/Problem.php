@@ -22,7 +22,7 @@ class Problem extends Model
     protected $fillable = ['problem_handle', 'link','website', 
                             'title', 'timelimit', 'memorylimit', 
                             'statement', 'testcases', 'notes', 'difficulty',
-                            'type', 'details', 'judge'];
+                            'type', 'details', 'judge', 'is_secret'];
 
     /** Written on this site, not brought from another one. */
     public const OWN_SITE = 'SolvingSphere';
@@ -36,12 +36,38 @@ class Problem extends Model
     /** Answered with a few words, and checked at once without running anything. */
     public const QUIZ_TYPES = ['output', 'choice'];
 
+    /** The rule that keeps secret problems out of every list, search and page. */
+    public const VISIBLE = 'visible';
+
     protected $attributes = ['type' => 'code'];
 
     /** Holds the hidden tests and the answers, so it never goes to a page by itself. */
     protected $hidden = ['judge'];
 
-    protected $casts = ['details' => 'array', 'judge' => 'array'];
+    protected $casts = ['details' => 'array', 'judge' => 'array', 'is_secret' => 'boolean'];
+
+    /** A secret problem is nowhere on the site until a contest with it starts. What people answered once stays. */
+    protected static function booted(): void
+    {
+        static::addGlobalScope(self::VISIBLE, fn (Builder $query) => $query->where(fn ($either) => $either->where('problems.is_secret', false)
+            ->orWhereExists(fn ($contest) => $contest->selectRaw('1')->from('group_event_problem')
+                ->join('group_events', 'group_events.id', '=', 'group_event_problem.group_event_id')
+                ->whereColumn('group_event_problem.problem_id', 'problems.id')
+                ->where('group_events.type', 'contest')->where('group_events.starts_at', '<=', now()))
+            ->orWhereExists(fn ($tries) => $tries->selectRaw('1')->from('submissions')->whereColumn('submissions.problem_id', 'problems.id'))));
+    }
+
+    /** Set when it was made in the workshop. */
+    public function draft(): HasOne
+    {
+        return $this->hasOne(ProblemDraft::class);
+    }
+
+    /** The hidden tests of a problem from the workshop. The others keep them in "judge". */
+    public function tests(): HasMany
+    {
+        return $this->hasMany(ProblemTest::class)->where('is_new', false)->orderBy('position');
+    }
 
     public function tags(): BelongsToMany { 
         return $this->belongsToMany(Tag::class, 'problem_tag', 'problem_id', 'tag_id'); 
@@ -89,7 +115,14 @@ class Problem extends Model
     /** @return list<array{input: string, output: string}> */
     public function hiddenTests(): array
     {
-        return $this->judge['tests'] ?? [];
+        return isset($this->judge['stored'])
+            ? $this->tests()->toBase()->get(['input', 'output'])->map(fn ($test) => (array) $test)->all()
+            : $this->judge['tests'] ?? [];
+    }
+
+    public function countHiddenTests(): int
+    {
+        return $this->judge['stored'] ?? count($this->judge['tests'] ?? []);
     }
 
     /**

@@ -1,3 +1,4 @@
+import { type ChampionshipNotice, ChampionshipNotices } from '@/components/championship';
 import { type Community, CommunityLogo, JoinButton, type MemberStatus, type Role, ROLES } from '@/components/community';
 import { SelectField } from '@/components/field';
 import { GroupEvents, type GroupEventSummary, GroupRanking, type RankingRow } from '@/components/group-events';
@@ -44,6 +45,7 @@ interface ShowProps {
     /** The levels I take now */
     mine: MyTraining[];
     events: GroupEventSummary[];
+    championships: ChampionshipNotice[];
     /** Only when its tab is open */
     teams: TeamsData | null;
     ranking: RankingRow[];
@@ -64,8 +66,25 @@ const TABS = {
 const typeLabels = { sheets: 'Sheet', topics: 'Topic', blogs: 'Blog' };
 
 export default function GroupShow(props: ShowProps) {
-    const { group, me, needsNumber, canSee, tab, posts, trainings, mine, events, teams, ranking, period, members, requests, items, shareable } =
-        props;
+    const {
+        group,
+        me,
+        needsNumber,
+        canSee,
+        tab,
+        posts,
+        trainings,
+        mine,
+        events,
+        championships,
+        teams,
+        ranking,
+        period,
+        members,
+        requests,
+        items,
+        shareable,
+    } = props;
     const url = `/groups/${group.id}`;
     const myHandle = usePage().props.auth.user.user_handle;
     const [chosen, setChosen] = useState('');
@@ -209,6 +228,7 @@ export default function GroupShow(props: ShowProps) {
                                 canDelete={me.isCoach || me.isStaff}
                             />
                         )}
+                        <ChampionshipNotices rows={championships} />
                         {tab === 'events' && <GroupEvents url={url} events={events} isCoach={me.isCoach} />}
                         {tab === 'teams' && teams && <Teams url={url} data={teams} color={group.color} isCoach={me.isCoach} />}
                         {tab === 'ranking' && <GroupRanking url={url} rows={ranking} period={period} />}

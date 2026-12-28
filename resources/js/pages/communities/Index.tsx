@@ -9,13 +9,14 @@ import {
     ROLES,
     TYPES,
 } from '@/components/community';
+import { type CommunityContest, CommunityContests } from '@/components/community-contests';
 import { Pagination } from '@/components/pagination';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import PublicLayout from '@/layouts/public-layout';
-import { formatDateTime, formatLength, t } from '@/lib/i18n';
+import { formatDateTime, t } from '@/lib/i18n';
 import { type Paginated } from '@/types';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { type FormEvent, useState } from 'react';
@@ -30,7 +31,7 @@ interface IndexProps {
     mine: Row[];
     groups: Paginated<Row & { members_count: number }>;
     filters: { search: string; type: CommunityType | 'all'; open: boolean };
-    contests: Array<CommunityEvent & { community: Pick<Community, 'name' | 'slug' | 'membership'> }>;
+    contests: CommunityContest[];
 }
 
 const FILTERS = { all: 'All', university: 'Universities', club: 'Clubs', study_group: 'Study groups' };
@@ -149,45 +150,7 @@ export default function CommunitiesIndex({ mine, groups, filters, contests }: In
                     <Pagination page={groups} />
                 </section>
 
-                {contests.length > 0 && (
-                    <section className="grid grid-cols-1 gap-3">
-                        <h2 className="font-semibold">{t('Contests of the communities')}</h2>
-                        <div className="relative overflow-x-auto rounded-lg border">
-                            <table className="w-full text-sm">
-                                <thead className="bg-muted">
-                                    <tr>
-                                        {['Contest', 'Community name', 'Starts', 'Length', 'Who can enter'].map((head) => (
-                                            <th key={head} scope="col" className="p-3 text-start font-medium whitespace-nowrap">
-                                                {t(head)}
-                                            </th>
-                                        ))}
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {contests.map((contest) => (
-                                        <tr key={contest.id} className="border-t">
-                                            <td className="p-3 font-medium">
-                                                <bdi>{contest.title}</bdi>
-                                            </td>
-                                            <td className="p-3">
-                                                <Link href={`/c/${contest.community.slug}`} className="underline underline-offset-4">
-                                                    <bdi>{contest.community.name}</bdi>
-                                                </Link>
-                                            </td>
-                                            <td className="p-3 whitespace-nowrap">
-                                                {contest.state === 'running' ? t('Running') : formatDateTime(contest.starts_at)}
-                                            </td>
-                                            <td className="p-3 whitespace-nowrap">{formatLength(contest.starts_at, contest.ends_at)}</td>
-                                            <td className="p-3">
-                                                {contest.community.membership === 'open' ? t('Everyone, after joining') : t('Members only')}
-                                            </td>
-                                        </tr>
-                                    ))}
-                                </tbody>
-                            </table>
-                        </div>
-                    </section>
-                )}
+                <CommunityContests contests={contests} />
             </div>
         </PublicLayout>
     );

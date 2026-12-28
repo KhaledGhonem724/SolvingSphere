@@ -1,13 +1,14 @@
+import { ROUND } from '@/components/championship';
 import { Balloon, letterOf } from '@/components/community';
-import { clock, type Contest, useContestUpdates, useServerTime } from '@/components/contest';
+import { clock, colorOf, type Contest, useContestUpdates, useServerTime } from '@/components/contest';
 import { FlashMessage } from '@/components/flash-message';
 import { Badge } from '@/components/ui/badge';
-import AppLayout from '@/layouts/app-layout';
+import PublicLayout from '@/layouts/public-layout';
 import { t } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import { Head, Link, usePage } from '@inertiajs/react';
 import { Check, Snowflake, Trophy } from 'lucide-react';
-import { type ReactNode } from 'react';
+import { type ReactNode, useEffect, useRef } from 'react';
 
 interface ContestLayoutProps {
     contest: Contest;
@@ -28,9 +29,20 @@ export const markRead = (contest: Contest) => contest.answered_at && localStorag
 export default function ContestLayout({ contest, title, updates = [], every = 20, problem, children }: ContestLayoutProps) {
     useContestUpdates(contest, updates, every);
     const time = useServerTime(contest.now);
-    const path = usePage().url.split('?')[0];
+    // On a phone the open tab can be outside the row
+    const nav = useRef<HTMLElement>(null);
+    useEffect(() => nav.current?.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center' }), []);
+    const { url: address, props } = usePage();
+    const path = address.split('?')[0];
     const { state, me, url, community } = contest;
     const focused = problem !== undefined;
+    const color = colorOf(contest);
+    const { round, championship_id } = contest;
+    const home = round
+        ? { title: contest.title, href: `/championships/${championship_id}` }
+        : community
+          ? { title: community.name, href: `/groups/${community.id}?tab=events` }
+          : { title: t('Contests'), href: '/contests' };
 
     const left = new Date(state === 'upcoming' ? contest.starts_at : contest.ends_at).getTime() - time;
     const freeze = contest.freezes_at && state === 'running' && !contest.frozen ? new Date(contest.freezes_at).getTime() - time : null;
@@ -40,32 +52,37 @@ export default function ContestLayout({ contest, title, updates = [], every = 20
         contest.answered_at > (localStorage.getItem(seenKey(contest)) ?? '') &&
         !path.endsWith('/questions');
 
-    const tabs = [
+    const tabs: Array<{ title: string; href: string; active?: boolean; count?: number; news?: boolean }> = [
         { title: 'Problems', href: url, active: path === url || focused },
         { title: 'Scoreboard', href: `${url}/scoreboard` },
         { title: contest.isCoach ? 'All solutions' : contest.for_teams ? 'Solutions of my team' : 'My solutions', href: `${url}/submissions` },
         { title: 'Questions', href: `${url}/questions`, count: contest.waiting, news: unread },
+        ...(state === 'ended' || contest.isCoach ? [{ title: 'Explanations and practice', href: `${url}/explanations` }] : []),
+        ...(state !== 'upcoming' && contest.isCoach
+            ? [{ title: 'Similar solutions', href: `${url}/similar`, active: path.startsWith(`${url}/similar`) }]
+            : []),
     ];
 
     const page = (
         <div className="grid grid-cols-1 content-start">
             <Head title={`${title}: ${contest.title}`} />
-            <header className="grid gap-x-8 gap-y-3 border-b px-4 pt-4">
+            <header className={cn('grid gap-x-8 gap-y-3 border-b px-4 pt-4', !props.auth.user && 'pb-4')}>
                 <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3">
                     <div className="grid min-w-0 gap-1">
                         {focused && (
-                            <Link href={`/groups/${community.id}?tab=events`} className="text-muted-foreground text-sm hover:underline">
-                                <bdi>{community.name}</bdi>
+                            <Link href={home.href} className="text-muted-foreground text-sm hover:underline">
+                                <bdi>{home.title}</bdi>
                             </Link>
                         )}
                         <h1 className="flex flex-wrap items-center gap-3 text-xl font-bold break-words sm:text-2xl">
                             <bdi>{contest.title}</bdi>
+                            {round && <Badge variant="secondary">{t(ROUND[round])}</Badge>}
                             <StateBadge state={state} />
                         </h1>
                     </div>
                     {state !== 'ended' && (
                         <p className="flex items-baseline gap-2">
-                            <span role="timer" dir="ltr" className="text-2xl font-bold tabular-nums">
+                            <span role="timer" dir="auto" className="text-2xl font-bold tabular-nums">
                                 {clock(left)}
                             </span>
                             <span className="text-muted-foreground text-sm">{state === 'upcoming' ? t('until it starts') : t('time left')}</span>
@@ -73,7 +90,7 @@ export default function ContestLayout({ contest, title, updates = [], every = 20
                     )}
                     {me && (
                         <p className="flex items-center gap-2 rounded-md border px-3 py-2 text-sm font-medium">
-                            <Trophy className="size-4" style={{ color: community.color }} aria-hidden />
+                            <Trophy className="size-4" style={{ color }} aria-hidden />
                             <span>
                                 <bdi>{me.name}</bdi>
                                 {me.rank && <> · {t('Place {n}', { n: me.rank })}</>}
@@ -94,7 +111,8 @@ export default function ContestLayout({ contest, title, updates = [], every = 20
                                 })}
                     </p>
                 )}
-                <nav aria-label={t('Pages of the contest')} className="-mx-1 flex gap-1 overflow-x-auto px-1">
+                {/* Visitors see the first page only, which has a way in */}
+                <nav ref={nav} aria-label={t('Pages of the contest')} hidden={!props.auth.user} className="-mx-1 flex gap-1 overflow-x-auto px-1">
                     {tabs.map((tab) => {
                         const active = tab.active ?? path === tab.href;
                         return (
@@ -102,7 +120,7 @@ export default function ContestLayout({ contest, title, updates = [], every = 20
                                 key={tab.href}
                                 href={tab.href}
                                 aria-current={active ? 'page' : undefined}
-                                style={active ? { borderColor: community.color } : undefined}
+                                style={active ? { borderColor: color } : undefined}
                                 className={cn(
                                     'flex items-center gap-2 border-b-2 px-3 py-2 text-sm whitespace-nowrap',
                                     active ? 'font-semibold' : 'text-muted-foreground hover:text-foreground border-transparent',
@@ -127,15 +145,15 @@ export default function ContestLayout({ contest, title, updates = [], every = 20
             {page}
         </main>
     ) : (
-        <AppLayout
+        <PublicLayout
             breadcrumbs={[
-                { title: t('Communities'), href: '/communities' },
-                { title: community.name, href: `/groups/${community.id}?tab=events` },
-                { title: contest.title, href: url },
+                ...(community ? [{ title: t('Communities'), href: '/communities' }] : round ? [{ title: t('Contests'), href: '/contests' }] : []),
+                home,
+                { title: round ? t(ROUND[round]) : contest.title, href: url },
             ]}
         >
             {page}
-        </AppLayout>
+        </PublicLayout>
     );
 }
 
@@ -163,7 +181,7 @@ function Strip({ contest, problem }: { contest: Contest; problem: number }) {
                         href={`${contest.url}/problems/${problem_handle}`}
                         aria-current={index === problem ? 'page' : undefined}
                         aria-label={[`${letterOf(index)}: ${title}`, words].filter(Boolean).join(' · ')}
-                        title={title}
+                        title={title ?? undefined}
                         className={cn('relative rounded-full', index === problem && 'ring-foreground ring-offset-background ring-2 ring-offset-2')}
                     >
                         <Balloon index={index} full={state === 'solved'} className="size-10 text-base" />

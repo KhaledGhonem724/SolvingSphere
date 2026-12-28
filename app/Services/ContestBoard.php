@@ -2,7 +2,9 @@
 
 namespace App\Services;
 
+use App\Models\ContestTeam;
 use App\Models\GroupEvent;
+use App\Models\ProblemDraft;
 use App\Models\Submission;
 use App\Models\Training;
 use App\Models\User;
@@ -110,15 +112,19 @@ class ContestBoard
         }
         $columns = $event->problems()->pluck('problems.id')->flip();
 
-        $tries = Submission::whereIn('owner_id', array_map('strval', array_keys($sideOf)))->whereIn('problem_id', $columns->keys())
-            ->whereBetween('created_at', [$event->starts_at, $event->ends_at])
+        $tries = $event->solutions()->whereIn('owner_id', array_map('strval', array_keys($sideOf)))->whereNull('voided_at')
             ->where('status', 'done')->where('oj_response', '!=', Submission::NOT_COMPILED)
             ->orderBy('created_at')->orderBy('id')->toBase()->get(['owner_id', 'problem_id', 'result', 'created_at']);
 
         $empty = ['state' => 'none', 'wrong' => 0, 'minutes' => null, 'hidden' => 0, 'first' => false];
         $rows = array_map(fn ($side) => $side + ['cells' => array_fill(0, count($columns), $empty)], $sides);
         $taken = [];
+        // Who prepared or tried a problem before gets nothing for it, nor does their team
+        $insiders = array_map(fn ($handles) => array_intersect_key($sideOf, array_flip($handles)), ProblemDraft::insiders($columns->keys(), $event->id));
         foreach ($tries as $try) {
+            if (in_array($sideOf[$try->owner_id], $insiders[$try->problem_id] ?? [], true)) {
+                continue;
+            }
             $column = $columns[$try->problem_id];
             $cell = &$rows[$sideOf[$try->owner_id]]['cells'][$column];
             $sent = Carbon::parse($try->created_at);
@@ -146,18 +152,25 @@ class ContestBoard
         return GroupScores::rank(collect($rows), fn ($row) => [$row['solved'], $row['penalty']])->all();
     }
 
-    /** @return list<array{key: string, name: string, handles: list<string>, people: list<string>, team_id: ?int, level: ?int}> */
-    private function sides(GroupEvent $event): array
+    /**
+     * Also those who sent nothing.
+     *
+     * @return list<array{key: string, name: string, handles: list<string>, people: list<string>, team_id: ?int, community: ?string, community_id: ?int, level: ?int}>
+     */
+    public function sides(GroupEvent $event): array
     {
-        $sides = $event->for_teams
-            ? $event->entries()->with('players:user_handle,name')->get()->map(fn ($entry) => [
+        $sides = $event->hasEntries()
+            ? $event->entries()->with(['players:user_handle,name', 'group'])->get()->map(fn (ContestTeam $entry) => [
                 'key' => "team-{$entry->id}", 'name' => $entry->name, 'handles' => $entry->players->modelKeys(),
-                'people' => $entry->players->pluck('name')->all(), 'team_id' => $entry->team_id,
+                'people' => $event->for_teams ? $entry->players->pluck('name')->all() : [], 'team_id' => $entry->team_id,
+                // Inside a community everybody knows it
+                'community' => $name = $event->isSiteWide() ? $entry->communityName() : null, 'community_id' => $name === null ? null : $entry->group_id,
             ])
             : $event->group->members()->get(['users.user_handle', 'users.name'])->map(fn (User $member) => [
-                'key' => $member->user_handle, 'name' => $member->name, 'handles' => [$member->user_handle], 'people' => [], 'team_id' => null,
+                'key' => $member->user_handle, 'name' => $member->name, 'handles' => [$member->user_handle], 'people' => [], 'team_id' => null, 'community' => null, 'community_id' => null,
             ]);
-        $levels = Training::levels($event->group_id);
+        // The levels of the trainings are those of one community
+        $levels = $event->isSiteWide() ? [] : Training::levels($event->group_id);
 
         return $sides->map(fn ($side) => $side + ['level' => collect($side['handles'])->map(fn ($handle) => $levels[$handle] ?? null)->max()])->values()->all();
     }

@@ -12,6 +12,7 @@ import {
     MessagesSquare,
     Route,
     Swords,
+    Trophy,
     User,
     Users,
 } from 'lucide-react';
@@ -24,6 +25,7 @@ export const navGroups: NavGroup[] = [
         items: [
             { title: 'Problems', href: '/problems', icon: Code },
             { title: 'Other sites', href: '/sources', icon: Globe },
+            { title: 'Contests', href: '/contests', icon: Trophy },
             { title: 'Prompt Arena', href: '/arena', icon: Swords },
             { title: 'Submissions', href: '/submissions', icon: ListChecks },
         ],

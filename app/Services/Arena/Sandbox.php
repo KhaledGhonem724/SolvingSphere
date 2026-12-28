@@ -73,11 +73,13 @@ abstract class Sandbox
      * @param  list<string>  $inputs
      * @param  float  $seconds  For each input
      * @param  int  $megabytes  For the program with its language, at any moment
+     * @param  ?callable(int, array): bool  $see  Gets each result when it is there, by reference, so it can drop an output that
+     *                                            nobody needs any more. When it returns false, the inputs that are left do not run.
      * @return list<array{output: string, error: ?string, ms: ?int, mb: ?int}> One result per input, in order.
      *
      * @throws CompileError
      */
-    public function run(string $code, array $inputs, float $seconds = 10, int $megabytes = 256): array
+    public function run(string $code, array $inputs, float $seconds = 10, int $megabytes = 256, ?callable $see = null): array
     {
         $prepared = $this->prepare($code);
         $process = new Process([
@@ -93,21 +95,11 @@ abstract class Sandbox
         $process->setTimeout(config('services.arena_sandbox.timeout'));
         $process->setIdleTimeout($this->startTime());
 
-        $timedOut = $started = false;
-        try {
-            $process->run(function ($type, $data) use ($process, $seconds, &$started) {
-                // The first line says that the language has started. From here on, silence is a program that takes too long.
-                if ($type === Process::OUT && ! $started) {
-                    $started = true;
-                    $process->setIdleTimeout($seconds + 1);
-                }
-            });
-        } catch (ProcessTimedOutException) {
-            $timedOut = true;
-        }
-
+        $timedOut = $started = $enough = false;
         $results = [];
-        foreach (explode("\n", $process->getOutput()) as $line) {
+        $complaint = '';
+        $rest = [];
+        $read = function (string $line) use ($seconds, $see, &$results, &$enough) {
             $row = json_decode($line, true);
             if (isset($row['compile_error'])) {
                 throw new CompileError($row['compile_error']);
@@ -120,17 +112,52 @@ abstract class Sandbox
                 if ($row['ms'] > $seconds * 1000) {
                     $error = self::OUT_OF_TIME;
                 }
-                $results[$row['index']] = ['output' => $row['output'], 'error' => $error, 'ms' => $row['ms'], 'mb' => $row['mb'] ?? null];
+                $result = ['output' => $row['output'], 'error' => $error, 'ms' => $row['ms'], 'mb' => $row['mb'] ?? null];
+                $enough = $see !== null && ! $see($row['index'], $result);
+                $results[$row['index']] = $result;
             }
+        };
+
+        // The outputs can be big, so each line is read when it comes
+        try {
+            $process->start(function ($type, $data) use ($process, $seconds, $read, &$started, &$enough, &$complaint, &$rest) {
+                if ($type !== Process::OUT) {
+                    $complaint = substr($complaint.$data, -20000);
+
+                    return;
+                }
+                // The first line says that the language has started. From here on, silence is a program that takes too long.
+                if (! $started) {
+                    $started = true;
+                    $process->setIdleTimeout($seconds + 1);
+                }
+                while (! $enough && ($end = strpos($data, "\n")) !== false) {
+                    $read(implode('', $rest).substr($data, 0, $end));
+                    $rest = [];
+                    $data = substr($data, $end + 1);
+                }
+                $rest[] = $data;
+            });
+            while ($process->isRunning()) {
+                $process->checkTimeout();
+                if ($enough) {
+                    break;
+                }
+                usleep(1000);
+            }
+        } catch (ProcessTimedOutException) {
+            $timedOut = ! $enough;
+        } finally {
+            $process->stop(0);
         }
 
         if ($timedOut && ! $started && $this->startTime() !== null) {
             throw new CompileError('Compiling this code takes too long.');
         }
         // Node stops at once when the memory of its own is full
-        $full = str_contains($process->getErrorOutput(), 'heap out of memory');
+        $full = str_contains($complaint, 'heap out of memory');
         if (! $timedOut && ! $full && $results === [] && $inputs !== []) {
-            throw new \RuntimeException('Sandbox failed to start: '.mb_substr($process->getErrorOutput(), 0, 500));
+            throw new \RuntimeException('Sandbox failed to start: '.mb_substr($complaint, 0, 500));
         }
 
         // The tests after the one that hung or crashed never ran
@@ -138,7 +165,7 @@ abstract class Sandbox
         $stopped = count($results);
 
         return array_map(fn ($index) => $results[$index] ?? $missing(match (true) {
-            $index > $stopped => self::NOT_RUN,
+            $enough || $index > $stopped => self::NOT_RUN,
             $timedOut => self::OUT_OF_TIME,
             $full => self::OUT_OF_MEMORY,
             default => 'The program crashed',

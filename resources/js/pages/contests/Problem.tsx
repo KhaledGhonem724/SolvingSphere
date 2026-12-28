@@ -3,8 +3,10 @@ import { Block } from '@/components/arena/attempt-card';
 import CodeEditor from '@/components/code-editor';
 import { letterOf } from '@/components/community';
 import { type Contest } from '@/components/contest';
+import { NotPlaying } from '@/components/contest-page';
 import { Markdown } from '@/components/markdown';
 import { type JudgedSubmission, OutcomeBadge, SubmissionResult, useJudgeUpdates } from '@/components/submission-result';
+import { Badge } from '@/components/ui/badge';
 import ContestLayout from '@/layouts/contest-layout';
 import { t } from '@/lib/i18n';
 import { isQuiz } from '@/lib/problems';
@@ -36,9 +38,11 @@ interface ProblemProps {
     last: (JudgedSubmission & { code: string; language: string }) | null;
     /** Of my side */
     tries: Try[];
+    /** I or somebody of my team prepared this problem, or tried it before the contest */
+    insider: boolean;
 }
 
-export default function ContestProblem({ contest, problem, last, tries }: ProblemProps) {
+export default function ContestProblem({ contest, problem, last, tries, insider }: ProblemProps) {
     const { user } = usePage().props.auth;
     const place = contest.problems.findIndex((one) => one.problem_handle === problem.problem_handle);
     const letter = letterOf(place);
@@ -86,6 +90,12 @@ export default function ContestProblem({ contest, problem, last, tries }: Proble
                     aria-label={t('Your solution')}
                     className="grid min-w-0 grid-cols-1 content-start gap-6 border-t p-4 lg:border-s lg:border-t-0 lg:p-8"
                 >
+                    <NotPlaying contest={contest} />
+                    {insider && (
+                        <p className="rounded-lg border p-3 text-sm">
+                            {t('You or somebody of your team knew this problem before the contest, so it does not count for you on the scoreboard.')}
+                        </p>
+                    )}
                     <AnswerForm
                         key={problem.problem_handle}
                         url={`${url}/submissions/create`}
@@ -122,6 +132,7 @@ export default function ContestProblem({ contest, problem, last, tries }: Proble
                                             <span className="text-muted-foreground w-14 tabular-nums">{t('{n} min', { n: row.minutes })}</span>
                                             <OutcomeBadge submission={row} />
                                             <span className="min-w-0 flex-1">{row.status === 'done' && t(row.oj_response ?? '')}</span>
+                                            {row.voided && <Badge variant="outline">{t('Does not count')}</Badge>}
                                             <bdi className="text-muted-foreground">{row.by}</bdi>
                                         </Link>
                                     </li>

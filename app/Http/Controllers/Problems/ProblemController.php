@@ -14,8 +14,10 @@ use App\Support\HtmlSanitizer;
 use App\Support\Like;
 use App\Support\Markdown;
 
+use App\Models\GroupEvent;
 use App\Models\LinkedAccount;
 use App\Models\Problem;
+use App\Models\ProblemDraft;
 use App\Models\ProblemReview;
 use App\Models\Tag;
 use App\Models\Submission;
@@ -62,7 +64,7 @@ class ProblemController extends Controller
             $problems->where('type', $request->type);
         }
 
-        $allTags = Tag::orderBy('name')->get();
+        $allTags = Tag::inUse()->orderBy('name')->get();
         $user = Auth::user();
 
         // Filter by the user's status in SQL, so pagination counts stay correct
@@ -80,6 +82,7 @@ class ProblemController extends Controller
         return Inertia::render('problems/Index', [
             'problems' => $problems,
             'allTags' => $allTags,
+            'mayWrite' => $user !== null && ProblemDraft::mayWrite($user),
             'websites' => Problem::distinct()->orderBy('website')->pluck('website'),
             'filters' => [
                 'title' => $request->string('title'),
@@ -106,6 +109,7 @@ class ProblemController extends Controller
             'tag' => 'nullable|integer',
             'todo' => 'nullable|boolean',
             'judged' => 'nullable|boolean',
+            'here' => 'nullable|boolean',
             'handles' => 'nullable|array|max:100',
             'handles.*' => 'string|max:255',
         ]);
@@ -118,6 +122,7 @@ class ProblemController extends Controller
             ->when($data['tag'] ?? null, fn ($query, $tag) => $query->whereHas('tags', fn ($tags) => $tags->where('tags.id', $tag)))
             ->when($data['todo'] ?? false, fn ($query) => $query->inState($user, 'todo'))
             ->when($data['judged'] ?? false, fn ($query) => $query->withResult())
+            ->when($data['here'] ?? false, fn ($query) => $query->judgeable())
             ->orderBy('title')->orderBy('id')->simplePaginate(isset($data['handles']) ? 100 : 12);
         $states = Problem::statesFor($user, $problems->getCollection());
 
@@ -234,7 +239,7 @@ class ProblemController extends Controller
         return Inertia::render('problems/Show', [
             'problem' => $problem,
             'samples' => $problem->sampleTests(),
-            'hiddenTests' => count($problem->hiddenTests()),
+            'hiddenTests' => $problem->countHiddenTests(),
             'judgeable' => $problem->canBeJudged(),
             'languages' => $problem->languages(),
             'fromBrowser' => self::needsBrowser($problem),
@@ -256,8 +261,8 @@ class ProblemController extends Controller
                 'submitUrl' => $external->submitUrl(),
                 'account' => $account?->only(['handle', 'status']),
             ] : null,
-            // It would give the answer away
-            'explanation' => $solved && ($problem->judge['explanation'] ?? '') !== '' ? Markdown::html($problem->judge['explanation']) : null,
+            // It would give the answer away, also to others while it is in a contest
+            'explanation' => $solved && GroupEvent::runningWith($problem->id)->doesntExist() && ($problem->judge['explanation'] ?? '') !== '' ? Markdown::html($problem->judge['explanation']) : null,
             'userSubmission' => $last ? $last->only([
                 'id', 'status', 'result', 'oj_response', 'judge_results', 'language', 'code', 'hint_status',
             ]) + ['hint' => $last->ai_response, 'standing' => $last->standing()] : null,

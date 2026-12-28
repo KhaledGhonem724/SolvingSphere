@@ -1,3 +1,4 @@
+import { ROUND } from '@/components/championship';
 import { letterOf } from '@/components/community';
 import { type Cell, clock, type Contest, type Row, ScoreTable, useContestUpdates, useServerTime } from '@/components/contest';
 import { Button } from '@/components/ui/button';
@@ -90,7 +91,9 @@ export default function Screen({ contest, rows, steps }: ScreenProps) {
         window.addEventListener('resize', measure);
         return () => window.removeEventListener('resize', measure);
     }, []);
-    const fits = Math.max(3, Math.floor((height - AROUND) / ROW));
+    // The community of a team takes a second line
+    const tall = rows.some((row) => row.community) ? 24 : 0;
+    const fits = Math.max(3, Math.floor((height - AROUND) / (ROW + tall)));
     const pages = Math.max(1, Math.ceil(board.length / fits));
     const turn = Math.floor(time / 1000 / SECONDS_ON_A_PAGE) % pages;
     const at = next ? board.findIndex((row) => row.key === next.key) : 0;
@@ -104,20 +107,21 @@ export default function Screen({ contest, rows, steps }: ScreenProps) {
             <Head title={`${t('Projector view')}: ${contest.title}`} />
             <header className="flex flex-wrap items-center justify-between gap-x-10 gap-y-3">
                 <div className="flex items-center gap-5">
-                    {community.logo && <img src={community.logo} alt="" className="size-16 rounded-lg bg-white object-contain p-1" />}
+                    {community?.logo && <img src={community.logo} alt="" className="size-16 rounded-lg bg-white object-contain p-1" />}
                     <div>
                         <p className="text-muted-foreground text-xl">
-                            <bdi>{community.name}</bdi>
+                            {community ? <bdi>{community.name}</bdi> : <span dir="ltr">SolvingSphere</span>}
                         </p>
                         <h1 className="flex flex-wrap items-center gap-4 text-4xl font-bold">
                             <bdi>{contest.title}</bdi>
+                            {contest.round && <span className="text-muted-foreground text-2xl">{t(ROUND[contest.round])}</span>}
                             <StateBadge state={state} />
                         </h1>
                     </div>
                 </div>
                 {state !== 'ended' && (
                     <p className="text-end">
-                        <span role="timer" dir="ltr" className="block text-6xl font-bold tabular-nums">
+                        <span role="timer" dir="auto" className="block text-6xl font-bold tabular-nums">
                             {clock(left)}
                         </span>
                         <span className="text-muted-foreground text-xl">{state === 'upcoming' ? t('until it starts') : t('time left')}</span>

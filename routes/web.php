@@ -44,11 +44,13 @@ require __DIR__.'/admins.php';
 require __DIR__.'/arena.php';
 require __DIR__.'/blogs.php';
 require __DIR__.'/chat.php';
+require __DIR__.'/contests.php';
 require __DIR__.'/containers.php';
 require __DIR__.'/groups.php';
 require __DIR__.'/notifications.php';
 require __DIR__.'/problems.php';
 require __DIR__.'/kids.php';
 require __DIR__.'/submissions.php';
+require __DIR__.'/workshop.php';
 require __DIR__.'/home.php';
 

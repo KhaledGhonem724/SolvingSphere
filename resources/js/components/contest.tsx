@@ -1,3 +1,4 @@
+import { type Round } from '@/components/championship';
 import { Balloon, BALLOONS, type Community, letterOf } from '@/components/community';
 import { t } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
@@ -22,6 +23,9 @@ export interface Row {
     name: string;
     /** The players of a team */
     people: string[];
+    /** Whose team it is, in a contest of the whole site */
+    community: string | null;
+    community_id: number | null;
     solved: number;
     penalty: number;
     cells: Cell[];
@@ -37,15 +41,20 @@ export interface Contest {
     starts_at: string;
     ends_at: string;
     for_teams: boolean;
+    /** When it is one of the two contests of a championship */
+    championship_id: number | null;
+    round: Round | null;
     state: 'upcoming' | 'running' | 'ended';
     now: string;
     freezes_at: string | null;
     frozen: boolean;
-    community: Community;
+    /** Null when it is for the whole site */
+    community: Community | null;
     isCoach: boolean;
     plays: boolean;
     /** Empty until the contest starts */
-    problems: Array<{ problem_handle: string; title: string }>;
+    /** Before the start a secret one has a title only for those who prepare it, and "workshop" is where it is */
+    problems: Array<{ problem_handle: string; title: string | null; workshop?: number | null }>;
     /** My side, with my own results. The place is the public one. */
     me: { key: string; name: string; rank: number | null; solved: number; cells: Cell[] } | null;
     /** Questions without an answer, for coaches */
@@ -53,6 +62,9 @@ export interface Contest {
     /** When the last answer that I may read came */
     answered_at: string | null;
 }
+
+/** The color of the community, or that of the site. */
+export const colorOf = ({ community }: Contest) => community?.color ?? 'var(--primary)';
 
 /** The time of the server, second by second. The clock of this computer may be wrong. */
 export function useServerTime(now: string): number {
@@ -76,7 +88,8 @@ export function clock(milliseconds: number): string {
     const days = Math.floor(seconds / 86400);
     const time = [Math.floor(seconds / 3600) % 24, Math.floor(seconds / 60) % 60, seconds % 60].map(two).join(':');
 
-    return days > 0 ? t('{n} d {time}', { n: days, time }) : time;
+    // The marks keep the time apart from an Arabic word before it
+    return days > 0 ? t('{n} d {time}', { n: days, time: `\u2066${time}\u2069` }) : time;
 }
 
 /** Asks for the named props again while the contest runs, and for the whole page when it starts and ends. */
@@ -189,7 +202,7 @@ export function ScoreTable({ contest, rows, all = rows, large, next }: ScoreTabl
                             <th
                                 key={problem.problem_handle}
                                 scope="col"
-                                title={problem.title}
+                                title={problem.title ?? undefined}
                                 className={cn(cell, 'w-0 border-s text-center font-medium')}
                             >
                                 <span className="inline-grid justify-items-center gap-1">
@@ -212,7 +225,7 @@ export function ScoreTable({ contest, rows, all = rows, large, next }: ScoreTabl
                             <tr key={row.key} className={cn('border-t', mine && 'bg-accent', next?.key === row.key && 'bg-amber-200/20')}>
                                 <td
                                     className={cn(cell, 'border-s-4 font-semibold tabular-nums')}
-                                    style={{ borderInlineStartColor: mine || next?.key === row.key ? contest.community.color : 'transparent' }}
+                                    style={{ borderInlineStartColor: mine || next?.key === row.key ? colorOf(contest) : 'transparent' }}
                                 >
                                     {row.rank}
                                 </td>
@@ -225,8 +238,19 @@ export function ScoreTable({ contest, rows, all = rows, large, next }: ScoreTabl
                                             </span>
                                         )}
                                     </span>
+                                    {large && row.community && (
+                                        <span className="text-muted-foreground block text-base break-words">
+                                            <bdi>{row.community}</bdi>
+                                        </span>
+                                    )}
                                     {row.people.length > 0 && !large && (
                                         <span className="text-muted-foreground block text-xs">
+                                            {row.community && (
+                                                <>
+                                                    <bdi>{row.community}</bdi>
+                                                    {' · '}
+                                                </>
+                                            )}
                                             <People names={row.people} />
                                         </span>
                                     )}

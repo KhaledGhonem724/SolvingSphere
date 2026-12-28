@@ -9,7 +9,7 @@ class JavaSandbox extends CompiledSandbox
 
     protected const RUNNER = 'run-java.mjs';
 
-    protected const NEEDS = ['limit.exe', 'jdk/bin/java.exe', 'java/judge.jar', 'java/classpath.txt', 'java/compiler.jsa', 'java/runtime.mjs'];
+    protected const NEEDS = ['jdk/bin/java.exe', 'java-compiler/judge.jar', 'java-compiler/classpath.txt', 'java-compiler/compiler.jsa', 'java/runtime.mjs'];
 
     protected const OPTIONS = [...parent::OPTIONS, '--experimental-wasm-exnref'];
 
@@ -17,6 +17,8 @@ class JavaSandbox extends CompiledSandbox
     protected const MAKES_FUNCTIONS = true;
 
     protected const READS = ['java'];
+
+    public function __construct(private JavaCompiler $compiler) {}
 
     protected function prepare(string $code): array
     {
@@ -31,21 +33,16 @@ class JavaSandbox extends CompiledSandbox
             ];
         }
 
-        $program = $this->compile(
-            $files,
-            fn (string $folder) => [
-                [
-                    // The options until JudgeBuild must be the same as in build-languages.mjs
-                    $this->tools('jdk/bin/java.exe'), '-XX:SharedArchiveFile='.$this->tools('java/compiler.jsa'), '-Xlog:cds=off', '-Xshare:auto',
-                    '-XX:TieredStopAtLevel=1', '-XX:+UseSerialGC', '-Xmx768m', '-cp', trim(file_get_contents($this->tools('java/classpath.txt'))),
-                    'JudgeBuild', $folder, ...array_keys($files),
-                ],
-                [],
-            ],
-            'main.wasm',
-        );
+        $command = [
+            // The options until JudgeCompiler must be the same as in build-languages.mjs
+            $this->tools('jdk/bin/java.exe'), '-XX:SharedArchiveFile='.$this->tools('java-compiler/compiler.jsa'), '-Xlog:cds=off', '-Xshare:auto',
+            // It needs about 100 MB, gets more for a big program, and gives that back
+            '-XX:+UseSerialGC', '-Xms128m', '-Xmx768m', '-XX:MinHeapFreeRatio=10', '-XX:MaxHeapFreeRatio=30', '-XX:MaxMetaspaceSize=256m', '-XX:ReservedCodeCacheSize=160m',
+            '-cp', trim(file_get_contents($this->tools('java-compiler/classpath.txt'))), 'JudgeCompiler', sys_get_temp_dir(),
+        ];
+        $program = $this->compiler->compile(['files' => array_map(base64_encode(...), $files)], $command, $this->emptyEnvironment(), self::COMPILE_TIME);
 
-        return ['program' => base64_encode($program), 'tools' => $this->tools()];
+        return ['program' => $program, 'tools' => $this->tools()];
     }
 
     protected function options(int $megabytes): array

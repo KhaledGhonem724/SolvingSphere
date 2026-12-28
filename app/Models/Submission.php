@@ -26,6 +26,7 @@ class Submission extends Model
         'ai_response',
         'owner_id',
         'problem_id',
+        'group_event_id',
         'status',
         'judge_results',
         'hint_status',
@@ -35,6 +36,7 @@ class Submission extends Model
     protected $casts = [
         'judge_results' => 'array',
         'hint_requested_at' => 'datetime',
+        'voided_at' => 'datetime',
     ];
 
     /** The judge found nothing to run. In a contest that is not a wrong try. */
@@ -53,13 +55,15 @@ class Submission extends Model
     public function scopeWithoutHidden(Builder $query, ?User $viewer): void
     {
         foreach (GroupEvent::frozen() as $event) {
-            if ($viewer?->can('coach', $event->group)) {
+            if ($event->isRunBy($viewer)) {
                 continue;
             }
+            // "Not null" is said too, or a solution without a contest is neither in it nor outside it
             $query->whereNot(fn ($hidden) => $hidden->whereIn('problem_id', $event->problems->modelKeys())
                 ->whereBetween('created_at', [$event->freezesAt(), $event->ends_at])
-                ->whereNotIn('owner_id', $viewer ? $event->side($viewer) : [])
-                ->whereIn('owner_id', fn ($members) => $members->select('user_id')->from('group_members')->where('group_id', $event->group_id)));
+                ->whereNotIn('owner_id', $event->side($viewer))
+                ->where(fn ($its) => $event->isSiteWide() ? $its->whereNotNull('group_event_id')->where('group_event_id', $event->id)
+                    : $its->whereIn('owner_id', fn ($members) => $members->select('user_id')->from('group_members')->where('group_id', $event->group_id))));
         }
     }
 
@@ -135,6 +139,6 @@ class Submission extends Model
 
     public function problem()
     {
-        return $this->belongsTo(Problem::class, 'problem_id');
+        return $this->belongsTo(Problem::class, 'problem_id')->withoutGlobalScope(Problem::VISIBLE);
     }
 }

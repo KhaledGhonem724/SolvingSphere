@@ -1,5 +1,5 @@
 import { Balloon, letterOf } from '@/components/community';
-import { type Contest } from '@/components/contest';
+import { colorOf, type Contest } from '@/components/contest';
 import { SelectField, TextareaField } from '@/components/field';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -52,7 +52,7 @@ export default function Questions({ contest, questions }: { contest: Contest; qu
                                         <p
                                             dir="auto"
                                             className="border-s-2 ps-3 break-words whitespace-pre-wrap"
-                                            style={{ borderColor: contest.community.color }}
+                                            style={{ borderColor: colorOf(contest) }}
                                         >
                                             {question.answer}
                                         </p>
@@ -99,7 +99,7 @@ function Head({ question, contest }: { question: Question; contest: Contest }) {
                 <span className="flex items-center gap-2">
                     <Balloon index={problem} className="size-5 text-[0.65rem]" />
                     <span className="sr-only">{letterOf(problem)}</span>
-                    <bdi>{contest.problems[problem].title}</bdi>
+                    <bdi>{contest.problems[problem].title ?? t('A secret problem')}</bdi>
                 </span>
             ) : (
                 <span>{t('General')}</span>
@@ -181,7 +181,10 @@ function SendForm({ contest, field, title, label, button }: SendFormProps) {
                     label={t('About')}
                     empty={t('General')}
                     value={data.problem}
-                    options={contest.problems.map((problem, index) => ({ value: index, label: `${letterOf(index)}. ${problem.title}` }))}
+                    options={contest.problems.map((problem, index) => ({
+                        value: index,
+                        label: `${letterOf(index)}. ${problem.title ?? t('A secret problem')}`,
+                    }))}
                     onChange={(value) => setData('problem', value)}
                     error={problems.problem}
                 />

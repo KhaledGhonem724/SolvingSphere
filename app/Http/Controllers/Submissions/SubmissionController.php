@@ -7,15 +7,12 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Bus;
-use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 
 use App\Jobs\FetchVerdict;
 use App\Jobs\JudgeSubmission;
-use App\Jobs\RunSamples;
 use App\Jobs\WriteSubmissionHint;
 
 use App\Models\GroupEvent;
@@ -28,6 +25,8 @@ use App\Services\Arena\Languages;
 
 class SubmissionController extends Controller
 {
+    use ReadsAnswers;
+
     // List all submissions
     public function index(Request $request)
     {
@@ -128,7 +127,7 @@ class SubmissionController extends Controller
         $this->submit($request, $problem);
         $event = GroupEvent::runningWith($problem->id)->find($request->integer('contest'));
 
-        return $event ? to_route('groups.contest.problem', [$event->group_id, $event, $problem]) : to_route('problems.show', $problem);
+        return $event ? redirect("{$event->url()}/problems/{$problem->problem_handle}") : to_route('problems.show', $problem);
     }
 
     // Store a new submission; the judge runs it in the background
@@ -138,7 +137,7 @@ class SubmissionController extends Controller
             return $this->sendElsewhere($request, $problem);
         }
 
-        $validated = $problem->type === 'choice' ? $this->chosen($request, $problem) : $this->code($request, $problem);
+        $validated = $this->answer($request, $problem);
 
         if (! $problem->canBeJudged()) {
             throw ValidationException::withMessages(['problem_handle' => 'This problem has no sample tests, so it cannot be judged here.']);
@@ -146,6 +145,7 @@ class SubmissionController extends Controller
 
         $submission = $problem->submissions()->create($validated + [
             'owner_id' => Auth::user()->user_handle,
+            'group_event_id' => GroupEvent::counting(Auth::user(), $problem->id, $request->integer('contest'))?->id,
             'status' => 'queued',
             'oj_response' => '',
         ]);
@@ -156,35 +156,15 @@ class SubmissionController extends Controller
         return $submission;
     }
 
-    /** @return array{code: string, language: string} */
-    private function code(Request $request, Problem $problem): array
-    {
-        return $request->validate([
-            'code' => 'required|string|max:65000',
-            'language' => ['required', Rule::in($problem->languages())],
-        ], ['language.in' => 'This problem cannot be solved in this language.']);
-    }
-
     /** Runs the code on the samples, which is not a try. The page asks for the result with the name it gets here. */
     public function run(Request $request, Problem $problem): JsonResponse
     {
-        abort_unless($problem->canBeJudged() && ! $problem->isQuiz(), 422);
-        $data = $this->code($request, $problem);
-        $run = (string) Str::uuid();
-        RunSamples::dispatch($this->runKey($run), $problem, $data['language'], $data['code']);
-
-        return response()->json(['run' => $run]);
+        return $this->runSamples($request, $problem);
     }
 
     public function ran(Problem $problem, string $run): JsonResponse
     {
-        return response()->json(Cache::get($this->runKey($run), ['status' => 'waiting']));
-    }
-
-    /** Nobody finds the run of somebody else. */
-    private function runKey(string $run): string
-    {
-        return 'sample-run:'.Auth::user()->user_handle.":{$run}";
+        return $this->sampleRun($run);
     }
 
     /** The user sends it on the site of the problem. We keep the code and wait for what the judge there says. */
@@ -215,19 +195,6 @@ class SubmissionController extends Controller
         FetchVerdict::dispatch($submission)->delay($problem->website === 'HackerEarth' ? 0 : FetchVerdict::wait($problem->website));
 
         return $submission;
-    }
-
-    /** The picked options, one on each line, so the submission still makes sense after the problem changes. */
-    private function chosen(Request $request, Problem $problem): array
-    {
-        $options = $problem->details['options'];
-        $picked = $request->validate([
-            'answers' => 'required|array|max:'.count($options),
-            'answers.*' => 'integer|distinct|min:0|max:'.(count($options) - 1),
-        ], ['answers.required' => 'Choose an answer.'])['answers'];
-        sort($picked);
-
-        return ['code' => implode("\n", array_map(fn ($i) => $options[$i], $picked)), 'language' => 'text'];
     }
 
     // Show a single submission

@@ -59,6 +59,8 @@ class GroupController extends Controller
             // Only the open tab is loaded
             'posts' => $canSee && $tab === 'posts' ? $this->posts($group) : null,
             'events' => $canSee && $tab === 'events' ? $this->events($group) : [],
+            // Where captains look for something to play
+            'championships' => $canSee && in_array($tab, ['events', 'teams'], true) && $group->membership !== 'invite' ? $this->championships($group) : [],
             'teams' => $canSee && $tab === 'teams' ? $teams->for($group, $user, $isMember, $isCoach, $request->integer('team') ?: null) : null,
             'trainings' => $canSee && $tab === 'training' ? $this->trainings($group, $user, $isCoach) : [],
             // The sheet of this week and the next session of the levels I take
@@ -175,9 +177,18 @@ class GroupController extends Controller
             ->through(fn (GroupPost $post) => $row($post) + ['replies' => $post->replies->map($row)]);
     }
 
+    /** Those that did not end, and how many teams of this community are in. */
+    private function championships(Group $group): Collection
+    {
+        return GroupEvent::whereNotNull('championship_id')->where('round', 'qualifier')
+            ->whereHas('championship.final', fn ($final) => $final->where('ends_at', '>', now()))
+            ->with('championship')->withCount(['entries' => fn ($entries) => $entries->where('group_id', $group->id)])->orderBy('starts_at')->get()
+            ->map(fn (GroupEvent $event) => $event->only(['id', 'title', 'starts_at', 'entries_count']) + ['url' => $event->championship->url(), 'state' => $event->state()]);
+    }
+
     private function events(Group $group): Collection
     {
-        return $group->events()->withCount('problems')->orderByDesc('ends_at')->limit(50)->get()
+        return $group->events()->withCount('allProblems as problems_count')->orderByDesc('ends_at')->limit(50)->get()
             ->map(fn (GroupEvent $event) => $event->only(['id', 'type', 'title', 'starts_at', 'ends_at', 'problems_count']) + ['state' => $event->state()]);
     }
 

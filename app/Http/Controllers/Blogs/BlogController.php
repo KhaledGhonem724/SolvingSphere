@@ -58,14 +58,14 @@ class BlogController extends Controller
                 ->latest()->latest('id')->paginate(12)->withQueryString()
                 ->through(fn (Blog $blog) => $blog->only(['id', 'title', 'blog_type', 'score', 'owner', 'tags', 'created_at', 'is_draft', 'comments_count', 'is_answered'])
                     + ['excerpt' => Markdown::excerpt($blog->content)]),
-            'allTags' => Tag::orderBy('name')->get(['id', 'name']),
+            'allTags' => Tag::inUse()->orderBy('name')->get(['id', 'name']),
             'filters' => $filters,
         ]);
     }
 
     public function create(): Response
     {
-        return Inertia::render('Blogs/Form', ['blog' => null, 'tags' => Tag::orderBy('name')->pluck('name')]);
+        return Inertia::render('Blogs/Form', ['blog' => null, 'tags' => Tag::inUse()->orderBy('name')->pluck('name')]);
     }
 
     public function store(Request $request): RedirectResponse
@@ -114,7 +114,7 @@ class BlogController extends Controller
 
         return Inertia::render('Blogs/Form', [
             'blog' => $blog->only(['id', 'title', 'content', 'blog_type', 'is_draft']) + ['tags' => $blog->tags()->pluck('name')],
-            'tags' => Tag::orderBy('name')->pluck('name'),
+            'tags' => Tag::inUse()->orderBy('name')->pluck('name'),
         ]);
     }
 

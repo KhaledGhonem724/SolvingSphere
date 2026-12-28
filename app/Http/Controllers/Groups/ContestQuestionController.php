@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Groups;
 
 use App\Models\ContestQuestion;
-use App\Models\Group;
 use App\Models\GroupEvent;
 use App\Models\User;
 use App\Notifications\SiteNotification;
@@ -20,10 +19,10 @@ class ContestQuestionController extends ContestController
     /** The most that one side may have waiting for an answer. */
     private const WAITING = 5;
 
-    public function index(Request $request, Group $group, GroupEvent $event): Response
+    public function index(Request $request, GroupEvent $event): Response
     {
-        $isCoach = $request->user()->can('coach', $group);
-        $places = $event->problems->modelKeys();
+        $isCoach = $event->isRunBy($request->user());
+        $places = $event->allProblems->modelKeys();
 
         return Inertia::render('contests/Questions', [
             'contest' => fn () => self::frame($request, $event),
@@ -37,7 +36,7 @@ class ContestQuestionController extends ContestController
         ]);
     }
 
-    public function ask(Request $request, Group $group, GroupEvent $event): RedirectResponse
+    public function ask(Request $request, GroupEvent $event): RedirectResponse
     {
         abort_unless($event->isPlayer($request->user()), 403);
         if ($event->state() !== 'running') {
@@ -52,7 +51,7 @@ class ContestQuestionController extends ContestController
         return back()->with('success', 'Your question was sent to the coaches.');
     }
 
-    public function announce(Request $request, Group $group, GroupEvent $event): RedirectResponse
+    public function announce(Request $request, GroupEvent $event): RedirectResponse
     {
         $event->questions()->create($this->read($request, $event, ['answer' => 'required|string|max:1000']) + ['answered_at' => now(), 'is_public' => true]);
 
@@ -60,7 +59,7 @@ class ContestQuestionController extends ContestController
     }
 
     /** Also changes an answer that was given before. */
-    public function answer(Request $request, Group $group, GroupEvent $event, ContestQuestion $question): RedirectResponse
+    public function answer(Request $request, GroupEvent $event, ContestQuestion $question): RedirectResponse
     {
         $question->update($request->validate(['answer' => 'required|string|max:1000', 'is_public' => 'required|boolean']) + ['answered_at' => now()]);
 
@@ -75,10 +74,10 @@ class ContestQuestionController extends ContestController
     /** The text, and the problem it is about by its place in the contest. */
     private function read(Request $request, GroupEvent $event, array $rules): array
     {
-        $data = $request->validate($rules + ['problem' => 'nullable|integer|min:0|max:'.($event->problems->count() - 1)]);
+        $data = $request->validate($rules + ['problem' => 'nullable|integer|min:0|max:'.($event->allProblems->count() - 1)]);
         $place = $data['problem'] ?? null;
         unset($data['problem']);
 
-        return $data + ['problem_id' => $place === null ? null : $event->problems[$place]->id];
+        return $data + ['problem_id' => $place === null ? null : $event->allProblems[$place]->id];
     }
 }

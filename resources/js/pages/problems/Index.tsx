@@ -14,7 +14,7 @@ import { t } from '@/lib/i18n';
 import { PROBLEM_TYPES, topicTags } from '@/lib/problems';
 import { type Paginated } from '@/types';
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import { Globe, ListPlus, Pencil, Plus, Search } from 'lucide-react';
+import { Globe, ListPlus, Lock, Pencil, Plus, Search } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 
 interface Problem {
@@ -35,6 +35,8 @@ interface ProblemsIndexProps {
     problems: Paginated<Problem>;
     allTags: Array<{ id: number; name: string }>;
     websites: string[];
+    /** Problems in secret, for contests */
+    mayWrite: boolean;
     filters: Filters;
     userSubmissions: Record<string, { result: 'solved' | 'attempted' }>;
 }
@@ -46,7 +48,7 @@ const LEVELS = { easy: 'Easy', medium: 'Medium', hard: 'Hard' };
 
 const options = (labels: Record<string, string>) => Object.entries(labels).map(([value, label]) => ({ value, label: t(label) }));
 
-export default function ProblemsIndex({ problems, allTags, websites, filters: applied, userSubmissions }: ProblemsIndexProps) {
+export default function ProblemsIndex({ problems, allTags, websites, mayWrite, filters: applied, userSubmissions }: ProblemsIndexProps) {
     const { user, authorities } = usePage().props.auth;
     const [filters, setFilters] = useState(applied);
     // Handles, kept while going through the pages and filters
@@ -82,6 +84,14 @@ export default function ProblemsIndex({ problems, allTags, websites, filters: ap
                                 {t('Add a problem')}
                             </Link>
                         </Button>
+                        {mayWrite && (
+                            <Button asChild variant="outline">
+                                <Link href="/workshop">
+                                    <Lock />
+                                    {t('Problem workshop')}
+                                </Link>
+                            </Button>
+                        )}
                         {authorities.includes('manage_problems') && (
                             <Button asChild>
                                 <Link href="/staff/problems/create">
