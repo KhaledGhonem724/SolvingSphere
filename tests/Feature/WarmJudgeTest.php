@@ -2,6 +2,7 @@
 
 use App\Services\Arena\CompileError;
 use App\Services\Arena\CppCompiler;
+use App\Services\Arena\CSharpCompiler;
 use App\Services\Arena\JavaCompiler;
 use App\Services\Arena\Languages;
 use App\Services\Arena\PythonSandbox;
@@ -10,12 +11,12 @@ use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
 
 /*
-| What makes the judge fast: Python starts from a picture of its memory, and the compilers of C++ and Java stay started. None of
+| What makes the judge fast: Python starts from a picture of its memory, and the compilers of C++, Java and C# stay started. None of
 | them may let one program notice another.
 */
 
 beforeEach(function () {
-    config(['services.languages' => ['tools' => env('LANGUAGE_TOOLS', 'C:/solvingsphere-tools'), 'dotnet' => null]]);
+    config(['services.languages' => ['tools' => env('LANGUAGE_TOOLS', 'C:/solvingsphere-tools'), 'dotnet' => env('DOTNET_FOLDER', 'C:/dotnet')]]);
     $this->cpp = function (string $code, array $inputs = ['']) {
         if (! in_array('cpp', Languages::available(), true)) {
             $this->markTestSkipped('The tools of C++ are not on this computer.');
@@ -29,6 +30,13 @@ beforeEach(function () {
         }
 
         return Languages::sandbox('java')->run($code, $inputs, 5, 256);
+    };
+    $this->csharp = function (string $code, array $inputs = ['']) {
+        if (! in_array('csharp', Languages::available(), true)) {
+            $this->markTestSkipped('The tools of C# are not on this computer.');
+        }
+
+        return Languages::sandbox('csharp')->run($code, $inputs, 5, 256);
     };
     $this->python = fn (string $code, array $inputs = ['']) => (new PythonSandbox)->run($code, $inputs, 5, 256);
 });
@@ -110,4 +118,16 @@ test('Java code that is too much for the compiler does not stop the next program
     expect(fn () => ($this->java)("class Main { public static void main(String[] a) { System.out.print({$sum}); } }"))->toThrow(CompileError::class, 'out of resources')
         ->and(fn () => ($this->java)('class Main { String s = "سلام" - 1; }'))->toThrow(CompileError::class, 'سلام')
         ->and(($this->java)('class Main { public static void main(String[] a) { System.out.print(3); } }')[0]['output'])->toBe('3');
+});
+
+test('one C# compiler serves many programs, and nothing of one is there for the next', function () {
+    $main = fn (string $more = '') => "class P { static void Main() { System.Console.Write(Helper.Say()); } } {$more}";
+
+    expect(($this->csharp)($main('class Helper { public static string Say() => "first"; }'))[0]['output'])->toBe('first')
+        ->and(fn () => ($this->csharp)($main()))->toThrow(CompileError::class, "The name 'Helper' does not exist")
+        ->and(($this->csharp)($main('class Helper { public static string Say() => "second"; }'))[0]['output'])->toBe('second')
+        // The code cannot make it read a file
+        ->and(fn () => ($this->csharp)("#load \"C:/x.cs\"\n".$main()))->toThrow(CompileError::class, '#load is only allowed in scripts')
+        ->and(fn () => ($this->csharp)('class P { static void Main() { int سلام = ""; } }'))->toThrow(CompileError::class, 'Main.cs(1,43): error CS0029')
+        ->and(app(CSharpCompiler::class))->toBe(app(CSharpCompiler::class))->not->toBe(app(CppCompiler::class));
 });

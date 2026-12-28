@@ -215,6 +215,24 @@ const steps = {
         writeFileSync(join(folder, 'compiler.txt'), compiler);
         compile('System.Console', 'library', [...options, ...references.filter((line) => !line.endsWith('System.Console.dll"'))]);
         compile('JudgeLaunch', 'exe', [...options, ...references]);
+
+        // The compiler that stays started is the same one, with a program of ours around it
+        const warm = make(join(tools, 'csharp-compiler'));
+        const parts = ['Microsoft.CodeAnalysis.dll', 'Microsoft.CodeAnalysis.CSharp.dll'];
+        for (const name of parts) copyFileSync(join(dirname(compiler), name), join(warm, name));
+        const settings = JSON.parse(readFileSync(compiler.replace(/dll$/, 'runtimeconfig.json'), 'utf8'));
+        // One program at a time needs little memory and no threads for it
+        Object.assign(settings.runtimeOptions.configProperties, { 'System.GC.Server': false, 'System.GC.Concurrent': false });
+        writeFileSync(join(warm, 'JudgeCompiler.runtimeconfig.json'), JSON.stringify(settings, null, 2));
+        run(join(dotnet, 'dotnet'), [
+            compiler,
+            '/noconfig',
+            ...['/nologo', '/nostdlib+', '/optimize+', '/debug-', '/deterministic', '/langversion:latest', '/target:exe'],
+            ...references.map((line) => line.replaceAll('"', '')),
+            ...parts.map((name) => `/r:${join(warm, name)}`),
+            `/out:${join(warm, 'JudgeCompiler.dll')}`,
+            join(here, 'csharp/JudgeCompiler.cs'),
+        ]);
     },
 };
 

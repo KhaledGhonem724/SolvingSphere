@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Models\Group;
 use App\Services\Arena\CppCompiler;
+use App\Services\Arena\CSharpCompiler;
 use App\Services\Arena\JavaCompiler;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Routing\Route as RoutingRoute;
@@ -24,6 +25,7 @@ class AppServiceProvider extends ServiceProvider
     {
         // They stay started from one solution to the next
         $this->app->singleton(CppCompiler::class);
+        $this->app->singleton(CSharpCompiler::class);
         $this->app->singleton(JavaCompiler::class);
     }
 

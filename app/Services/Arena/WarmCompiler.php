@@ -9,8 +9,8 @@ use Symfony\Component\Process\Process;
 
 /**
  * Keeps a compiler started while a queue worker lives, because to start it takes more than all the rest. It only compiles: each
- * program then runs in a new process of its own. sandbox/compile-cpp.mjs and sandbox/languages/java/JudgeCompiler.java say what
- * keeps programs apart. Each of them needs a class of its own here, of which there is one object.
+ * program then runs in a new process of its own. sandbox/compile-cpp.mjs and the JudgeCompiler of Java and C# in sandbox/languages
+ * say what keeps programs apart. Each of them needs a class of its own here, of which there is one object.
  */
 abstract class WarmCompiler
 {
