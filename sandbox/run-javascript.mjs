@@ -8,17 +8,12 @@
  * layers: Node's permission model (no writes, no processes) and a hard timeout.
  */
 import variant from '@jitl/quickjs-wasmfile-release-sync';
-import { readFileSync, writeSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { newQuickJSWASMModuleFromVariant } from 'quickjs-emscripten-core';
+import { printRow as emit } from './print.mjs';
 
 const MAX_OUTPUT = 5 * 1024 * 1024;
 const { code, inputs, megabytes } = JSON.parse(readFileSync(0, 'utf8'));
-
-const emit = (row) => {
-    // writeSync may write only part of a large line to a pipe
-    let data = Buffer.from(JSON.stringify(row) + '\n');
-    while (data.length) data = data.subarray(writeSync(1, data));
-};
 
 const now = performance.now.bind(performance);
 

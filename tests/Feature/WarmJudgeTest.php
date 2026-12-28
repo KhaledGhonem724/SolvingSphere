@@ -71,6 +71,14 @@ test('calls that never end are an error of the Python program, not of the judge'
     expect($runs[0]['output'])->toBe("0\n")->and($runs[1]['error'])->toBe('RecursionError: maximum recursion depth exceeded');
 });
 
+test('an output that is larger than a pipe arrives whole', function () {
+    // On Linux a full pipe is an error until somebody reads it
+    $runs = ($this->python)("print('ab' * 2000000 + input())", ['1', '2']);
+
+    expect(array_column($runs, 'error'))->toBe([null, null])->and(array_map(fn ($run) => md5($run['output']), $runs))
+        ->toBe([md5(str_repeat('ab', 2000000)."1\n"), md5(str_repeat('ab', 2000000)."2\n")]);
+});
+
 test('one compiler serves many programs, and nothing of one is there for the next', function () {
     $first = "#include <bits/stdc++.h>\n#define cout nothing\nint shared = 5; int main() { std::printf(\"%d\", shared); }";
     expect(($this->cpp)($first)[0]['output'])->toBe('5')

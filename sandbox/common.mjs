@@ -1,6 +1,9 @@
 /** What the runners of the compiled languages share. See run-python.mjs for stdin and stdout. */
-import { readFileSync, writeSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
+import { printRow as emit } from './print.mjs';
+
+export { emit };
 
 export const MAX_OUTPUT = 5 * 1024 * 1024;
 
@@ -9,12 +12,6 @@ export const memoryUsage = process.memoryUsage.bind(process);
 const exit = process.exit.bind(process);
 
 export const readJob = () => JSON.parse(readFileSync(0, 'utf8'));
-
-export function emit(row) {
-    // writeSync may write only part of a large line to a pipe
-    let data = Buffer.from(JSON.stringify(row) + '\n');
-    while (data.length) data = data.subarray(writeSync(1, data));
-}
 
 /** The code is wrong: say why, and stop. */
 export function compileError(text) {

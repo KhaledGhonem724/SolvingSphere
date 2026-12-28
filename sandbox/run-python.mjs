@@ -9,18 +9,13 @@
  * Start it only through App\Services\Arena\PythonSandbox, which adds the outer
  * layers: Node's permission model (no writes, no processes) and a hard timeout.
  */
-import { readFileSync, writeSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
+import { printRow as emit } from './print.mjs';
 import { MODULES, start } from './python.mjs';
 
 const MAX_OUTPUT = 5 * 1024 * 1024;
 const { code, inputs, megabytes, picture } = JSON.parse(readFileSync(0, 'utf8'));
 const now = performance.now.bind(performance);
-
-const emit = (row) => {
-    // writeSync may write only part of a large line to a pipe
-    let data = Buffer.from(JSON.stringify(row) + '\n');
-    while (data.length) data = data.subarray(writeSync(1, data));
-};
 
 // The memory of the whole engine. When it cannot grow, the program gets the error of its own language.
 const limit = megabytes * 1024 * 1024;

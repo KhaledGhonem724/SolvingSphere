@@ -4,10 +4,9 @@
  *
  * App\Services\Arena\PythonSandbox starts it when there is no picture yet.
  */
-import { writeSync } from 'node:fs';
+import { print } from './print.mjs';
 import { MODULES, start } from './python.mjs';
 
 const python = await start({ _makeSnapshot: true });
 python.runPython(`import ${MODULES}`);
-let picture = python.makeMemorySnapshot();
-while (picture.length) picture = picture.subarray(writeSync(1, picture));
+print(python.makeMemorySnapshot());
